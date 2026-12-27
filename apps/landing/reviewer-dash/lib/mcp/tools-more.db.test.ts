@@ -118,6 +118,20 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     }
   });
 
+  test("order_claim takes a Custom Order by its queue ref or its short number", async () => {
+    const custom = (await db().customOrder.create({ data: { personId: builder, status: "accepted" }, select: { id: true } })).id;
+    const handlers = await serve(testAccess(actor, [], { owner: true }));
+    const short = `CO-${custom.slice(-6).toUpperCase()}`;
+    try {
+      for (const number of [`co-${custom}`, short]) {
+        const out = await handlers.get("order_claim")!({ number, reason: "checking it" });
+        expect(JSON.parse(out.content[0]!.text)).toMatchObject({ applied: false, preview: { order: short } });
+      }
+    } finally {
+      await db().customOrder.delete({ where: { id: custom } });
+    }
+  });
+
   test("ticket_reply and ticket_close preview first, then reply once and close", async () => {
     const staff = (await db().person.create({ data: { email: `${RUN}-helper@example.test`, displayName: "Helper", slackId: `U9${Date.now().toString(36).toUpperCase()}` }, select: { id: true } })).id;
     const handlers = await serve(testAccess(staff, ["helper"]));

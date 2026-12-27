@@ -20,7 +20,7 @@ import { resolveTicketFromDash, ticketReply } from "../tickets";
 import { ticketActorId } from "../ticketActor";
 import { TICKET_TEXT_MAX } from "@/lib/platform/bot/tickets";
 import { commitOrder, unclaimOrder } from "@/lib/platform/fulfilment-data";
-import { claimCustomOrder, releaseCustomOrder } from "@/lib/platform/custom-fulfilment-data";
+import { claimCustomOrder, customOrderShortId, releaseCustomOrder } from "@/lib/platform/custom-fulfilment-data";
 import { levelForHours } from "@/lib/platform/progress";
 import { recordAudit } from "@/lib/platform/audit";
 import { isSlackId } from "@/lib/platform/bot/auth";
@@ -598,13 +598,16 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
     { write: true, auditTarget: (a) => `entry:${(a as { entryId: string }).entryId}` });
 
   // ---- order handling and ticket replies: the same role and the same data rules as the pages ----------------------
-  const orderNumber = z.string().trim().min(3).max(20).describe("Order number, LO-... or CO-..., from orders_queue");
+  const orderNumber = z.string().trim().min(3).max(43).describe("Order number, LO-... or CO-..., or the ref from orders_queue");
   const findOrder = async (number: string) => {
     const wanted = number.toUpperCase();
     if (wanted.startsWith("CO-")) {
-      const found = await db().customOrder.findMany({ where: { id: { endsWith: wanted.slice(3), mode: "insensitive" } }, select: { id: true, status: true, itemName: true }, take: 2 });
-      if (wanted.length !== 9 || found.length !== 1) throw fail("No single Custom Order has that number.");
-      return { custom: true as const, id: found[0]!.id, number: wanted, status: found[0]!.status, items: safeText(found[0]!.itemName, 160) };
+      // CO-XXXXXX is the short number; orders_queue's ref is co-<full id>, and an id keeps its case.
+      const rest = number.slice(3);
+      const where = rest.length === 6 ? { id: { endsWith: rest, mode: "insensitive" as const } } : { id: rest };
+      const found = await db().customOrder.findMany({ where, select: { id: true, status: true, itemName: true }, take: 2 });
+      if (found.length !== 1) throw fail("No single Custom Order has that number.");
+      return { custom: true as const, id: found[0]!.id, number: `CO-${customOrderShortId(found[0]!.id)}`, status: found[0]!.status, items: safeText(found[0]!.itemName, 160) };
     }
     const order = await db().shopOrder.findUnique({ where: { number: wanted }, select: { id: true, status: true, lines: { select: { quantity: true, item: { select: { name: true } } } } } });
     if (!order) throw fail("No order has that number.");

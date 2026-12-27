@@ -81,7 +81,7 @@ A live YSWS needs these. This is a list of what is missing, not a claim that any
 
 | Service | Variables | The owner supplies | Still to build |
 | --- | --- | --- | --- |
-| Airtable YSWS Project Submission | `LOADOUT_AIRTABLE_SYNC` (off), `LOADOUT_AIRTABLE_TOKEN`, `LOADOUT_AIRTABLE_BASE_ID`, `LOADOUT_AIRTABLE_TABLE_ID` | A base and table for LOADOUT, the confirmed column names, and a token limited to that base (`data.records:read`, `data.records:write`, `schema.bases:read`) | Nothing: final approval and the staff project page send. Run it against the real table once |
+| Airtable YSWS Project Submission | `LOADOUT_AIRTABLE_SYNC` (off), `LOADOUT_AIRTABLE_UNIFIED_TOKEN`, `LOADOUT_AIRTABLE_BASE_ID`, `LOADOUT_AIRTABLE_TABLE_ID` | A base and table for LOADOUT, the confirmed column names, and a token limited to that base (`data.records:read`, `data.records:write`, `schema.bases:read`) | Nothing: final approval and the staff project page send. Run it against the real table once |
 | Unified Database | None | LOADOUT registered as a YSWS programme, and who forwards records from the Airtable base | Nothing in this app, if forwarding stays inside Airtable |
 | Airbridge | `LOADOUT_AIRBRIDGE_URL` | The confirmed address and what may be looked up | The client |
 | HCB | `LOADOUT_HCB_ORG` | The LOADOUT organisation on HCB, and how grants are recorded | The ledger link and grant import |

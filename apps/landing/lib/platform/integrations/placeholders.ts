@@ -48,8 +48,6 @@ type Setup = { state: PlaceholderState; detail: string; missing?: readonly strin
 
 const notSet = (missing: readonly string[]): Setup => ({ state: "not_configured", detail: `Not configured: set ${missing.join(", ")}.`, missing });
 
-const filledIn: Setup = { state: "configured_not_connected", detail: "Configured, but this build has no client, so nothing is connected." };
-
 function airtableSetup(env: Env): Setup {
   const { connection, syncOn, missing } = airtableSettings(env);
   if (!connection) return notSet(missing);
@@ -67,6 +65,12 @@ function shipsSetup(env: Env): Setup {
     message: "Hack Club Ships has a list address set. The double-dip check reads it when a ship is submitted.",
     detail: "No answer is confirmed here.",
   };
+}
+
+function airbridgeSetup(env: Env): Setup {
+  const missing = [...(airbridgeUrl(env) ? [] : ["LOADOUT_AIRBRIDGE_URL"]), ...airtableSettings(env).missing];
+  if (missing.length) return notSet(missing);
+  return { state: "configured_unverified", message: "Approvals are read on a schedule and shown on the Airbridge page. Nothing there changes orders or payouts.", detail: "No answer is confirmed here." };
 }
 
 function placeholder(id: PlaceholderId, name: string, purpose: string, setup: (env: Env) => Setup): PlaceholderAdapter {
@@ -95,11 +99,11 @@ export const PLACEHOLDER_ADAPTERS: Readonly<Record<PlaceholderId, PlaceholderAda
     detail: "It has no setting here: records are expected to reach it from the Airtable base, forwarded by an organiser.",
   })),
   ships: placeholder("ships", "Hack Club Ships", "The archive of approved ships that double-dip checks compare against.", shipsSetup),
-  airbridge: placeholder("airbridge", "Airbridge", "Eligibility and approval previews from the Airbridge service.", (env) =>
-    airbridgeUrl(env) ? filledIn : notSet(["LOADOUT_AIRBRIDGE_URL"]),
-  ),
-  hcb: placeholder("hcb", "HCB", "Payouts and grant ledgers held by Hack Club Bank.", (env) =>
-    hcbOrgSlug(env) ? filledIn : notSet(["LOADOUT_HCB_ORG"]),
+  airbridge: placeholder("airbridge", "Airbridge", "What the Unified Database approved for each submitted record.", airbridgeSetup),
+  hcb: placeholder("hcb", "HCB", "Cash in the bank and money in and out, on the Budget page.", (env) =>
+    hcbOrgSlug(env)
+      ? { state: "configured_unverified", message: "The Budget page reads the HCB organisation's public figures. Nothing is paid from here.", detail: "No answer is confirmed here." }
+      : notSet(["LOADOUT_HCB_ORG"]),
   ),
 };
 

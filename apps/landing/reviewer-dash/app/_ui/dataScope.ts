@@ -28,7 +28,7 @@ const SAMPLE: DataScope = { kind: "sample", label: "Sample data", text: SAMPLE_T
 const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/operations(\/|$)/, { ...SAVED, text: "Operations are saved to the database. Every change is recorded in the audit history." }],
   [/^\/superadmin(\/|$)/, { ...SAVED, text: "The grant is saved to the database and every attempt is recorded." }],
-  // The Airbridge preview only reads, and says on the page that nothing is connected.
+  // The Airbridge page changes nothing here, and says whether it is set up.
   [/^\/fulfillment\/airbridge-preview(\/|$)/, null],
   // The fulfilment desk reads and writes real orders and claims (lib/platform/fulfilment-desk-data.ts). The roster reads real role
   // grants; they are changed on Team & roles.

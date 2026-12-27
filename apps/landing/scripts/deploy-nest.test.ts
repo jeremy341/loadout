@@ -75,7 +75,7 @@ describe("Nest release deployment contract", () => {
   });
 
   test("installs authenticated fraud schedules and logs disabled services as successful skips", () => {
-    for (const job of ["fraud-precheck", "fraud-robert-sync", "auto-tidy"]) {
+    for (const job of ["fraud-precheck", "fraud-robert-sync", "auto-tidy", "airbridge-sync"]) {
       expect(deployScript).toContain(`run-cron-job.sh ${job} $SHARED_ENV`);
       expect(cronRunner).toContain(job);
     }

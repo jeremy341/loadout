@@ -266,7 +266,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
       <ListPager slot={found} hrefFor={(n) => deskHref(filters, { page: n })} />
       <p>
-        <Link href="/fulfillment/airbridge-preview" className="hc-link hc-caption">Airbridge preview</Link>
+        <Link href="/fulfillment/airbridge-preview" className="hc-link hc-caption">Airbridge</Link>
       </p>
     </div>
   );

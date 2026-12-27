@@ -33,10 +33,10 @@ describe("placeholder adapters", () => {
   test("an empty environment names what is missing, in a fixed order", async () => {
     const lines = await placeholderStatuses({});
     expect(lines.map((l) => [l.id, l.state, l.missing])).toEqual([
-      ["airtable", "not_configured", ["LOADOUT_AIRTABLE_TOKEN", "LOADOUT_AIRTABLE_BASE_ID", "LOADOUT_AIRTABLE_TABLE_ID"]],
+      ["airtable", "not_configured", ["LOADOUT_AIRTABLE_UNIFIED_TOKEN", "LOADOUT_AIRTABLE_BASE_ID", "LOADOUT_AIRTABLE_TABLE_ID"]],
       ["unified-database", "no_settings", []],
       ["ships", "not_configured", ["LOADOUT_YSWS_ARCHIVE_URL"]],
-      ["airbridge", "not_configured", ["LOADOUT_AIRBRIDGE_URL"]],
+      ["airbridge", "not_configured", ["LOADOUT_AIRBRIDGE_URL", "LOADOUT_AIRTABLE_UNIFIED_TOKEN", "LOADOUT_AIRTABLE_BASE_ID", "LOADOUT_AIRTABLE_TABLE_ID"]],
       ["hcb", "not_configured", ["LOADOUT_HCB_ORG"]],
     ]);
     expect(lines.filter((l) => l.id !== "ships").every((l) => l.message.includes("not connected"))).toBe(true);
@@ -44,7 +44,7 @@ describe("placeholder adapters", () => {
   test("filled-in settings are reported as not connected, never as live, and no value is shown", async () => {
     for (const sync of [undefined, "on"]) {
       const lines = await placeholderStatuses({ ...FILLED, LOADOUT_AIRTABLE_SYNC: sync });
-      expect(lines.map((l) => l.state)).toEqual(["configured_unverified", "no_settings", "configured_unverified", "configured_not_connected", "configured_not_connected"]);
+      expect(lines.map((l) => l.state)).toEqual(["configured_unverified", "no_settings", "configured_unverified", "configured_unverified", "configured_unverified"]);
       expect(lines.every((l) => l.missing.length === 0)).toBe(true);
       const shown = JSON.stringify(lines);
       for (const value of Object.values(FILLED)) expect(shown).not.toContain(value);

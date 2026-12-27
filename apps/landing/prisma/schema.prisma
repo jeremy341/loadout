@@ -1437,8 +1437,10 @@ model ProgramOperation {
   createdAt DateTime  @default(now())
 }
 
+// One row per Airtable submission record (lib/platform/airbridge.ts).
 model AirbridgePreviewCheck {
-  projectNumber Int       @id
+  recordId      String    @id
+  projectNumber Int
   unifiedId     String
   program       String
   repository    String?

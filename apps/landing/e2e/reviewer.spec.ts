@@ -400,3 +400,27 @@ test.describe("a 390 px screen", () => {
     });
   }
 });
+
+test.describe("leaving a ship", () => {
+  test("leaving for the queue inside the Undo window still sends the verdict", async ({ page }) => {
+    await startReviewing(page);
+    await page.getByLabel("Technical features").fill("A register VM with an assembler, a disassembler and a fuzzer that checks the interpreter never panics.");
+    await page.getByLabel(/Why lower the hours/).fill("Six of the 43 hours show in commits and journals; the rest is not evidenced.");
+    await page.getByLabel("Additional notes").fill("Originality, depth, execution and documentation checked on the repo; the hours stand.");
+    await page.getByLabel("Note to the builder").fill("Nice work on the assembler. Keep it up!");
+    await page.getByLabel("Note to the builder").press("Control+Enter");
+    await expect(page.getByText("Sending your verdict in 5s")).toBeVisible();
+    const failed: number[] = [];
+    let actions = 0;
+    page.on("response", (response) => {
+      if (!response.request().headers()["next-action"]) return;
+      actions += 1;
+      if (response.status() >= 400) failed.push(response.status());
+    });
+    await page.getByRole("link", { name: "Review queue" }).first().click();
+    await expect(page.getByText(/Ship #2043\./)).toBeVisible();
+    await expect(page.getByText(/Couldn't send your verdict/)).toHaveCount(0);
+    expect(actions).toBeGreaterThan(0);
+    expect(failed).toEqual([]);
+  });
+});

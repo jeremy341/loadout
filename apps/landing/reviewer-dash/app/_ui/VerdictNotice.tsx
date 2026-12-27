@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { endReviewClaim, saveReviewDraft, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
 import type { VerdictNotice as Notice } from "@/reviewer-dash/lib/verdictLeave";
 import { Button } from "@/reviewer-dash/app/_ui/ui";
 
@@ -9,6 +10,11 @@ import { Button } from "@/reviewer-dash/app/_ui/ui";
 // which stays mounted. A success goes away by itself; a failure stays until it is read.
 const EVENT = "loadout-verdict-notice";
 const SHOW_MS = 4000;
+
+// What the ship's screen still sends as it is left. Naming them here, in the layout, puts them on every desk page. A page without
+// one has Next forward the request to another page's internal address, which the review host's rewrite then loses: a 409, and no
+// verdict or draft saved.
+export const leaveActions = { sendVerdictOnLeave, saveReviewDraft, endReviewClaim };
 
 export function announceVerdict(notice: Notice): void {
   window.dispatchEvent(new CustomEvent<Notice>(EVENT, { detail: notice }));

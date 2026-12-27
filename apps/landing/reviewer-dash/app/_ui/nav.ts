@@ -191,6 +191,7 @@ export function hubTabsFor(pathname: string, nav: NavModel): { hub: NavItem; tab
 // nav.test.ts checks this list against the page matrix, so a new page under /review cannot be mistaken for a ship.
 export const REVIEW_PAGES = [
   "reviewed",
+  "my-desk",
   "stats",
   "ending-score",
   "guidelines",

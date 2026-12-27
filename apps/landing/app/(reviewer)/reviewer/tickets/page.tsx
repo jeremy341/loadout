@@ -1,6 +1,7 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { ticketStats, ticketActivity, resolverLeaderboard } from "@/reviewer-dash/lib/tickets";
+import { ticketHealth } from "@/reviewer-dash/lib/ticketHealth";
 import SlackName from "@/reviewer-dash/app/_ui/SlackName";
 import {
   Card,
@@ -13,6 +14,7 @@ import {
 } from "@/reviewer-dash/app/_ui/ui";
 import { TicketsClient } from "./TicketsClient";
 import { TicketsActivityChart } from "./TicketsActivityChart";
+import { TicketHealthFigures } from "./TicketHealthFigures";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tickets" };
@@ -46,7 +48,7 @@ async function ResolverLeaderboard() {
 
 export default async function TicketsPage() {
   await requirePage("helper");
-  const [stats, activity] = await Promise.all([ticketStats(), ticketActivity()]);
+  const [stats, activity, health] = await Promise.all([ticketStats(), ticketActivity(), ticketHealth()]);
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
@@ -59,6 +61,10 @@ export default async function TicketsPage() {
       <TicketsClient />
 
       {/* The figures are read now and then; the list above is the daily work. */}
+      <Details summary="Help desk health">
+        <TicketHealthFigures health={health} />
+      </Details>
+
       <Details summary={`Activity and top resolvers: ${stats.total} total, ${stats.open} open, ${stats.resolved} resolved`}>
         <div className="flex flex-col gap-4">
           <Card>

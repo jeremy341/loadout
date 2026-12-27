@@ -73,6 +73,7 @@ export const ROUTES: readonly RouteEntry[] = [
   // Review area (Pixl's review tabs). Old addresses that only point elsewhere (/review/hardware, /review/second-pass,
   // /review/history, /stats) have no page: the proxy redirects them (movedTo in lib/reviewer/host.ts).
   page("/review", "review/(tabs)/page.tsx", "reviewer", "reviewer", { inPage: "lists only the viewer's queue (kind)" }),
+  page("/review/my-desk", "review/(tabs)/my-desk/page.tsx", "reviewer"),
   page("/review/reviewed", "review/(tabs)/reviewed/page.tsx", "reviewer"),
   page("/review/proposed-bans", "review/(tabs)/proposed-bans/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
   page("/review/log", "review/(tabs)/log/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),

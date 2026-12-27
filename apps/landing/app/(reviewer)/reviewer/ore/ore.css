@@ -3,7 +3,20 @@
 .ore-page .hc-page-head, .ore-page .ore-figures { margin: 0; }
 .ore-figures { display: flex; flex-wrap: wrap; gap: 12px 40px; }
 .ore-figures dd { margin: 0; font-size: 1.5rem; font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
-.ore-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-.ore-filters label { display: grid; gap: 2px; min-width: 0; }
-.admin-shell .ore-filters :is(.hc-input, .hc-native-select) { width: 10rem; min-height: 32px; height: 32px; padding-block: 0; font-size: 0.875rem; }
-.ore-clear { align-self: center; font-size: 0.875rem; }
+.ore-filters { margin-bottom: 12px; }
+.ore-date { display: grid; gap: 2px; padding: 4px 10px; }
+.ore-table .ore-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ore-table .ore-reason { width: 50%; overflow-wrap: anywhere; }
+.ore-table .ore-undo { text-align: right; width: 1%; }
+.ore-table .ore-undo .fd-form { margin: 0; }
+.ore-charts {
+  /* The Program stats series colours for given and spent. */
+  --ore-given: light-dark(#008f73, #00a888);
+  --ore-spent: light-dark(#a87200, #d28e05);
+}
+.ore-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
+.ore-charts > * { min-width: 0; }
+.ore-kinds { display: grid; gap: 6px; margin: 0; }
+.ore-kinds div { display: flex; justify-content: space-between; gap: 12px; }
+.ore-kinds dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 900px) { .ore-charts { grid-template-columns: minmax(0, 1fr); } }

@@ -6,7 +6,8 @@ const RUN = `ore-grant-${Date.now().toString(36)}`;
 const TAG = `og${Date.now().toString(36)}`;
 
 const { db } = await import("./db");
-const { ORE_GRANT_MAX, ORE_REASON_MAX, changeOre, checkOreGrant } = await import("./ore-grant");
+const { ORE_GRANT_MAX, ORE_REASON_MAX, changeOre, checkOreGrant, undoOreChange } = await import("./ore-grant");
+const { manualNotes, oreCsv, parseOreLog } = await import("./ore-log");
 const { lockPeople } = await import("./project-credit-data");
 
 const input = (over: Partial<{ who: string; amount: string; direction: string; reason: string }> = {}) => ({ who: "@someone", amount: "5", direction: "give", reason: "Helped at the event.", ...over });
@@ -117,5 +118,42 @@ describe.skipIf(!HAS_DB)("changeOre against the database", () => {
     });
     await taken;
     expect(await balance(who)).toBe(0);
+  });
+
+  test("undoes a manual change once, with an opposite entry, and names who made it", async () => {
+    const who = await person("Gil", `${TAG}-gil`);
+    expect((await changeOre(input({ who, amount: "7" }), owner)).ok).toBe(true);
+    const made = await db().ledgerEntry.findFirstOrThrow({ where: { personId: who }, select: { id: true } });
+    const row = { id: made.id, personId: who };
+    expect((await manualNotes([row], owner)).get(made.id)).toEqual({ by: "owner", canUndo: true, undone: false });
+    expect(await undoOreChange(made.id, who)).toMatchObject({ ok: false });
+    expect(await undoOreChange(made.id, owner)).toEqual({ ok: true, message: "Undone. Gil has 7 Ore less." });
+    expect(await balance(who)).toBe(0);
+    expect(await undoOreChange(made.id, owner)).toEqual({ ok: false, message: "That change is already undone." });
+    expect((await manualNotes([row], owner)).get(made.id)).toEqual({ by: "owner", canUndo: false, undone: true });
+    const reversal = await db().ledgerEntry.findFirstOrThrow({ where: { personId: who, amountOre: -7 }, select: { id: true } });
+    expect(await undoOreChange(reversal.id, owner)).toEqual({ ok: false, message: "Only a manual change can be undone." });
+  });
+
+  test("does not undo other entries, or take a balance below zero", async () => {
+    const who = await person("Hal", `${TAG}-hal`);
+    const site = await db().ledgerEntry.create({ data: { personId: who, amountOre: 4, status: "confirmed", kind: "approved_hours", reason: "Ship" }, select: { id: true } });
+    expect(await undoOreChange(site.id, owner)).toEqual({ ok: false, message: "Only a manual change can be undone." });
+    expect((await changeOre(input({ who, amount: "5" }), owner)).ok).toBe(true);
+    const made = await db().ledgerEntry.findFirstOrThrow({ where: { personId: who, kind: "adjustment" }, select: { id: true } });
+    await db().ledgerEntry.create({ data: { personId: who, amountOre: -8, status: "confirmed", kind: "shop_purchase", reason: "Order" } });
+    expect(await undoOreChange(made.id, owner)).toEqual({ ok: false, message: "They only have 1 Ore to take back." });
+    expect(await balance(who)).toBe(1);
+  });
+
+  test("the CSV follows the filters and no cell runs as a formula", async () => {
+    const who = await person("=cmd", `${TAG}-csv`);
+    await db().ledgerEntry.create({ data: { personId: who, amountOre: -3, status: "confirmed", kind: "adjustment", reason: 'Say "hi", +1' } });
+    const { csv, rows } = await oreCsv(parseOreLog({ person: who }));
+    expect(rows).toBe(1);
+    expect(csv).toContain(`"'=cmd"`);
+    expect(csv).toContain(`,-3,`);
+    expect(csv).toContain(`"Say ""hi"", +1"`);
+    expect(csv).not.toContain("@example.test");
   });
 });

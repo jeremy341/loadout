@@ -61,6 +61,8 @@ export const SESSION_ROUTES: readonly RouteRule[] = Object.freeze([
   { method: "GET", pattern: "/api/projects/export" },
   // Grant records CSV: owner only, checked in the handler.
   { method: "GET", pattern: "/api/grants/export" },
+  // Ore log CSV: owner only, checked in the handler.
+  { method: "GET", pattern: "/api/ore/export" },
   { method: "GET", pattern: "/api/projects/:id/commits" },
   { method: "GET", pattern: "/api/projects/:id/commits/:sha" },
   { method: "GET", pattern: "/api/projects/:id/journal-photos/:photo" },

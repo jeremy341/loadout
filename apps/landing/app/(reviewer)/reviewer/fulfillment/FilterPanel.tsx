@@ -31,7 +31,10 @@ export function FilterMenu({ label, summary, multiple = false, children }: { lab
               type="button"
               className="hc-link"
               onClick={(event) => {
-                for (const box of event.currentTarget.closest("fieldset")?.querySelectorAll("input") ?? []) box.checked = false;
+                for (const box of event.currentTarget.closest("fieldset")?.querySelectorAll("input") ?? []) {
+                  if (box.type === "date") box.value = "";
+                  else box.checked = false;
+                }
               }}
             >
               Clear

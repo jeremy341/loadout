@@ -63,7 +63,7 @@ export default async function ShowNTellPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Show & Tell"
-        description="One vote per builder per project. Builders sign in for real, so it's not a stuffable form. Open a round when a Show and Tell is happening, add the projects being shown, and close it when it wraps up. A round gives no Ore or Track XP."
+        description="One vote per builder per project. A round gives no Ore or Track XP."
       />
 
       {/* Open on the first visit, when creating a round is the only thing to do. */}

@@ -100,7 +100,7 @@ export default async function ShopPage({
     <div className="sp-page flex flex-col gap-6">
       <PageHeader
         title="Shop"
-        description="Items in the LOADOUT shop. Each has one base Ore price, the same everywhere, and names the tracks it relates to. Level discounts and Requisitions are rules, shown here only as notes."
+        description="One base Ore price per item, the same everywhere."
         actions={
           <ButtonLink href="/shop-detail" variant="outline" size="sm" icon="list">
             Item details

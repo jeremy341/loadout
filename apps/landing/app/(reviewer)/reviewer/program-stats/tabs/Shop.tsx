@@ -103,7 +103,7 @@ export default async function Shop({ range }: { range: StatRange }) {
           caption="Stuck orders by status"
           bars={[
             { name: "Placed", count: shop.stuck.placed },
-            { name: "Packed", count: shop.stuck.packed },
+            { name: "Ordered", count: shop.stuck.packed },
           ].map((s) => ({ name: s.name, value: s.count, color: "var(--ps-systems)", tip: { title: s.name, value: plural(s.count, "order"), share: shareOf(s.count, stuck, "stuck orders") } }))}
         />
       </Card>

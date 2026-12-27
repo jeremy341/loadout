@@ -18,6 +18,7 @@ export const STATE_EVENT = "loadout:mole-state";
 export type MoleCommand = "hide" | "show" | "call" | "pet" | "move-left" | "move-right" | "status";
 export type MoleStatus = { enabled: boolean; visible: boolean; reduced: boolean; paused: boolean };
 
+const FX_BATCH = 8; // effect elements added to the page at once
 const GRAVITY = 2400; // px/s squared
 // He can start a reaction when he is doing one of these. Everything else is a sequence that plays to its end.
 const FREE: readonly MoleState[] = ["idle", "run", "look", "sleepy", "sleep", "pet"];
@@ -51,6 +52,10 @@ export class MoleEngine {
   private lookAnim: AnimName = "sniff";
   private peekStep = 0;
   private fxClock = 0;
+  // Effect elements out of use, waiting for the next effect, and those on screen now with the number of their current use.
+  private readonly fxIdle: HTMLElement[] = [];
+  private readonly fxShown = new Map<HTMLElement, number>();
+  private fxUses = 0;
   private cooldownUntil = 0;
   private heldFor = 0;
   private fallFrom = 0;
@@ -140,6 +145,8 @@ export class MoleEngine {
     this.root.removeEventListener("pointerup", this.onUp);
     this.root.removeEventListener("pointercancel", this.onCancel);
     this.layer.querySelectorAll(".mole-fx").forEach((el) => el.remove());
+    this.fxIdle.length = 0;
+    this.fxShown.clear();
     this.root.classList.remove("is-visible", "is-held");
   }
 
@@ -265,7 +272,7 @@ export class MoleEngine {
     this.cursorShown = "";
     window.cancelAnimationFrame(this.raf);
     window.removeEventListener("pointermove", this.onPointer);
-    this.layer.querySelectorAll(".mole-fx").forEach((el) => el.remove());
+    for (const el of [...this.fxShown.keys()]) this.hideFx(el);
     this.emit();
     if (this.enabled && !this.reduced && !this.paused) this.schedule(Math.max(delay, this.cooldownUntil - Date.now()));
   }
@@ -981,12 +988,34 @@ export class MoleEngine {
   }
 
   // ---- effects --------------------------------------------------------------------------------------------------
+  // Effects reuse a few hidden elements. Adding one to the page makes the browser restyle all of it, because the theme
+  // rules hang on .home:has(#theme:checked), and digging throws up dirt several times a second. So they are added in one go.
   private fxElement(name: FxName) {
-    const el = document.createElement("span");
-    el.className = "mole-fx";
+    if (!this.fxIdle.length) {
+      const batch = Array.from({ length: FX_BATCH }, () => {
+        const el = document.createElement("span");
+        el.className = "mole-fx";
+        el.style.display = "none";
+        return el;
+      });
+      this.layer.append(...batch);
+      this.fxIdle.push(...batch);
+    }
+    const el = this.fxIdle.pop() as HTMLElement;
+    const use = ++this.fxUses;
+    this.fxShown.set(el, use);
     this.paintFx(el, FX[name]);
-    this.layer.appendChild(el);
-    return el;
+    el.style.display = "";
+    // A late timer or animation of an earlier use must not touch the element once it shows something else.
+    const live = () => this.fxShown.get(el) === use;
+    return { el, live, done: () => { if (live()) this.hideFx(el); } };
+  }
+
+  private hideFx(el: HTMLElement) {
+    this.fxShown.delete(el);
+    el.getAnimations?.().forEach((animation) => animation.cancel());
+    el.style.display = "none";
+    this.fxIdle.push(el);
   }
 
   private paintFx(el: HTMLElement, index: number) {
@@ -996,34 +1025,34 @@ export class MoleEngine {
 
   // The marks that carry meaning (hearts, anger, question marks) are rationed: at most six on screen at once.
   private fx(name: FxName, dx: number, dy: number, rise = 24, ms = 900) {
-    if (this.layer.querySelectorAll(".mole-fx").length >= 6) return;
-    const el = this.fxElement(name);
+    if (this.fxShown.size >= 6) return;
+    const { el, done } = this.fxElement(name);
     el.style.left = `${this.x + this.size / 2 - (FX_SIZE * this.scale) / 2 + dx * this.scale}px`;
     el.style.top = `${this.y + dy * this.scale}px`;
-    if (this.reduced || !el.animate) return void this.later(() => el.remove(), ms);
-    el.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(${-rise * this.scale}px)`, opacity: 0 }], { duration: ms, easing: "cubic-bezier(.23, 1, .32, 1)" }).onfinish = () => el.remove();
+    if (this.reduced || !el.animate) return void this.later(done, ms);
+    el.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(${-rise * this.scale}px)`, opacity: 0 }], { duration: ms, easing: "cubic-bezier(.23, 1, .32, 1)" }).onfinish = done;
   }
 
   private dust() {
     for (const side of [-1, 1]) {
-      const el = this.fxElement("dust1");
+      const { el, live, done } = this.fxElement("dust1");
       el.style.left = `${this.x + this.size / 2 - (FX_SIZE * this.scale) / 2 + side * 20 * this.scale}px`;
       el.style.top = `${this.y + (FEET - FX_SIZE + 4) * this.scale}px`;
-      (["dust2", "dust3"] as const).forEach((name, i) => this.later(() => this.paintFx(el, FX[name]), 110 * (i + 1)));
-      this.later(() => el.remove(), 380);
+      (["dust2", "dust3"] as const).forEach((name, i) => this.later(() => { if (live()) this.paintFx(el, FX[name]); }, 110 * (i + 1)));
+      this.later(done, 380);
     }
   }
 
   private dirt(count: number) {
     for (let i = 0; i < count; i++) {
       const name = pick(["dirt1", "dirt2", "dirt3"] as const);
-      const el = this.fxElement(name);
+      const { el, done } = this.fxElement(name);
       const dx = rand(-26, 26);
       el.style.left = `${this.x + this.size / 2 - (FX_SIZE * this.scale) / 2 + dx * this.scale}px`;
       el.style.top = `${this.y + (FEET - FX_SIZE + 2) * this.scale}px`;
-      if (this.reduced || !el.animate) { this.later(() => el.remove(), 500); continue; }
+      if (this.reduced || !el.animate) { this.later(done, 500); continue; }
       const hop = rand(18, 40) * this.scale;
-      el.animate([{ transform: "translate(0, 0)", opacity: 1 }, { transform: `translate(${dx * 0.6 * this.scale}px, ${-hop}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx * 1.1 * this.scale}px, 0)`, opacity: 0 }], { duration: rand(450, 700), easing: "ease-out" }).onfinish = () => el.remove();
+      el.animate([{ transform: "translate(0, 0)", opacity: 1 }, { transform: `translate(${dx * 0.6 * this.scale}px, ${-hop}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx * 1.1 * this.scale}px, 0)`, opacity: 0 }], { duration: rand(450, 700), easing: "ease-out" }).onfinish = done;
     }
   }
 

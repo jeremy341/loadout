@@ -3,10 +3,9 @@ import { COMMUNITY_TABS } from "./community";
 import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has nine plain links, Home first, and no groups", () => {
-    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Home", "Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  test("has eight plain links, Projects first, and no groups", () => {
+    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
     expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
-      "/dashboard",
       "/dashboard/projects",
       "/dashboard/explore",
       "/dashboard/community",
@@ -74,8 +73,8 @@ describe("section tabs", () => {
 
 describe("current link", () => {
   const cases: [string, string | null][] = [
-    ["/dashboard", "Home"],
-    ["/dashboard/", "Home"],
+    ["/dashboard", null],
+    ["/dashboard/", null],
     ["/dashboardx", null],
     ["/dashboard/projects/new", "Projects"],
     ["/dashboard/projects", "Projects"],
@@ -118,7 +117,7 @@ describe("current link", () => {
   });
 
   test("exactly one link is current on a page that has one", () => {
-    for (const path of ["/dashboard", "/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
+    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
       expect(SIDEBAR_LINKS.filter((link) => isLinkCurrent(path, link.href))).toHaveLength(1);
     }
   });
@@ -141,7 +140,6 @@ describe("every fixed destination is reachable within two interactions", () => {
   note("/dashboard/projects/new", 2); // the New project button on Projects
 
   const destinations = [
-    "/dashboard",
     "/dashboard/projects",
     "/dashboard/projects/new",
     "/dashboard/explore",
@@ -172,7 +170,7 @@ describe("every fixed destination is reachable within two interactions", () => {
 });
 
 describe("old addresses", () => {
-  test("/dashboard is the home page again, not an old address", () => {
+  test("/dashboard is not an old address", () => {
     expect(legacyTarget("/dashboard")).toBeNull();
     expect(legacyTarget("/dashboard/")).toBeNull();
   });

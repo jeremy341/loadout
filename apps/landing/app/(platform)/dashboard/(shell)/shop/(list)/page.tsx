@@ -12,7 +12,7 @@ import { saleEndText } from "@/lib/platform/shop-sale";
 import { requireViewer } from "@/lib/platform/session";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
-import { savedGoal } from "@/lib/platform/home-data";
+import { savedGoal } from "@/lib/platform/shop-goal";
 import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import {
   DISCOUNT_CAP_PERCENT,

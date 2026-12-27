@@ -333,7 +333,7 @@ test("the sidebar has the ten participant links and no staff links", async ({ pa
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }

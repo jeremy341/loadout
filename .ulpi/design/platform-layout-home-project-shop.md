@@ -25,3 +25,7 @@
 ## Accessibility and states
 
 One `h1` per page, headed regions, words beside every meter (meters are `aria-hidden`), visible focus, 44px targets, one column at 150% and 200% reading size, no new motion. Empty states: no project, nothing saved, no Era, no other projects.
+
+## 27 Dec 2026: Home removed
+
+Owner decision: the rest of the sidebar stays and Home goes. Every Home rule above is withdrawn. `/dashboard` redirects to Projects, and the saved-item goal shows in the Shop only.

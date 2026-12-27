@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import type { savedGoal } from "@/lib/platform/home-data";
+import type { savedGoal } from "@/lib/platform/shop-goal";
 import { hoursOfWork } from "@/lib/platform/shop";
 import { OrePrice, ShopPhoto } from "./ShopCard";
 

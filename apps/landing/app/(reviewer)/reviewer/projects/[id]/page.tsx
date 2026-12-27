@@ -570,7 +570,7 @@ export default async function ProjectPage({
         <div className="flex min-w-0 flex-col gap-6">
           {airtableProject && (
             <Suspense fallback={<Muted className="text-sm">Loading Airtable status...</Muted>}>
-              <AirtableCard projectId={airtableProject.id} seq={project.id} names={airtableNames} canSend={access.isOwner} />
+              <AirtableCard projectId={airtableProject.id} seq={project.id} names={airtableNames} canSend={access.isOwner} showNotes={!ownProject} />
             </Suspense>
           )}
 

@@ -16,11 +16,12 @@ export type AirtableSettings = {
 };
 
 export function airtableSettings(env: Env = process.env): AirtableSettings {
-  const token = clean(env.LOADOUT_AIRTABLE_TOKEN);
+  // Pixl's one token for this base is its "unified" one; the older name still works.
+  const token = clean(env.LOADOUT_AIRTABLE_UNIFIED_TOKEN) || clean(env.LOADOUT_AIRTABLE_TOKEN);
   const baseId = clean(env.LOADOUT_AIRTABLE_BASE_ID);
   const tableId = clean(env.LOADOUT_AIRTABLE_TABLE_ID);
   const missing: string[] = [];
-  if (!token || /\s/.test(token)) missing.push("LOADOUT_AIRTABLE_TOKEN");
+  if (!token || /\s/.test(token)) missing.push("LOADOUT_AIRTABLE_UNIFIED_TOKEN");
   // The ids go into the request address, so only Airtable's own shape is accepted: a typo cannot point the client elsewhere.
   if (!/^app[A-Za-z0-9]{14}$/.test(baseId)) missing.push("LOADOUT_AIRTABLE_BASE_ID");
   if (!/^tbl[A-Za-z0-9]{14}$/.test(tableId)) missing.push("LOADOUT_AIRTABLE_TABLE_ID");

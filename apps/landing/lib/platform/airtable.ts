@@ -17,12 +17,28 @@ export const STATUS_FIELD = "Automation - Status";
 export const SUBMITTED_STATUS = "2\u2013Submitted";
 export const UNIFIED_ID_FIELD = "Automation - YSWS Record ID";
 
+// What Pixl shows from the row: HQ's hour override and the justifications. Never the name, email, birthday or address columns.
+export const OVERRIDE_HOURS_FIELD = "Optional - Override Hours Spent";
+export const REVIEW_FIELDS = [
+  "Justification - Specific Technical Features",
+  "Justification - Deflation Justification",
+  "Optional - Override Age Justification",
+  "Justification - Additional Justification",
+  "Optional - Override Duplicate Justification",
+  "Justification - Hackatime Project Name(s) + Date Range(s)",
+  "Justification - Submitter Hackatime ID",
+  "Justification - Lapse Links, comma-separated",
+  "Justification - Alternate Tracking Method",
+] as const;
+
+export type Held = { hours: number | null; notes: [field: string, value: string][] };
+
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 type Options = { env?: Env; fetchImpl?: Fetch };
 
 export type PushResult = { ok: true; recordId: string } | { ok: false; error: string };
 export type SubmissionLookup =
-  | { kind: "found"; submitted: boolean; unifiedId: string | null }
+  | { kind: "found"; submitted: boolean; unifiedId: string | null; held?: Held }
   | { kind: "missing" }
   | { kind: "error"; error: string };
 
@@ -71,8 +87,19 @@ export async function pushRecord(fields: Partial<Record<AirtableField, string | 
   return { ok: true, recordId: id };
 }
 
-/** Whether each row has been forwarded to the Unified Database. Reads two fields that hold no personal data. */
-export async function fetchSubmissionStates(recordIds: readonly string[], { env, fetchImpl = fetch }: Options = {}): Promise<Map<string, SubmissionLookup>> {
+function heldBy(fields: Record<string, unknown>): Held {
+  const hours = fields[OVERRIDE_HOURS_FIELD];
+  return {
+    hours: typeof hours === "number" && Number.isFinite(hours) ? hours : null,
+    notes: REVIEW_FIELDS.flatMap((name) => {
+      const value = fields[name];
+      return typeof value === "string" && value.trim() || typeof value === "number" ? [[name, String(value).slice(0, 4000)] as [string, string]] : [];
+    }),
+  };
+}
+
+/** Whether each row has been forwarded to the Unified Database. With `withHeld`, also what HQ's row says about hours and why. */
+export async function fetchSubmissionStates(recordIds: readonly string[], { env, fetchImpl = fetch, withHeld = false }: Options & { withHeld?: boolean } = {}): Promise<Map<string, SubmissionLookup>> {
   const out = new Map<string, SubmissionLookup>();
   const to = connect(env);
   const valid: string[] = [];
@@ -88,7 +115,13 @@ export async function fetchSubmissionStates(recordIds: readonly string[], { env,
     const query = new URLSearchParams({ filterByFormula: `OR(${chunk.map((id) => `RECORD_ID()='${id}'`).join(",")})`, pageSize: "100" });
     query.append("fields[]", STATUS_FIELD);
     query.append("fields[]", UNIFIED_ID_FIELD);
-    const result = await call(fetchImpl, `${to.url}?${query}`, { method: "GET", headers: to.headers });
+    if (withHeld) for (const name of [OVERRIDE_HOURS_FIELD, ...REVIEW_FIELDS]) query.append("fields[]", name);
+    let result = await call(fetchImpl, `${to.url}?${query}`, { method: "GET", headers: to.headers });
+    // Airtable refuses the whole request for one column it doesn't have, so the status is then asked for on its own.
+    if (withHeld && !("error" in result) && result.status === 422) {
+      for (const name of [OVERRIDE_HOURS_FIELD, ...REVIEW_FIELDS]) query.delete("fields[]", name);
+      result = await call(fetchImpl, `${to.url}?${query}`, { method: "GET", headers: to.headers });
+    }
     const records = "error" in result ? null : (result.body as { records?: { id: string; fields?: Record<string, unknown> }[] } | null)?.records;
     if ("error" in result || result.status >= 300 || !Array.isArray(records)) {
       const error = "error" in result ? result.error : refusal(result.status, result.body);
@@ -104,7 +137,7 @@ export async function fetchSubmissionStates(recordIds: readonly string[], { env,
       }
       const raw = fields[UNIFIED_ID_FIELD];
       const unified = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw;
-      out.set(id, { kind: "found", submitted: fields[STATUS_FIELD] === SUBMITTED_STATUS, unifiedId: typeof unified === "string" && RECORD_ID.test(unified.trim()) ? unified.trim() : null });
+      out.set(id, { kind: "found", submitted: fields[STATUS_FIELD] === SUBMITTED_STATUS, unifiedId: typeof unified === "string" && RECORD_ID.test(unified.trim()) ? unified.trim() : null, ...(withHeld ? { held: heldBy(fields) } : {}) });
     }
   }
   return out;

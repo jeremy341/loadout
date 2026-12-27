@@ -3,7 +3,7 @@
 //
 // Nothing happens while LOADOUT_AIRTABLE_SYNC is not "on", except deletion, which only needs the connection to be set up.
 // The records hold minors' personal data: nothing here logs or returns a field value.
-import { deleteRecords, fetchSubmissionStates, pushRecord, type Fetch } from "./airtable";
+import { deleteRecords, fetchSubmissionStates, pushRecord, type Fetch, type Held } from "./airtable";
 import { birthdayOf } from "./birthday";
 import { db } from "./db";
 import type { Env } from "./fraud/config";
@@ -212,26 +212,34 @@ export type AirtablePersonState = {
   sentAt: Date | null;
   minutes: number | null;
   state: "not-sent" | "sent" | "submitted" | "missing" | "unknown";
+  /** The same figure as it stands today, after any correction since it was sent. */
+  nowMinutes?: number | null;
+  /** What the Airtable row holds now, including any hours HQ overrode. */
+  held?: Held;
 };
 
 // What the staff project page shows for the current ship. null while the switch is off.
-export async function airtableStatus(projectId: string, { env, fetchImpl }: Options = {}): Promise<AirtablePersonState[] | null> {
+// withNotes is false for someone on the project: they don't read the review's justifications about themselves.
+export async function airtableStatus(projectId: string, { env, fetchImpl, withNotes = true }: Options & { withNotes?: boolean } = {}): Promise<AirtablePersonState[] | null> {
   if (!airtableSettings(env).syncOn) return null;
   const ship = await db().project.findUnique({
     where: { id: projectId },
     select: { ownerId: true, collaborators: { where: { status: "accepted" }, orderBy: { createdAt: "asc" }, select: { personId: true } } },
   });
   if (!ship) return null;
-  const { cycle } = await approvalOf(projectId);
+  const approval = await approvalOf(projectId);
+  const { cycle } = approval;
   const sent = await db().airtableSubmission.findMany({ where: { projectId, cycle }, select: { personId: true, recordId: true, minutes: true, sentAt: true } });
-  const lookups = await fetchSubmissionStates(sent.map((row) => row.recordId), { env, fetchImpl });
+  const lookups = await fetchSubmissionStates(sent.map((row) => row.recordId), { env, fetchImpl, withHeld: true });
   const ids = [...new Set([ship.ownerId, ...ship.collaborators.map((row) => row.personId)])];
+  const full = sent.length ? await loadShip(projectId) : null;
+  const current = full ? await newMinutes(full, approval, ids) : null;
   return ids.map((personId) => {
     const row = sent.find((item) => item.personId === personId);
     if (!row) return { personId, sentAt: null, minutes: null, state: "not-sent" };
     const lookup = lookups.get(row.recordId);
     const state = lookup?.kind === "found" ? (lookup.submitted ? "submitted" : "sent") : lookup?.kind === "missing" ? "missing" : "unknown";
-    return { personId, sentAt: row.sentAt, minutes: row.minutes, state };
+    return { personId, sentAt: row.sentAt, minutes: row.minutes, state, nowMinutes: current?.get(personId) ?? row.minutes, ...(lookup?.kind === "found" && lookup.held ? { held: withNotes ? lookup.held : { ...lookup.held, notes: [] } } : {}) };
   });
 }
 

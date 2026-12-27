@@ -53,3 +53,16 @@ test("deleteRecords counts a row that is already gone as deleted", async () => {
   const api = stand(404, {});
   expect(await deleteRecords([rec(1), "bad"], { env, fetchImpl: api.fetchImpl })).toEqual({ deleted: [rec(1)], failed: ["bad"] });
 });
+
+test("the hours HQ holds are read back only when asked, and never a personal column", async () => {
+  const id = `rec${"9".repeat(14)}`;
+  const env = { LOADOUT_AIRTABLE_UNIFIED_TOKEN: "patTest", LOADOUT_AIRTABLE_BASE_ID: `app${"a".repeat(14)}`, LOADOUT_AIRTABLE_TABLE_ID: `tbl${"a".repeat(14)}` };
+  let asked = "";
+  const fetchImpl = async (url: string) => {
+    asked = url;
+    return Response.json({ records: [{ id, fields: { "Optional - Override Hours Spent": 4, "Justification - Additional Justification": "Trimmed after audit." } }] });
+  };
+  const states = await fetchSubmissionStates([id], { env, fetchImpl, withHeld: true });
+  expect(states.get(id)).toMatchObject({ held: { hours: 4, notes: [["Justification - Additional Justification", "Trimmed after audit."]] } });
+  for (const column of ["Email", "First", "Last Name", "Birthday", "Address"]) expect(decodeURIComponent(asked.replace(/\+/g, " "))).not.toContain(column);
+});

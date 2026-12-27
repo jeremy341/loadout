@@ -39,15 +39,15 @@ export function ProjectRecordSummary({ project, showFitGateOutcome = true }: Rea
           <dt className="hc-label">AI use</dt>
           <dd className="mt-1 whitespace-pre-wrap break-words">{aiUse}</dd>
           {project.ai_estimated_percent !== null && project.ai_estimated_percent !== undefined ? (
-            <p className="hc-caption mt-1">{project.ai_estimated_percent}% estimated AI-generated implementation</p>
+            <dd className="hc-caption mt-1">{project.ai_estimated_percent}% estimated AI-generated implementation</dd>
           ) : null}
-          {project.ai_generated_description?.trim() ? <p className="mt-1 whitespace-pre-wrap break-words">{project.ai_generated_description}</p> : null}
+          {project.ai_generated_description?.trim() ? <dd className="mt-1 whitespace-pre-wrap break-words">{project.ai_generated_description}</dd> : null}
         </div>
         {showFitGateOutcome ? (
           <div className="min-w-0 sm:col-span-2">
             <dt className="hc-label">LOADOUT Fit Gate</dt>
             <dd className="mt-1">{outcomeLabel ?? "No outcome recorded"}</dd>
-            {project.fit_gate_at ? <p className="hc-caption mt-1">Recorded {formatDateTime(project.fit_gate_at)}</p> : null}
+            {project.fit_gate_at ? <dd className="hc-caption mt-1">Recorded {formatDateTime(project.fit_gate_at)}</dd> : null}
           </div>
         ) : null}
       </dl>

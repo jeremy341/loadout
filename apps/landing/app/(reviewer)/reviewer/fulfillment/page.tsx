@@ -70,8 +70,10 @@ function Claimer({ row }: { row: DeskRow }) {
 }
 
 // Claims from the list. The server still refuses one's own order and a claim someone else got first.
+const claimable = (row: DeskRow) => row.stage === "placed" && !row.claimerName;
+
 function ClaimButton({ row }: { row: DeskRow }) {
-  if (row.stage !== "placed" || row.claimerName) return null;
+  if (!claimable(row)) return null;
   const shop = row.kind === "shop";
   return (
     <DeskForm action={shop ? claimDeskOrder : claimCustomDeskOrder} submit="Claim" pending="Claiming…" variant="outline" className="fd-claim">
@@ -206,7 +208,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                     <td><StageCell row={row} /></td>
                     <td>{row.country ?? <span className="hc-muted">Not given</span>}</td>
                     <td><Money row={row} /></td>
-                    <td><Claimer row={row} /><ClaimButton row={row} /></td>
+                    <td>{claimable(row) ? <ClaimButton row={row} /> : <Claimer row={row} />}</td>
                     <td className="tabular-nums">{formatDate(row.placedAt)}</td>
                     <td><Idle row={row} /></td>
                   </tr>

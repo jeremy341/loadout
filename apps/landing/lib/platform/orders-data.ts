@@ -39,6 +39,7 @@
 // interleave with another order from them. Staff transitions lock the ShopOrder row. Stock is taken with a guarded update (stock >=
 // quantity) that must match exactly one row. An order number that collides with a concurrent insert fails the unique index; the
 // transaction is retried, and nothing from it is kept.
+import { holdsDeskRole } from "./fulfilment-data";
 import type { Prisma } from "../generated/prisma/client";
 import { queueOrderAlerts } from "./bot/order-alerts-data";
 import { checkReason, recordAudit } from "./audit";
@@ -500,6 +501,8 @@ export async function shipOrder(
   return result;
 }
 
+// An undone shipment leaves the order placed, but the item may already be with the buyer, so only staff may refund it.
+export const SENT_CANCEL_MESSAGE = "This order was sent once, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.";
 export const CLAIMED_CANCEL_MESSAGE = "Someone is already sourcing this order, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.";
 
 // A builder cancels their own order while it is placed and nobody has claimed it. Stock goes back and the stored total is refunded as a positive ledger
@@ -533,6 +536,7 @@ async function cancelOrderOnce(orderId: string, personId: string): Promise<Resul
     if (!order) return no("not_found", "That order does not exist.");
     const verdict = checkCancel(order.status);
     if (!verdict.ok) return no("wrong_status", verdict.message);
+    if ((await tx.orderStatusEvent.count({ where: { orderId, status: UNFULFILLED_STATUS } })) > 0) return no("sent_before", SENT_CANCEL_MESSAGE);
     // A fulfiller sourcing it may already be buying it.
     if ((await tx.fulfillmentCommitment.count({ where: { orderId, doneAt: null } })) > 0) return no("claimed", CLAIMED_CANCEL_MESSAGE);
 
@@ -735,12 +739,13 @@ const ORDER_INCLUDE = {
 type BuyerOrder = Prisma.ShopOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
 function buyerRow(row: BuyerOrder): OrderRow {
-  return orderRowFromDb({
+  const order = orderRowFromDb({
     ...row,
     lines: row.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
     claimed: row.commitments.length > 0,
     noParcel: row.lines.length > 0 && row.lines.every((line) => line.item.delivery === "digital"),
   });
+  return row.events.some((event) => event.status === UNFULFILLED_STATUS) ? { ...order, sentBefore: true } : order;
 }
 
 export async function listOrdersFor(personId: string): Promise<OrderRow[]> {
@@ -953,8 +958,7 @@ export async function unfulfilOrder(orderId: string, actorId: string, reason: un
 
     if (sent.shippedById) {
       const holder = await tx.person.findUnique({ where: { id: sent.shippedById }, select: { bannedAt: true } });
-      const granted = await tx.roleGrant.count({ where: { personId: sent.shippedById, role: "fulfiller" } });
-      if (holder && !holder.bannedAt && granted > 0) {
+      if (holder && !holder.bannedAt && (await holdsDeskRole(tx, sent.shippedById))) {
         await tx.fulfiller.upsert({ where: { personId: sent.shippedById }, create: { personId: sent.shippedById, addedById: actorId }, update: {} });
         await tx.fulfillmentCommitment.create({ data: { orderId, fulfillerId: sent.shippedById } });
       }

@@ -355,6 +355,8 @@ export type OrderTracking = { number: string; carrier: string | null };
 // (option and unit price), and the tracking once it ships. A cancelled order keeps status "placed" so the tracker still reads,
 // and sets cancelled and, from the cancel event, the day it happened.
 export type OrderRow = Order & {
+  // A shipment was undone, so only staff may cancel it.
+  sentBefore?: true;
   totalOre: number;
   region: string | null;
   placedAt: Date;

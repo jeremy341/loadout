@@ -10,35 +10,31 @@
 .pf .pf-op-created p { margin: 0; }
 
 /* ---- The page grid: one copy of everything, moved by area ---- */
-.pf .pf-wb-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "route" "loadout" "main" "rail"; gap: var(--pf-space-5); align-items: start; min-width: 0; }
+.pf .pf-wb-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "route" "ship" "main" "rail"; gap: var(--pf-space-5); align-items: start; min-width: 0; }
 .pf .pf-wb-grid > * { min-width: 0; }
 .pf .pf-wb-head { grid-area: head; }
 .pf .pf-wb-cover { grid-area: cover; }
 .pf .pf-wb-grid > .pf-wb-route { grid-area: route; }
-.pf .pf-wb-grid > .pf-ld { grid-area: loadout; }
+.pf .pf-wb-grid > .pf-ship-card { grid-area: ship; }
 .pf .pf-wb-main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-content: start; }
 .pf .pf-wb-rail { grid-area: rail; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-content: start; align-items: start; }
 @media (min-width: 640px) {
+  .pf .pf-wb-head, .pf .pf-wb-cover { align-self: center; }
+  .pf .pf-wb-grid { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); grid-template-areas: "cover head" "route route" "ship ship" "main main" "rail rail"; }
   .pf .pf-wb-rail { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 }
 @media (min-width: 1100px) {
-  /* The title and the cover share the top row; the route and the Loadout run the full width; the side column starts beside the tabs.
-     The middle column starts empty and only widens the cover past the side column where there is room. */
-  .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr) 0 minmax(0, 300px); column-gap: var(--pf-space-5); grid-template-areas: "head cover cover" "route route route" "loadout loadout loadout" "main main rail"; }
-  .pf .pf-wb-cover { margin-left: calc(-1 * var(--pf-space-5)); }
+  /* The cover sits beside the title; the route runs the full width; the checklist leads the side column beside the tabs. The last
+     row takes any spare height, so the checklist never pushes the side sheets down. */
+  .pf .pf-wb-grid { grid-template-columns: 240px minmax(0, 1fr) minmax(0, 320px); grid-template-areas: "cover head head" "route route route" "main main ship" "main main rail"; grid-template-rows: auto auto auto 1fr; }
   .pf .pf-wb-rail { grid-template-columns: minmax(0, 1fr); }
 }
-@media (min-width: 1420px) {
-  .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 16%) minmax(0, 300px); }
-  .pf .pf-wb-cover { margin-left: 0; }
-}
+.pf .pf-wb-facts { padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .pf-wb-facts .pf-wb-figures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); margin: 0; }
 
 /* ---- Identity ---- */
 .pf .pf-wb-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); align-content: start; }
 .pf .pf-op-title { display: block; margin: 0; }
-@media (min-width: 1100px) {
-  .pf .pf-wb-grid > .pf-wb-head { align-self: center; }
-}
 .pf .pf-op-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .pf-op-meta a { display: inline-flex; align-items: center; min-height: var(--pf-control); margin-block: -10px; color: var(--pf-fg); }
 .pf .pf-op-meta a:hover { color: var(--pf-link); }
@@ -50,16 +46,10 @@
 
 /* The cover is a picture mounted on a piece of paper. */
 .pf .pf-wb-cover { padding: var(--pf-space-2); }
-.pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 7; min-height: 0; border: 0; }
+.pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 9; min-height: 0; border: 0; }
 /* No ruler or stage cells on this page (owner): the route below carries the stage. */
 .pf .pf-wb .pf-cover-art::after { content: none; }
 .pf .pf-wb .pf-cover-stage { display: none; }
-@media (min-width: 640px) {
-  .pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 6; }
-}
-@media (min-width: 1100px) {
-  .pf .pf-wb .pf-op-cover > .pf-project-cover { aspect-ratio: 16 / 9; }
-}
 
 /* ---- The route: where the project stands, then the one next step ---- */
 .pf .pf-wb-route { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-4) var(--pf-space-2) var(--pf-space-2); }
@@ -98,17 +88,6 @@
   .pf .pf-stage-node svg { width: 12px; height: 12px; }
   .pf .pf-stage-step:not([data-here="true"]) .pf-stage-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .pf .pf-stage-step[data-here="true"] .pf-stage-label { margin-inline: var(--pf-space-2) var(--pf-space-1); font-size: var(--pf-text-12); text-align: start; }
-}
-
-/* With room, the route is drawn large: bigger marks, the stage the project is on biggest of all. */
-@media (min-width: 640px) {
-  .pf .pf-wb-route { gap: var(--pf-space-5); padding: var(--pf-space-5) var(--pf-space-3) var(--pf-space-3); }
-  .pf .pf-wb .pf-stage-step:not(:last-child)::after { top: 27px; left: calc(50% + 34px); right: calc(-50% + 34px); }
-  .pf .pf-wb .pf-stage-step[data-state="done"]:not(:last-child)::after { top: 26px; }
-  .pf .pf-wb .pf-stage-node { width: 40px; height: 40px; margin-block: 8px; font-size: var(--pf-text-16); }
-  .pf .pf-wb .pf-stage-step[data-here="true"] .pf-stage-node { width: 56px; height: 56px; margin-block: 0; }
-  .pf .pf-wb .pf-stage-label { padding-inline: var(--pf-space-1); font-size: var(--pf-text-16); }
-  .pf .pf-wb .pf-stage-note { margin-inline: auto; text-align: center; }
 }
 
 /* A flat tinted block on the route sheet: the next step, large. */
@@ -159,8 +138,6 @@
 .pf .pf-wb .pf-spp-entry-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-1); }
 .pf .pf-wb .pf-spp-entry-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-4); min-height: 32px; padding: 0; border: 0; background: transparent; }
 .pf .pf-wb .pf-spp-entry-start p { color: var(--pf-mut); }
-.pf .pf-column-ship-left { margin: var(--pf-space-2) 0 0; font: 400 var(--pf-text-14) var(--pf-font-mono); }
-.pf .pf-column-ship-left a { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 @media (max-width: 560px) {
   .pf .pf-wb .pf-spp-item { padding-left: var(--pf-space-5); }
   .pf .pf-wb .pf-spp-line { left: 7px; }
@@ -241,10 +218,6 @@
 .pf .pf-wb-meter { display: flex; gap: var(--pf-bw-2); margin-bottom: var(--pf-space-3); }
 .pf .pf-wb-meter > span { flex: 1; min-width: 0; height: 12px; box-sizing: border-box; border: var(--pf-bw-1) solid var(--pf-field-bd); }
 .pf .pf-wb-meter > span[data-on="true"] { border-color: var(--tk, var(--pf-fg)); background: var(--tk, var(--pf-fg)); }
-.pf .pf-wb-level { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); margin: 0; font-size: var(--pf-text-14); }
-.pf .pf-wb-level > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-3); min-width: 0; }
-.pf .pf-wb-level dt { color: var(--pf-mut); }
-.pf .pf-wb-level dd { margin: 0; font-weight: 600; }
 .pf .pf-op-links { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-5); }
 .pf .pf-op-links > p { margin: 0; }
 .pf .pf-op-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-3); max-width: 100%; min-height: var(--pf-control); color: var(--pf-link); font-size: var(--pf-text-16); }
@@ -266,8 +239,7 @@
 .pf .pf-wb-rail .pf-hm { --hm-cell: 14px; --hm-gap: 3px; }
 
 /* Larger reading sizes: everything in one column. */
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "route" "loadout" "main" "rail"; }
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wb-cover { margin-left: 0; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wb-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "head" "route" "ship" "main" "rail"; grid-template-rows: none; }
 html:is([data-reading-size="150"], [data-reading-size="200"]) .pf :is(.pf-wb-rail, .pf-wb-pair, .pf-wb-figures) { grid-template-columns: minmax(0, 1fr); }
 
 /* Doubled text below the widest layouts: the route becomes a list with every word showing, and sheet headings stop growing before

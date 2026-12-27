@@ -296,10 +296,6 @@ export function isNewItem(item: ShopItem): boolean {
   return Boolean(item.isNew);
 }
 
-// The items flagged new, last in the catalog first.
-export function recentlyAdded(items: readonly ShopItem[] = SHOP_ITEMS): ShopItem[] {
-  return items.filter(isNewItem).reverse();
-}
 
 // Items whose final price is at or below the Ore balance, the dearest first so the strip leads with the best buy.
 export function withinReach(items: readonly ShopItem[], approved: TrackHours, ore: number, salePercent = 0): ShopItem[] {

@@ -145,7 +145,7 @@ test.describe("the review desk against the database", () => {
   test("a first pass, a scored outcome and a second pass approve a shipped project and confirm its Ore", async ({ page, browser }) => {
     const name = `Desk approve ${Date.now()}`;
     await shipProject(page, name);
-    const projectUrl = page.url().split("?")[0];
+    const projectUrl = page.url().split(/[?#]/)[0];
     const first = await staffPage(browser, "reviewer");
     const final = await staffPage(browser, "final-reviewer");
     try {
@@ -167,7 +167,9 @@ test.describe("the review desk against the database", () => {
       await scoreParkedShip(page, shipUrl);
 
       // The builder sees the second pass, and the Ore is pending, not confirmed.
-      await page.goto(`${projectUrl}?tab=ship`);
+      await page.goto(`${projectUrl}#ship`);
+      // Only the hash changes if the builder is already on this page, so load it again to read the new status.
+      await page.reload();
       await expect(page.locator("#ship").getByText("Second pass", { exact: false })).toBeVisible({ timeout: 15000 });
       await page.goto("/dashboard/ledger");
       // The ledger hides the desk's internal project id ("Desk approve 1794..."), so the reason keeps only the sentence. Rows
@@ -207,7 +209,7 @@ test.describe("the review desk against the database", () => {
   test("a hold blocks a verdict, and a first pass can send the ship back with a reason the builder sees", async ({ page, browser }) => {
     const name = `Desk changes ${Date.now()}`;
     await shipProject(page, name);
-    const projectUrl = page.url().split("?")[0];
+    const projectUrl = page.url().split(/[?#]/)[0];
     const first = await staffPage(browser, "reviewer");
     const final = await staffPage(browser, "final-reviewer");
     try {

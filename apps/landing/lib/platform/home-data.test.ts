@@ -46,7 +46,7 @@ describe("nextStepFor", () => {
   test("a rejected project is not described by the review it was in", () => {
     const step = nextStepFor({ id: "p1", status: "second-pass", rejectedAt: new Date() }, null);
     expect(step.text).toBe("This project was rejected. You can ship it again.");
-    expect(step.href).toBe("/dashboard/projects/p1?tab=ship");
+    expect(step.href).toBe("/dashboard/projects/p1#ship");
   });
 
   test("with nothing blocking it is ready to ship", () => {
@@ -61,7 +61,7 @@ describe("nextStepFor", () => {
     expect(nextStepFor({ id: "p1", status: "submitted" }, null)).toEqual({
       text: "Your ship is in. A reviewer will pick it up.",
       label: "See where it stands",
-      href: "/dashboard/projects/p1?tab=ship",
+      href: "/dashboard/projects/p1#ship",
     });
   });
 });

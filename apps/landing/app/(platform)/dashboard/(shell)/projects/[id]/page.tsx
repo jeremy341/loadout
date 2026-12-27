@@ -15,13 +15,12 @@ import { ProjectJournal } from "@/app/_components/platform/ProjectJournal";
 import { PinSetting } from "@/app/_components/platform/ProjectVisibilityControls";
 import { ProjectTabLink, ProjectTabs, type ProjectTabItem } from "@/app/_components/platform/ProjectTabs";
 import { ProjectCover } from "@/app/_components/platform/ProjectCover";
-import { ProjectLoadout } from "@/app/_components/platform/ProjectLoadout";
+import { ProjectShipCard, ProjectTrackCard } from "@/app/_components/platform/ProjectSide";
 import { ProjectSettingsForm } from "@/app/_components/platform/ProjectSettingsForm";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { Status } from "@/components/ui/Status";
 import { statusKeyFor } from "@/components/ui/statuses";
-import { ShipTabEntry } from "@/app/_components/platform/ShipTabEntry";
 import { StageProgress } from "@/app/_components/platform/StageProgress";
 import { ToolbeltSection } from "@/app/_components/platform/ToolbeltSection";
 import { ToolbeltUsers } from "@/app/_components/platform/ToolbeltUsers";
@@ -42,7 +41,7 @@ import { normalizeStatus } from "@/lib/platform/profile";
 import { discountForHours, formatDiscount, hoursToNextLevel, LEVEL_CAP, levelForHours, projectHours } from "@/lib/platform/progress";
 import { trackProgressForPerson } from "@/lib/platform/progress-data";
 import { listCollaborators } from "@/lib/platform/collaborators-data";
-import { parseProjectTab, projectTabHref, shipChecksLeft, shipChecksLine, type ProjectTabKey } from "@/lib/platform/project-tabs";
+import { parseProjectTab, projectTabHref, shipChecksLeft, shipChecksLine, tabFor, type ProjectTabKey } from "@/lib/platform/project-tabs";
 import { MAX_PINNED } from "@/lib/platform/profile";
 import { projectStatusLabel } from "@/lib/platform/projects";
 import { relativeTime } from "@/lib/platform/explore-feed";
@@ -60,6 +59,14 @@ const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_req
 // A journal entry cannot clear these, so it is not offered as the next step for them.
 const NOT_FIXED_BY_JOURNAL: readonly string[] = ["cover_required", "hackatime_hours", "address_required"];
 
+// Where one failing ship check is cleared. Checks cleared outside this page go to the ship page, which explains each.
+function fixFor(code: string, base: string, open: boolean): { href: string; tab?: ProjectTabKey } {
+  if (open && code === "cover_required") return { href: `${base}#project-image` };
+  if (open && FIXED_IN_SETTINGS.includes(code)) return { href: projectTabHref(base, "settings"), tab: "settings" };
+  if (open && code.startsWith("journal")) return { href: `${base}/journal/new` };
+  return { href: `${base}/ship` };
+}
+
 export default async function ProjectPage({
   params,
   searchParams,
@@ -72,7 +79,7 @@ export default async function ProjectPage({
   // The creation wizard sends the builder here with ?created=1 once, for one welcome line.
   const query = await searchParams;
   const justCreated = query.created === "1";
-  const tab = parseProjectTab(query.tab);
+  const askedTab = parseProjectTab(query.tab);
   const project = await db().project.findFirst({ where: { id, ownerId: viewer.id, ...NOT_ARCHIVED }, include: { owner: { select: { handle: true } } } });
   // Not the owner: a collaborator gets their own view here, anyone else a 404.
   if (!project) return (await CollaboratorProject({ id, viewerId: viewer.id })) ?? notFound();
@@ -80,6 +87,7 @@ export default async function ProjectPage({
   const hours = projectHours(project);
   const status = normalizeStatus(project.status);
   const hardware = project.track === "Hardware";
+  const tab = tabFor(askedTab, hardware);
   const open = journalOpen(status);
   const uploadsOn = uploadsEnabled();
   // Every read below is scoped to this project or this builder and none depends on another, so they run together.
@@ -137,10 +145,10 @@ export default async function ProjectPage({
   const shipStatus = again ? "draft" : status;
   const canShip = open || again;
   const shipHint = shipStatus === "needs-changes" ? "Read the changes requested" : !canShip ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
-  const nextStepText = shipStatus === "needs-changes" ? (shipHint ?? "Read the changes requested") : canShip ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
+  const nextStepText = shipStatus === "needs-changes" ? (shipHint ?? "Read the changes requested") : canShip ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current ship status.");
   // Which control is the one filled button for this state. It changes no rule: the ship page and the server still check everything.
   const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : open && FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open && !NOT_FIXED_BY_JOURNAL.includes(trigger.code) ? "journal" : "wait";
-  const shipRequirementsSummary = canShip ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
+  const shipRequirementsSummary = canShip ? (shipLine ?? "No blocking ship checks right now.") : "Open the ship status for where this project stands.";
   // Same unit as the approved hours beside it: a number and H, hundredths at most.
   const loggedHours = Number.isInteger(stats.hours) ? stats.hours : Math.round(stats.hours * 100) / 100;
   // The cover block only shows while it can change or when there is a picture; a locked project with none has nothing to show.
@@ -162,7 +170,7 @@ export default async function ProjectPage({
   ];
   // The upload control sits at the top of the side column while it works, and lower down while uploads are off.
   const coverControl = showCover ? (
-    <div className="pf-wb-sheet pf-wb-upload pf-paper">
+    <div className="pf-wb-sheet pf-wb-upload pf-paper" id="project-image">
       <CoverUpload projectId={project.id} title={project.title} enabled={uploadsOn} cover={cover} locked={!journalOpen(project.status)} />
     </div>
   ) : null;
@@ -175,23 +183,14 @@ export default async function ProjectPage({
         <section className="pf-wb-journal" aria-labelledby="pf-wb-journal-title">
           <h2 id="pf-wb-journal-title" className="pf-z-heading">Journal entries</h2>
           <ProjectJournal projectId={project.id} entries={entries} photos={photos} totalHours={stats.hours} open={open} rejected={Boolean(project.rejectedAt)} handle={project.owner.handle} startedAt={project.createdAt} />
-          {shipLine ? (
-            <p className="pf-column-ship-left" data-testid="ship-left">
-              {shipLine} <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>See the Ship tab</ProjectTabLink>
-            </p>
-          ) : null}
         </section>
       ),
     },
-    {
-      key: "ship",
-      label: "Ship",
-      panel: (
-        <>
-          <Panel title="Submission" className="pf-op-tab-panel">
-            <ShipTabEntry projectId={project.id} status={shipStatus} checksLeft={shipLeft} primary={!open} />
-          </Panel>
-          {hardware ? (
+    ...(hardware
+      ? [{
+          key: "hardware" as const,
+          label: "Hardware",
+          panel: (
             <div className="pf-wb-pair">
               <Panel title="Timelapse evidence" className="pf-op-tab-panel">
                 <LapsePanel />
@@ -200,10 +199,9 @@ export default async function ProjectPage({
                 <HardwareFunding />
               </Panel>
             </div>
-          ) : null}
-        </>
-      ),
-    },
+          ),
+        }]
+      : []),
     {
       key: "toolbelt",
       label: "Toolbelt",
@@ -293,6 +291,12 @@ export default async function ProjectPage({
       ) : null}
 
       <div className="pf-wb-grid" data-track={track}>
+        <div className="pf-wb-cover pf-paper">
+          <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
+            <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} />
+          </div>
+        </div>
+
         <header className="pf-wb-head">
           <h1 className="pf-z-title pf-op-title" data-long={project.title.length > 40 ? "true" : undefined}>{project.title}</h1>
           <p className="pf-op-meta">
@@ -310,12 +314,6 @@ export default async function ProjectPage({
           </section>
         </header>
 
-        <div className="pf-wb-cover pf-paper">
-          <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
-            <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} />
-          </div>
-        </div>
-
         <div className="pf-wb-route pf-paper">
           <section className="pf-op-progress" aria-labelledby="pf-op-progress-title">
             <h2 id="pf-op-progress-title" className="pf-sr">Project progress</h2>
@@ -332,26 +330,31 @@ export default async function ProjectPage({
               {nextAction === "ship" ? <Button variant="primary" href={`${base}/ship`}>Review and ship</Button> : null}
               {nextAction === "changes" ? <Button variant="primary" href={`${base}/ship`}>See what to change</Button> : null}
               {open && nextAction !== "journal" ? <Button href={journalNewHref}>New journal entry</Button> : null}
-              {nextAction !== "ship" ? <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>Open Ship</ProjectTabLink> : null}
             </div>
           </section>
         </div>
 
-        <ProjectLoadout
-          base={base}
-          track={project.track}
-          level={trackLevel}
-          levelCap={LEVEL_CAP}
-          hoursToNextLevel={hoursToNextTrackLevel}
-          discount={trackDiscount}
-          slots={activeUses(uses).map((use) => ({ id: use.id, status: use.status, tool: { title: use.tool.title } }))}
-          slotsClosed={!EQUIP_STATUSES.includes(status)}
+        <ProjectShipCard
+          projectId={project.id}
           open={open}
-          checks={ship.items.map(({ code, label, state }) => ({ code, label, state }))}
+          status={shipStatus}
+          checks={ship.items.map(({ code, label, state }) => ({ code, label, state, fix: fixFor(code, base, open) }))}
           checksSummary={shipRequirementsSummary}
+          checksLeft={shipLeft}
         />
 
         <div className="pf-wb-main">
+          <section className="pf-wb-facts pf-paper" aria-labelledby="pf-op-stats-title">
+            <h2 id="pf-op-stats-title" className="pf-sr">Project stats</h2>
+            <dl className="pf-wb-figures">
+              {facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt className="pf-z-label">{fact.label}</dt>
+                  <dd className="pf-z-figure" data-size="md">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
           <ProjectTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" />
         </div>
 
@@ -359,17 +362,16 @@ export default async function ProjectPage({
           {uploadsOn ? coverControl : null}
 
           <div className="pf-wb-sheet pf-paper">
-            <section aria-labelledby="pf-op-stats-title">
-              <h2 id="pf-op-stats-title" className="pf-z-heading">Project stats</h2>
-              <dl className="pf-wb-figures">
-                {facts.map((fact) => (
-                  <div key={fact.label}>
-                    <dt className="pf-z-label">{fact.label}</dt>
-                    <dd className="pf-z-figure" data-size="md">{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+            <ProjectTrackCard
+              base={base}
+              track={project.track}
+              level={trackLevel}
+              levelCap={LEVEL_CAP}
+              hoursToNextLevel={hoursToNextTrackLevel}
+              discount={trackDiscount}
+              slots={activeUses(uses).map((use) => ({ id: use.id, status: use.status, tool: { title: use.tool.title } }))}
+              slotsClosed={!EQUIP_STATUSES.includes(status)}
+            />
 
             <section aria-labelledby="pf-op-links-title">
               <h2 id="pf-op-links-title" className="pf-z-heading">Project links</h2>

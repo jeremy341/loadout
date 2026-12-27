@@ -1,0 +1,27 @@
+# Home, project page and Shop layout
+
+**Status:** building, owner approved the mockups on 27 Dec 2026. Layout only: the paper sheets, torn edges, hard shadows, colours, faces, sprites and sidebar stay as the design system and [platform-shell.md](platform-shell.md) have them.
+
+## Home (`/dashboard`)
+
+- Lead row: the next step (current project, track, logged hours, ship-check meter, one filled action) beside the saved item being worked towards. Stacks under 1024px.
+- "Your loadout": the four tracks on one sheet, each with its level and the hours to the next one.
+- Other projects, and This Era when there is one. An example Era is labelled "Sample preview".
+- The separate Ore sheet goes: the top bar chip shows the balance, and the goal sheet names pending Ore.
+
+## Project page (`/dashboard/projects/[id]`)
+
+- Head: small cover, title, facts, description. Then one sheet with the stage route and the next step.
+- Main column: figures, then tabs Journal, Toolbelt, Settings, plus Hardware for a Hardware project.
+- Side column: the ship checklist (replaces the Ship tab and the Loadout sheet's ship kit), cover upload, then track level, tool slots, links and collaborators on one sheet, then activity. Under 1100px the checklist comes before the tabs.
+- Each failing check has a "Fix" link to where it is fixed. The ship page and the server still decide.
+
+## Shop (`/dashboard/shop`)
+
+- The first saved item is the goal, in a sheet above the filters.
+- "Recently added" goes. "Within reach" and "All items" stay. Each card shows how far confirmed Ore gets: "Enough Ore" or hours to go, in words as well as blocks.
+- The provisional notice stays visible, more compact.
+
+## Accessibility and states
+
+One `h1` per page, headed regions, words beside every meter (meters are `aria-hidden`), visible focus, 44px targets, one column at 150% and 200% reading size, no new motion. Empty states: no project, nothing saved, no Era, no other projects.

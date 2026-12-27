@@ -73,8 +73,7 @@ test("/dashboard is the home page and Home is the first sidebar link", async ({ 
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("#platform-main h2")).toHaveText(["Next step", "Ore", "Working towards", "Track levels"]);
-  await expect(page.getByRole("link", { name: /^Ore .*confirmed/ })).toHaveAttribute("href", "/dashboard/ledger");
+  await expect(page.locator("#platform-main h2")).toHaveText(["Next step", "Working towards", "Your loadout", "Other projects", "This Era: Electrification"]);
   await expect(page.locator(".pf-home-track")).toHaveCount(4);
   await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
   await expect(page.getByText("Private until approved")).toHaveCount(0);
@@ -145,17 +144,17 @@ test("the Settings tab holds Pin, Unpin and Delete, and the profile has no Pin c
 test("the project tab row works with the keyboard and keeps the tab in the address", async ({ page }) => {
   await page.goto("/dashboard/projects/seed-cable-tidy");
   const list = page.getByRole("tablist", { name: "Project sections" });
-  await expect(list.getByRole("tab")).toHaveText(["Journal", "Ship", "Toolbelt", "Settings"], { timeout: 30000 });
+  await expect(list.getByRole("tab")).toHaveText(["Journal", "Toolbelt", "Settings"], { timeout: 30000 });
   const journal = list.getByRole("tab", { name: "Journal" });
   await expect(journal).toHaveAttribute("aria-selected", "true");
   await expect(journal).toHaveAttribute("tabindex", "0");
   await expect(async () => {
     await journal.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(list.getByRole("tab", { name: "Ship" })).toHaveAttribute("aria-selected", "true", { timeout: 1500 });
+    await expect(list.getByRole("tab", { name: "Toolbelt" })).toHaveAttribute("aria-selected", "true", { timeout: 1500 });
   }).toPass({ timeout: 15000 });
-  await expect(list.getByRole("tab", { name: "Ship" })).toBeFocused();
-  await expect(page).toHaveURL(/\?tab=ship$/);
+  await expect(list.getByRole("tab", { name: "Toolbelt" })).toBeFocused();
+  await expect(page).toHaveURL(/\?tab=toolbelt$/);
   await page.keyboard.press("End");
   await expect(list.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/\?tab=settings$/);
@@ -167,25 +166,20 @@ test("the project tab row works with the keyboard and keeps the tab in the addre
   await page.keyboard.press("Home");
   await expect(journal).toHaveAttribute("aria-selected", "true");
   // A reload keeps the tab, and an unknown tab shows Journal.
-  await page.goto("/dashboard/projects/seed-cable-tidy?tab=ship");
-  await expect(list.getByRole("tab", { name: "Ship" })).toHaveAttribute("aria-selected", "true");
+  await page.goto("/dashboard/projects/seed-cable-tidy?tab=toolbelt");
+  await expect(list.getByRole("tab", { name: "Toolbelt" })).toHaveAttribute("aria-selected", "true");
   await page.goto("/dashboard/projects/seed-cable-tidy?tab=nonsense");
   await expect(list.getByRole("tab", { name: "Journal" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("the ship checklist lives on the ship page only; the Journal tab has one line and the Ship tab one link to it", async ({ page }) => {
+test("the full ship checklist lives on the ship page only; the project page counts it and links there", async ({ page }) => {
   // Mini Router is a logging project of the test builder, so it still has ship checks left.
   await page.goto("/dashboard/projects/seed-mini-router");
-  const journal = page.getByRole("tabpanel", { name: "Journal" });
-  await expect(journal).toBeVisible({ timeout: 30000 });
-  await expect(journal.locator("#ship-checklist")).toHaveCount(0);
+  const card = page.getByRole("region", { name: "Ship checklist" });
+  await expect(card).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#ship-checklist")).toHaveCount(0);
-  const left = journal.getByTestId("ship-left");
-  await expect(left).toHaveText(/^\d+ ship checks? left\./);
-  await expect(left.getByRole("link")).toHaveAttribute("href", "/dashboard/projects/seed-mini-router?tab=ship");
-  await page.goto("/dashboard/projects/seed-mini-router?tab=ship");
-  await expect(page.locator("#ship-checklist")).toHaveCount(0);
-  await page.locator("#ship").getByRole("link", { name: "Review and submit" }).click();
+  await expect(card.getByTestId("project-requirements-summary")).toHaveText(/^\d+ ship checks? left\./);
+  await card.getByRole("link", { name: "Review and submit" }).click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/seed-mini-router\/ship$/);
   await expect(page.locator("#ship-checklist")).toBeVisible({ timeout: 30000 });
 });
@@ -211,7 +205,7 @@ test("phase 1 screenshots at 1440 and 390 in dark", async ({ page }) => {
   const pages: [string, string][] = [
     ["projects", "/dashboard/projects"],
     ["owner-journal", "/dashboard/projects/seed-mini-router"],
-    ["owner-ship", "/dashboard/projects/seed-mini-router?tab=ship"],
+    ["owner-toolbelt", "/dashboard/projects/seed-mini-router?tab=toolbelt"],
     ["owner-settings", "/dashboard/projects/seed-cable-tidy?tab=settings"],
     ["visitor-draft", "/dashboard/explore/seed-notebook-sync"],
     ["visitor-approved", "/dashboard/explore/seed-tinyparse"],

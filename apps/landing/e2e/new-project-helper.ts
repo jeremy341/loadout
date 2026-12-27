@@ -46,13 +46,20 @@ export async function createProjectViaWizard(
 }
 
 export type ProjectTab = "journal" | "ship" | "toolbelt" | "settings";
-const TAB_LABEL: Record<ProjectTab, string> = { journal: "Journal", ship: "Ship", toolbelt: "Toolbelt", settings: "Settings" };
+const TAB_LABEL: Record<Exclude<ProjectTab, "ship">, string> = { journal: "Journal", toolbelt: "Toolbelt", settings: "Settings" };
 
 // Opens a tab of the project page you are on by its address (?tab=), so it works before the page has loaded its script.
+// "ship" is the ship checklist beside the tabs, not a tab.
 export async function openProjectTab(page: Page, tab: ProjectTab) {
   const url = new URL(page.url());
   url.pathname = url.pathname.replace(/\/ship$/, "");
   url.searchParams.delete("created");
+  if (tab === "ship") {
+    url.searchParams.delete("tab");
+    await page.goto(`${url.pathname}${url.search}#ship`);
+    await expect(page.locator("#ship")).toBeVisible({ timeout: 30000 });
+    return;
+  }
   if (tab === "journal") url.searchParams.delete("tab");
   else url.searchParams.set("tab", tab);
   await page.goto(url.pathname + url.search);
@@ -112,5 +119,5 @@ export async function submitFromShipPage(page: Page) {
   await page.getByLabel(SHIP_ATTESTATION).check();
   await review.click();
   await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+\?tab=ship$/, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+#ship$/, { timeout: 15000 });
 }

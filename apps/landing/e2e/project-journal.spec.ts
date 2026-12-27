@@ -95,8 +95,8 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   await expect(entry.locator(".pf-spp-entry-head")).toContainText("added to the journal");
   await expect(entry.locator(".pf-spp-entry-head time")).toBeVisible();
   await expect(page.getByTestId("journal-total")).toHaveText("1 entry, 2.5 hours logged");
-  // The checklist is in the Ship tab only; the Journal tab has one line about how many checks are left.
-  await expect(page.getByTestId("ship-left")).toBeVisible();
+  // The ship checklist sits beside the journal and counts what is left.
+  await expect(page.getByTestId("project-requirements-summary")).toBeVisible();
   await expect(page.getByTestId("journal-entry-started")).toContainText("started this project");
 
   // Edit: the owner changes the title and the text, and the entry shows the new words.
@@ -169,9 +169,9 @@ test("a new project has an empty journal with a write-first link and no entry co
     await expect(page.getByRole("link", { name: "Write the first entry" })).toBeVisible();
     await expect(page.getByRole("link", { name: "New journal entry" }).first()).toBeVisible();
     await expect(page.getByTestId("journal-entry")).toHaveCount(0);
-    // The timeline still ends at the project start, and the Ship tab still has a note about what is missing.
+    // The timeline still ends at the project start, and the ship checklist says what is missing.
     await expect(page.getByTestId("journal-entry-started")).toBeVisible();
-    await expect(page.getByTestId("ship-left")).toBeVisible();
+    await expect(page.getByTestId("project-requirements-summary")).toBeVisible();
     // With no entry there is nothing to edit or delete, and no locked note on a draft.
     await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(0);
@@ -298,7 +298,7 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await page.getByLabel(SHIP_ATTESTATION).check();
     await review.click();
     await page.getByRole("button", { name: "Submit for review" }).click();
-    await expect(page).toHaveURL(/tab=ship$/, { timeout: 15000 });
+    await expect(page).toHaveURL(/#ship$/, { timeout: 15000 });
     await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "submitted", { timeout: 15000 });
 
     // Submitted: the entry is still readable, but every control that could change the journal is gone.

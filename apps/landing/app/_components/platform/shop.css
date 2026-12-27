@@ -27,6 +27,23 @@
   .pf .pf-shop-discounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0 var(--pf-space-2); }
 }
 
+/* ---- The provisional notice stays, in one compact block ---- */
+.pf .pf-shop-wide .ui-callout { padding-block: var(--pf-space-2); font-size: var(--pf-text-14); }
+.pf .pf-shop-wide .ui-callout p { margin: 0; }
+
+/* ---- The goal ---- */
+.pf .pf-shop-goal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-4) var(--pf-space-5); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .pf-shop-goal .pf-shop-photo { flex: 0 1 180px; min-height: 0; padding: var(--pf-space-2); }
+.pf .pf-shop-goal-text { display: grid; flex: 1 1 280px; justify-items: start; gap: var(--pf-space-2); min-width: 0; }
+.pf .pf-shop-goal-text :is(h2, p) { margin: 0; }
+.pf .pf-shop-goal-name { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-fg); font: 600 var(--pf-text-22)/1.3 var(--pf-font-ui); overflow-wrap: anywhere; }
+.pf .pf-shop-goal-meter { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; width: 100%; }
+.pf .pf-shop-goal-meter i { height: 16px; border: var(--pf-bw-1) solid var(--pf-mut); background: linear-gradient(var(--pf-state), var(--pf-state)) left / var(--fill, 0%) 100% no-repeat; }
+.pf .pf-shop-goal-none { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-shop-meter { display: flex; align-self: stretch; gap: 2px; margin-top: auto; }
+.pf .pf-shop-meter i { flex: 1; height: 6px; border: var(--pf-bw-1) solid var(--pf-mut); }
+.pf .pf-shop-meter i[data-on="true"] { border-color: var(--pf-state); background: var(--pf-state); }
+
 /* ---- Rails: a ruled head and a strip of cards ---- */
 .pf .pf-shop-rail { margin: 0; }
 .pf .pf-shop-rail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3); margin: 0 0 var(--pf-space-3); }
@@ -161,6 +178,7 @@ html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1)
   .pf .pf-shop-cover .pf-shop-photo .pf-shop-sprite { width: 48px; height: 48px; }
   .pf .pf-shop-body { padding: var(--pf-space-2) var(--pf-space-2) var(--pf-space-3); gap: var(--pf-space-1); }
   .pf .pf-shop-card h3.pf-shop-name { font-size: var(--pf-text-16); }
+  .pf .pf-shop-goal .pf-shop-photo { flex-basis: 100%; }
   .pf .pf-shop-card .pf-shop-amount { font-size: var(--pf-text-18); }
   html[data-reading-size="200"] .pf .pf-shop-grid,
   html[data-reading-size="150"] .pf .pf-shop-grid { grid-template-columns: minmax(0, 1fr); }
@@ -210,3 +228,7 @@ html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1)
 .pf :is(.pf-shop-buy, .pf-shop-about) { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
 .pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row { border: 0; padding: var(--pf-space-2); }
 .pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
+
+@media (forced-colors: active) {
+  .pf .pf-shop-meter i[data-on="true"] { background: CanvasText; }
+}

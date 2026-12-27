@@ -15,6 +15,7 @@ Updated 15 Dec 2026 (docs refresh, D5). The briefs were merged into one record p
 
 ## Working briefs
 
+- [Home, project page and Shop layout](platform-layout-home-project-shop.md)
 - [Homepage rotating ASCII](home-rotating-ascii.md)
 - [Site motion](site-motion.md)
 - [Docs sidebar sections](docs-sidebar-disclosures.md)

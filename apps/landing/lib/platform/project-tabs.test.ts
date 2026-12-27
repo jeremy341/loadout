@@ -3,7 +3,7 @@ import { parseProjectTab, PROJECT_TABS, projectTabHref, shipChecksLeft, shipChec
 
 describe("parseProjectTab", () => {
   test("reads each tab in any case", () => {
-    expect(parseProjectTab("ship")).toBe("ship");
+    expect(parseProjectTab("hardware")).toBe("hardware");
     expect(parseProjectTab(" SETTINGS ")).toBe("settings");
     expect(parseProjectTab(["toolbelt", "x"])).toBe("toolbelt");
     expect(parseProjectTab("preview")).toBe("journal");
@@ -12,7 +12,7 @@ describe("parseProjectTab", () => {
     for (const raw of [undefined, "", "zzz", "visitor-view", [], ["nope"]]) expect(parseProjectTab(raw as string | string[] | undefined)).toBe("journal");
   });
   test("the tabs are in the order shown", () => {
-    expect(PROJECT_TABS.map((tab) => tab.label)).toEqual(["Journal", "Ship", "Toolbelt", "Settings"]);
+    expect(PROJECT_TABS.map((tab) => tab.label)).toEqual(["Journal", "Hardware", "Toolbelt", "Settings"]);
   });
 });
 

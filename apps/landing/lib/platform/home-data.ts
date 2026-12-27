@@ -42,6 +42,7 @@ export function nextStepFor(project: { id: string; status: string; rejectedAt?: 
   if (project.rejectedAt && !journalOpen(project.status)) {
     return { text: "This project was rejected. You can ship it again.", label: "See where it stands", href: projectTabHref(base, "ship") };
   }
+  if (project.rejectedAt) return { text: "This project was rejected. Fix it, then ship it again.", label: "Review and ship", href: `${base}/ship` };
   if (!journalOpen(project.status)) {
     return { text: status ? STATUS[status].line : "Check where it stands.", label: "See where it stands", href: projectTabHref(base, "ship") };
   }

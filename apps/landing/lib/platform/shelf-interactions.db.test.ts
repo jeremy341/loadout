@@ -185,10 +185,11 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back with t
     const held = { status: "error", message: expect.stringContaining("on hold") };
     expect(await unsubmitShip(IDLE, form({ projectId: ship.id }))).toMatchObject(held);
     expect(await deleteProject(IDLE, form({ id: ship.id, confirm: ship.title }))).toMatchObject(held);
-    expect(await stored(ship.id)).toMatchObject({ status: "submitted" });
+    // A waiting ship that is rejected opens for fixing.
+    expect(await stored(ship.id)).toMatchObject({ status: "needs-changes" });
 
     // Shipping it again ends the rejection, not the hold, so the same two refusals still apply.
-    const shipped = form({ projectId: ship.id, attested: "on", changeNote: "Fixed everything the rejection named and checked the build and the demo again before shipping." });
+    const shipped = form({ projectId: ship.id, attested: "on", changeNote: "Fixed everything the rejection named, then checked the build and the demo again from a clean start before shipping." });
     expect(await submitShip(IDLE, shipped)).toMatchObject({ status: "saved" });
     expect(await stored(ship.id)).toMatchObject({ rejectedAt: null, heldBy: ownerId, holdReason: "checking" });
     expect(await unsubmitShip(IDLE, form({ projectId: ship.id }))).toMatchObject(held);

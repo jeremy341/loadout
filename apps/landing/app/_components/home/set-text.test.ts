@@ -4,10 +4,9 @@ import { setText } from "./set-text";
 function element(...children: { nodeType: number; nodeValue: string | null }[]) {
   const swaps: string[] = [];
   const fake = {
-    children,
-    get firstChild() { return this.children[0] ?? null; },
-    get lastChild() { return this.children[this.children.length - 1] ?? null; },
-    set textContent(text: string) { swaps.push(text); this.children = [{ nodeType: 3, nodeValue: text }]; },
+    childNodes: children,
+    get firstChild() { return this.childNodes[0] ?? null; },
+    set textContent(text: string) { swaps.push(text); this.childNodes = [{ nodeType: 3, nodeValue: text }]; },
   };
   return { fake: fake as unknown as HTMLElement, swaps };
 }

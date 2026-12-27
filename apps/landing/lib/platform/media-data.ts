@@ -38,6 +38,17 @@ export async function coverOf(projectId: string): Promise<{ id: string; width: n
   });
 }
 
+// The newest live cover of each project, in one query (the Explore feed).
+export async function coversOf(projectIds: readonly string[]): Promise<Record<string, { id: string; width: number; height: number }>> {
+  if (projectIds.length === 0) return {};
+  const rows = await db().journalMedia.findMany({
+    where: { projectId: { in: [...projectIds] }, kind: "cover", deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, projectId: true, width: true, height: true },
+  });
+  return Object.fromEntries(rows.map(({ projectId, ...cover }) => [projectId, cover]));
+}
+
 export async function pendingPhotos(projectId: string, entryId: string | null = null): Promise<MediaPhoto[]> {
   return db().journalMedia.findMany({
     where: { projectId, entryId: null, draftForEntryId: entryId, kind: "photo", deletedAt: null },

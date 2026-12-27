@@ -247,7 +247,7 @@ test("you cannot give kudos to your own project: no button, the count is plain",
   await expect(own.getByRole("img", { name: /kudos on your project$/ })).toBeVisible();
 });
 
-test("the project page copies Stasis: back link, one header box, facts, Source, and a journal timeline, newest first", async ({ page }) => {
+test("the project page: the project large, facts, Source, and journal cards that open each entry, newest first", async ({ page }) => {
   await page.goto("/dashboard/explore/seed-tinyparse");
   await expect(page.getByRole("heading", { level: 1, name: "Tinyparse" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("button", { name: "Save Tinyparse" })).toHaveAttribute("aria-pressed", "true");
@@ -265,13 +265,19 @@ test("the project page copies Stasis: back link, one header box, facts, Source, 
   // One track tag, and no status tag or repeated track on the page (a not approved project has a notice instead).
   await expect(page.locator(".pf-spp-head .pf-spp-tag")).toHaveCount(1);
   await expect(page.locator(".pf-spp-head .pf-badge")).toHaveCount(0);
-  const titles = await page.locator(".pf-spp-entry-panel h3").allInnerTexts();
+  // Entries are cards, newest first; a card opens the entry's own read only page.
+  const titles = await page.locator(".pf-jc-title").allInnerTexts();
   expect(titles.map((t) => t.toLowerCase())).toEqual(["release notes and a readme", "readable error messages", "first parser pass"]);
+  await expect(page.getByTestId("project-started")).toContainText("started this project");
   const first = page.getByTestId("journal-entry").first();
-  await expect(first).toContainText("1.5 hours logged");
-  await expect(first).toContainText("added to the journal");
+  await expect(first).toContainText("1.5 H");
   await expect(first.locator("time")).toBeVisible();
-  await expect(page.getByTestId("journal-entry-started")).toContainText("started this project");
+  await first.getByRole("link").click();
+  await expect(page).toHaveURL(/\/dashboard\/explore\/seed-tinyparse\/journal\/[^/]+$/, { timeout: 30000 });
+  const full = page.getByTestId("journal-entry-full");
+  await expect(full).toContainText("1.5 hours logged", { timeout: 30000 });
+  await expect(full).toContainText("added to the journal");
+  await expect(page.getByRole("link", { name: "Back to Tinyparse" })).toHaveAttribute("href", "/dashboard/explore/seed-tinyparse");
   // A visitor has no owner buttons.
   await expect(page.getByRole("button", { name: /^(Edit|Delete) entry/ })).toHaveCount(0);
 });

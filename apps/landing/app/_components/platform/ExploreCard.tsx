@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { entriesLabel, relativeTime, type FeedCard } from "@/lib/platform/explore-feed";
+import { mediaUrl } from "@/lib/platform/media-url";
 import { handleLabel } from "@/lib/platform/profile-view";
 import { trackSlugOf } from "@/lib/platform/search-view";
 import { KudosButton } from "./KudosButton";
@@ -24,7 +25,12 @@ export function ExploreCard({ card }: Readonly<{ card: FeedCard }>) {
     <article className="pf-explore-card pf-paper" data-track={trackSlugOf(card.track)}>
       <div className="pf-explore-media">
         <span className="pf-explore-cover" aria-hidden="true">
-          <CoverArt track={card.track} title={card.title} initial={Array.from(card.title.trim())[0]?.toUpperCase() ?? ""} />
+          {card.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="pf-explore-photo" src={mediaUrl(card.cover.id)} alt="" width={card.cover.width} height={card.cover.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+          ) : (
+            <CoverArt track={card.track} title={card.title} initial={Array.from(card.title.trim())[0]?.toUpperCase() ?? ""} />
+          )}
         </span>
         <span className="pf-explore-kudos">
           <KudosButton projectId={card.id} title={card.title} count={card.kudos} given={card.kudosGiven} own={card.own} variant="card" />

@@ -6,6 +6,7 @@
 import { db } from "./db";
 import { kudosCounts, kudosGivenIds, searchProjects } from "./discover-data";
 import { FEED_PAGE_SIZE, nextCursor, type FeedCard } from "./explore-feed";
+import { coversOf } from "./media-data";
 import { normalizeStatus } from "./profile";
 import type { Track } from "./progress";
 
@@ -36,11 +37,12 @@ export async function loadFeedPage(
     offset,
   });
   const ids = rows.map((row) => row.id);
-  const [kudos, given, journal, mine] = await Promise.all([
+  const [kudos, given, journal, mine, covers] = await Promise.all([
     kudosCounts(ids),
     kudosGivenIds(viewerId, ids),
     journalSummaries(ids),
     ids.length ? db().project.findMany({ where: { id: { in: ids }, ownerId: viewerId }, select: { id: true } }) : Promise.resolve([]),
+    coversOf(ids),
   ]);
   const own = new Set(mine.map((p) => p.id));
   const cards = rows.map<FeedCard>((row) => ({
@@ -58,6 +60,7 @@ export async function loadFeedPage(
     own: own.has(row.id),
     entries: journal[row.id]?.entries ?? 0,
     lastAt: journal[row.id]?.lastAt ?? null,
+    cover: covers[row.id] ?? null,
   }));
   return { cards, total, next: nextCursor(offset, cards.length, total) };
 }

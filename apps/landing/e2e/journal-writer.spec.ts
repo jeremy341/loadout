@@ -141,13 +141,14 @@ test("the writer is a full page: the guidelines and counts follow the hours, Pre
   // The same entry as a visitor reads it: hours and body, no Ore anywhere.
   await page.goto(`/dashboard/explore/${id}`);
   const visitor = page.getByTestId("journal-entry");
-  await expect(visitor).toContainText("2.5 hours logged");
-  await expect(visitor.locator("strong")).toHaveText("header");
+  await expect(visitor).toContainText("2.5 H");
   await expect(page.locator(".pf-spp").getByText(/\bOre\b/)).toHaveCount(0);
-  await page.goto(`/dashboard/explore/${id}`);
-  await expect(page.getByTestId("journal-entry")).toContainText("2.5 hours logged");
+  await visitor.getByRole("link").click();
+  const full = page.getByTestId("journal-entry-full");
+  await expect(full).toContainText("2.5 hours logged", { timeout: 30000 });
+  await expect(full.locator("strong")).toHaveText("header");
   await expect(page.getByText(/Ore once approved/)).toHaveCount(0);
-  await expect(page.locator(".pf-spp").getByText(/\bOre\b/)).toHaveCount(0);
+  await expect(full.getByText(/\bOre\b/)).toHaveCount(0);
 
   await page.goto(`/dashboard/projects/${id}`);
   await deleteProject(page, name);
@@ -229,6 +230,8 @@ test("photos upload, need a description, show on the public entry, and delete", 
 
   // The public entry shows the photo, lazy, with its size and its description.
   await page.goto(`/dashboard/explore/${id}`);
+  await page.getByTestId("journal-entry").getByRole("link").click();
+  await expect(page.getByTestId("journal-entry-full")).toBeVisible({ timeout: 30000 });
   const photo = page.getByTestId("entry-photos").getByRole("img", { name: "A red circuit board on a wooden desk" });
   await expect(photo).toBeVisible();
   await expect(photo).toHaveAttribute("loading", "lazy");
@@ -270,7 +273,8 @@ test("photos upload, need a description, show on the public entry, and delete", 
   await expect(page.getByTestId("photo-list")).toHaveCount(0);
   expect((await page.request.get(src)).status()).toBe(404);
   await page.goto(`/dashboard/explore/${id}`);
-  await expect(page.getByTestId("journal-entry")).toBeVisible();
+  await page.getByTestId("journal-entry").getByRole("link").click();
+  await expect(page.getByTestId("journal-entry-full")).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId("entry-photos")).toHaveCount(0);
 
   await page.goto(`/dashboard/projects/${id}`);

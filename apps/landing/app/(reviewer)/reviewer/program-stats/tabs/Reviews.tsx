@@ -1,10 +1,12 @@
+import { loadChartMarks } from "@/lib/platform/program-markers";
 import { loadReviewStats, OUTCOMES, type Count, type Outcome } from "@/lib/platform/program-review-stats";
 import type { StatRange } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Bar, type Tip } from "../charts";
+import { chartMarkers } from "../charts/markers";
 import { beforeWords, dayLabel, plural, shareOf, versus, windowWords } from "../charts/tips";
-import { Grid, Missing, NoData, type Section } from "./Blank";
+import { Grid, MarkerNote, Missing, NoData, type Section } from "./Blank";
 
 const OUTCOME: Record<Outcome, { name: string; color: string }> = {
   approved: { name: "Approved", color: "var(--ps-compute)" },
@@ -25,7 +27,8 @@ const countBars = (rows: readonly Count[], color: string, one: string, of: strin
 
 export default async function Reviews({ range }: { range: StatRange }) {
   const { days } = range;
-  const stats = await loadReviewStats(days, range.end, range.clock);
+  const [stats, marks] = await Promise.all([loadReviewStats(days, range.end, range.clock), loadChartMarks(range.from, range.to, range.clock)]);
+  const markers = chartMarkers(stats.buckets, marks);
   const { totals, changes, waits, backlog } = stats;
   const before = beforeWords(days);
   const spans = stats.buckets.map((b) => (b.from === b.to ? dayLabel(b.from) : `${dayLabel(b.from)} to ${dayLabel(b.to)}`));
@@ -116,7 +119,7 @@ export default async function Reviews({ range }: { range: StatRange }) {
       card: (
         <Card>
           <CardHeader title="Verdicts" />
-          <TrendChart key={`${range.from}:${range.to}`} caption="Final verdicts over time by outcome" labels={labels} tips={outcomeTips} series={outcomeSeries} stacked />
+          <TrendChart key={`${range.from}:${range.to}`} caption="Final verdicts over time by outcome" markers={markers} labels={labels} tips={outcomeTips} series={outcomeSeries} stacked />
         </Card>
       ),
     },
@@ -131,6 +134,7 @@ export default async function Reviews({ range }: { range: StatRange }) {
               key={`${range.from}:${range.to}`}
               caption="Approval rate over time, percent"
               labels={rated.map((r) => r.label)}
+              markers={chartMarkers(rated, marks)}
               tips={rateTips}
               series={[{ name: "Approval rate", color: OUTCOME.approved.color, values: rated.map((r) => r.rate) }]}
               filled
@@ -164,7 +168,7 @@ export default async function Reviews({ range }: { range: StatRange }) {
       card: (
         <Card>
           <CardHeader title="Reviewer activity" action={<span className="hc-caption">All passes</span>} />
-          <TrendChart key={`${range.from}:${range.to}`} caption="Verdicts over time by reviewer" labels={labels} tips={reviewerTips} series={reviewerSeries} stacked />
+          <TrendChart key={`${range.from}:${range.to}`} caption="Verdicts over time by reviewer" markers={markers} labels={labels} tips={reviewerTips} series={reviewerSeries} stacked />
         </Card>
       ),
     },
@@ -197,6 +201,7 @@ export default async function Reviews({ range }: { range: StatRange }) {
       <Grid className="ps-two" sections={top} />
       <Grid className="ps-four" sections={middle} />
       <Grid className="ps-two" sections={people} />
+      <MarkerNote shown={markers.length > 0 && (totals.decided > 0 || reviewerSeries.length > 0)} />
       <Missing sections={[...top, ...middle, ...people]} />
     </>
   );

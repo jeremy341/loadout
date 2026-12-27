@@ -1,10 +1,12 @@
+import { loadChartMarks } from "@/lib/platform/program-markers";
 import { loadHourStats, type Count } from "@/lib/platform/program-review-stats";
 import type { StatRange } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Bar, type Slice, type Tip } from "../charts";
+import { chartMarkers } from "../charts/markers";
 import { beforeWords, dayLabel, plural, shareOf, trackColor, versus, windowWords } from "../charts/tips";
-import { Grid, Missing, NoData, type Section } from "./Blank";
+import { Grid, MarkerNote, Missing, NoData, type Section } from "./Blank";
 
 const total = (rows: readonly { count: number }[]) => Math.round(rows.reduce((sum, row) => sum + row.count, 0) * 10) / 10;
 
@@ -25,7 +27,8 @@ function slices(parts: readonly { name: string; value: number; color: string }[]
 
 export default async function Hours({ range }: { range: StatRange }) {
   const { days } = range;
-  const stats = await loadHourStats(days, range.end);
+  const [stats, marks] = await Promise.all([loadHourStats(days, range.end), loadChartMarks(range.from, range.to, range.clock)]);
+  const markers = chartMarkers(stats.buckets, marks);
   const { changes, claim, source } = stats;
   const before = beforeWords(days);
   const spans = stats.buckets.map((b) => (b.from === b.to ? dayLabel(b.from) : `${dayLabel(b.from)} to ${dayLabel(b.to)}`));
@@ -58,7 +61,7 @@ export default async function Hours({ range }: { range: StatRange }) {
       card: (
         <Card>
           <CardHeader title="Approved hours" />
-          <TrendChart key={`${range.from}:${range.to}`} caption="Approved hours over time by track" labels={stats.buckets.map((b) => dayLabel(b.from))} tips={tips} series={series} stacked height={180} />
+          <TrendChart key={`${range.from}:${range.to}`} caption="Approved hours over time by track" markers={markers} labels={stats.buckets.map((b) => dayLabel(b.from))} tips={tips} series={series} stacked height={180} />
         </Card>
       ),
     },
@@ -177,6 +180,7 @@ export default async function Hours({ range }: { range: StatRange }) {
       <Grid className="ps-two" sections={top} />
       <Grid className="ps-three" sections={middle} />
       <Grid className="ps-two" sections={bottom} />
+      <MarkerNote shown={markers.length > 0 && series.length > 0} />
       <Missing sections={[...top, ...middle, ...bottom]} />
     </>
   );

@@ -112,6 +112,17 @@ export function TicketsClient() {
     kind: "",
   });
   const [busy, setBusy] = useState(false);
+  // The thread opens at its newest message and follows new ones.
+  const threadBox = useRef<HTMLDivElement>(null);
+  // A new message does not pull someone who has scrolled up to read.
+  const shownThread = useRef<string | null>(null);
+  useEffect(() => {
+    const box = threadBox.current;
+    if (!box || thread === null) return;
+    const opened = shownThread.current !== expanded;
+    shownThread.current = expanded;
+    if (opened || box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight;
+  }, [expanded, thread]);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadTickets = useCallback(async () => {
@@ -377,6 +388,7 @@ export function TicketsClient() {
               <li key={t.msg_ts} style={i > 0 ? { borderTop: "1px solid var(--border)" } : undefined}>
                 <button
                   type="button"
+                  data-list-row
                   onClick={() => toggle(t.msg_ts)}
                   aria-expanded={open}
                   className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left focus-visible:-outline-offset-2"
@@ -411,7 +423,7 @@ export function TicketsClient() {
                     </div>
 
                     <Card sunken padding="compact">
-                      <div className="flex max-h-72 flex-col gap-3 overflow-y-auto">
+                      <div ref={threadBox} className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto">
                         {thread === null ? (
                           <Muted className="text-xs"><span role="status">Loading thread...</span></Muted>
                         ) : threadIssue === "gone" ? (
@@ -450,7 +462,13 @@ export function TicketsClient() {
                             setDraft(e.target.value);
                             sessionStorage.setItem(draftKey(t.msg_ts), e.target.value);
                           }}
-                          placeholder="Reply in the thread as you"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !busy && draft.trim()) {
+                              e.preventDefault();
+                              sendReply(t.msg_ts);
+                            }
+                          }}
+                          placeholder="Reply in the thread as you (Ctrl+Enter sends)"
                           aria-label="Reply in the thread"
                           rows={2}
                         />

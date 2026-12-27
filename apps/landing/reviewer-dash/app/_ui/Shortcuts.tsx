@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { navItems, type NavModel } from "./nav";
-import { hasModifier, isLiveChord, isTyping, readEnabled, resolveKey, writeEnabled, type Chord } from "./shortcutKeys";
+import { hasModifier, isLiveChord, isTyping, nextRowIndex, readEnabled, resolveKey, writeEnabled, type Chord } from "./shortcutKeys";
 import ShortcutsTable from "./ShortcutsTable";
 
 // Desk-wide keyboard shortcuts and the dialog that lists them. Rules (see .ulpi/design/reviewer-desk-staging-honesty.md section 6):
@@ -20,6 +20,17 @@ function isIgnored(e: KeyboardEvent, enabled: boolean): boolean {
 
 function navHrefs(nav: NavModel): Set<string> {
   return new Set(navItems(nav).map((item) => item.href));
+}
+
+// A list opts in by marking each row's link or button with data-list-row. Focusing it is the whole trick: Enter then opens it the
+// browser's own way. A list hidden at this width has no boxes and is skipped.
+function focusRow(step: 1 | -1): boolean {
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-list-row]")].filter((row) => row.getClientRects().length > 0);
+  if (rows.length === 0) return false;
+  const row = rows[nextRowIndex(rows.indexOf(document.activeElement as HTMLElement), step, rows.length)];
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ block: "nearest" });
+  return true;
 }
 
 export default function Shortcuts({ nav }: { nav: NavModel }) {
@@ -49,6 +60,8 @@ export default function Shortcuts({ nav }: { nav: NavModel }) {
       const now = Date.now();
       const action = resolveKey(e.key, e.shiftKey, isLiveChord(chord.current, now), hrefs.current);
       chord.current = action.type === "chord" ? { key: "g", at: now } : null;
+      // A page with no list keeps j and k for itself (the ship page moves between ships with them).
+      if (action.type === "row" && !focusRow(action.step)) return;
       if (action.type === "go") router.push(action.href);
       else if (action.type === "search") window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
       else if (action.type === "help") dialog.current?.showModal();

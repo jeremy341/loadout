@@ -22,6 +22,16 @@ export default function ShortcutsTable({ hrefs }: { hrefs: ReadonlySet<string> }
       <tbody>
         <Row keys={<Kbd>/</Kbd>}>Open search (Ctrl or Cmd+K does the same)</Row>
         <Row keys={<Kbd>?</Kbd>}>Show this list</Row>
+        <Row
+          keys={
+            <>
+              <Kbd>j</Kbd> <Kbd>k</Kbd>
+            </>
+          }
+        >
+          In the review queue, orders and tickets: next or previous row
+        </Row>
+        <Row keys={<Kbd>Enter</Kbd>}>In those lists: open the selected row</Row>
         {reachableRows(hrefs).map(([key, v]) => (
           <Row
             key={key}

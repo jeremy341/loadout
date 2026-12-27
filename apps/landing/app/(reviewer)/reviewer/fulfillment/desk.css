@@ -45,7 +45,7 @@
 /* Only the item column and the stage badges may wrap; every other cell stays on one line so a row is one or two lines high. */
 .fd-table .hc-table td:not(:nth-child(2), :nth-child(3)) { white-space: nowrap; }
 .fd-table .hc-table td:nth-child(2) { min-width: 14rem; max-width: 24rem; overflow-wrap: anywhere; }
-.fd-money { display: inline-flex; flex-direction: column; }
+.fd-table .fd-money { display: inline-flex; flex-direction: column; }
 .fd-money-sub::before { content: " · "; }
 .fd-table .fd-money-sub::before { content: none; }
 .fd-table .fd-money-sub { font-size: 12px; }

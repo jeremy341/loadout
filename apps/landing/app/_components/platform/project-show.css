@@ -19,7 +19,7 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-show { gri
 
 /* ---- Tabs: the journal is the page, so its tab row only shows for Toolbelt, Settings and Hardware, or to the keyboard ---- */
 .pf .pf-show-main { display: grid; grid-template-columns: minmax(0, 1fr); }
-.pf .pf-show .pf-op-tabs:has([role="tab"][aria-selected="true"]:first-child):not(:focus-within) .pf-op-tabs-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pf .pf-show .pf-op-tabs:has([role="tab"][id$="-journal"][aria-selected="true"]) .pf-op-tabs-head:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- Edit: its own page. Each part is a name, its controls and a rule, with no paper ---- */
 .pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 960px; }

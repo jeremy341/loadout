@@ -225,7 +225,7 @@ export default async function ProjectPage({
               hours={hours}
             />
           </Panel>
-          <div className="pf-paper pf-op-expedition">
+          <div className="pf-op-expedition">
             <ProjectExpedition projectId={project.id} />
           </div>
           {showMakerView ? (

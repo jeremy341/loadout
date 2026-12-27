@@ -90,19 +90,17 @@
 .pf .pf-op-section-head, .pf .pf-op-panel > .pf-box .pf-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-3); padding-bottom: var(--pf-space-2); margin-bottom: var(--pf-space-4); }
 .pf .pf-op-section > .ui-callout { margin: 0 0 var(--pf-space-4); }
 .pf .pf-op-section > .pf-empty { margin: 0 0 var(--pf-space-4); }
-.pf .pf-op-expedition { min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
-.pf .pf-op-expedition > .pf-box { margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
-.pf .pf-op-expedition .pf-box-head h2 { color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
+.pf .pf-op-expedition { min-width: 0; padding-block: var(--pf-space-5); border-block: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-column .pf-box-head { flex-wrap: wrap; }
 .pf .pf-column .ui-panel-body .pf-box { background: var(--pf-paper-sunk); border: 0; box-shadow: none; }
 .pf .pf-column :is(.pf-belt-slot, .pf-belt-saved-list, .pf-belt-list li, .pf-belt-user) { border-top: 0; }
 .pf .pf-column .pf-belt-slot { padding-inline: var(--pf-space-3); background: var(--pf-paper-sunk); }
 .pf .pf-column .pf-belt-slot.pf-belt-slot-empty { border: var(--pf-bw-2) dashed var(--pf-field-bd); background: transparent; }
-.pf .pf-column :is(.pf-belt-saved-list .pf-result, .ex-opts > .ex-opt) { border: 0; padding-inline: var(--pf-space-2); }
-.pf .pf-column :is(.pf-belt-saved-list .pf-result:nth-child(odd), .ex-opts > .ex-opt:nth-child(odd)) { background: var(--pf-paper-sunk); }
+.pf .pf-column :is(.pf-belt-saved-list .pf-result) { border: 0; padding-inline: var(--pf-space-2); }
+.pf .pf-column :is(.pf-belt-saved-list .pf-result:nth-child(odd)) { background: var(--pf-paper-sunk); }
 .pf .pf-wb .pf-belt-foot { grid-template-columns: minmax(0, 1fr); }
 /* Names that are links keep a full touch target on this page. */
-.pf .pf-wb :is(.pf-belt-slot a, .ex-opt-name, .pf-ship-entry-actions > a:not(.ui-btn)) { display: inline-flex; align-items: center; min-height: var(--pf-control); }
+.pf .pf-wb :is(.pf-belt-slot a, .pf-ship-entry-actions > a:not(.ui-btn)) { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 
 /* The Toolbelt gate: a box, a line and a quiet reason. */
 .pf .pf-checks { margin: 0 0 var(--pf-space-3); padding: 0; list-style: none; }

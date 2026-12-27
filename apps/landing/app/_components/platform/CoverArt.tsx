@@ -10,11 +10,12 @@ function seedOf(text: string): number {
   return seed;
 }
 
-export function CoverArt({ track, title, initial }: Readonly<{ track: string | null; title: string; initial: string }>) {
-  const sprite = track ? TRACK_SPRITES[track.toLowerCase()] : undefined;
+// An expedition passes its own `sprite`, which sits in the middle because no letter shares the page with it.
+export function CoverArt({ track, title, initial, sprite: own }: Readonly<{ track: string | null; title: string; initial: string; sprite?: string }>) {
+  const sprite = own ?? (track ? TRACK_SPRITES[track.toLowerCase()] : undefined);
   const seed = seedOf(`${title}|${initial}`);
   const tilt = ((seed % 7) - 3) * 3;
-  const place = 52 + (Math.floor(seed / 7) % 5) * 4;
+  const place = own ? 50 : 52 + (Math.floor(seed / 7) % 5) * 4;
   return (
     <span className="pf-cover-art" aria-hidden="true">
       {sprite ? (

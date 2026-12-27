@@ -32,4 +32,3 @@ If the work doesn't fit the track, the reviewer asks for changes with the reason
 As you keep building in a track, your approved hours add up and your level rises. That's useful when you want equipment for the next build: higher levels give you permanent discounts on related gear, and some specialist prizes need a minimum level in a track. The [progress guide](/docs/progress#levels) walks through those milestones.
 
 You can still buy most prizes outside your specialty with the Ore you've earned. The item's related tracks determine which discount applies; [Pricing](/docs/pricing) walks through that calculation.
-

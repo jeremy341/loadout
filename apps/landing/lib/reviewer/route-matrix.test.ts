@@ -28,7 +28,6 @@ const NON_REVIEWER_API_ROUTES = new Set([
   // The staff MCP endpoint takes a personal MCP token, not the session, and re-checks the role per tool (reviewer-dash/lib/mcp).
   "app/api/mcp/route.ts",
   "app/api/health/ready/route.ts", // readiness status and missing config names only
-  "app/api/review/queue/route.ts", // public participant queue
   "app/api/auth/hackclub/start/route.ts", // starts the Hack Club Auth sign-in (no session yet)
   "app/api/auth/hackclub/callback/route.ts", // finishes it (it creates the session)
   "app/api/auth/hackatime/start/route.ts", // starts a consented participant link from an existing session

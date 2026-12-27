@@ -66,7 +66,7 @@ describe("isReviewHost fails closed in production", () => {
 
 describe("isPrivatePagePath", () => {
   test("covers the dashboard, the docs and the review queue, and nothing that merely starts with them", () => {
-    for (const path of ["/dashboard", "/dashboard/projects/abc", "/docs", "/docs/review", "/review-queue", "/Dashboard/x"]) {
+    for (const path of ["/dashboard", "/dashboard/projects/abc", "/docs", "/docs/review", "/Dashboard/x"]) {
       expect(isPrivatePagePath(path)).toBe(true);
     }
     for (const path of ["/", "/dashboards", "/docsify", "/review-queues", "/accessibility", "/robots.txt"]) {

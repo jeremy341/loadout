@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { COMMUNITY_TABS } from "./community";
-import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, reviewQueueHref, SIDEBAR_LINKS } from "./nav";
+import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has ten plain links, Home first, and no groups", () => {
-    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  test("has nine plain links, Home first, and no groups", () => {
+    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Home", "Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
     expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
       "/dashboard",
       "/dashboard/projects",
-      "/review-queue",
       "/dashboard/explore",
       "/dashboard/community",
       "/dashboard/shop",
@@ -37,7 +36,7 @@ describe("participant sidebar", () => {
   });
 
   test("every link is a dashboard route, except public destinations, and none repeats", () => {
-    for (const link of SIDEBAR_LINKS) expect(link.href.startsWith(link.label === "Docs" ? "/docs/" : link.label === "Review Queue" ? "/review-queue" : "/dashboard")).toBe(true);
+    for (const link of SIDEBAR_LINKS) expect(link.href.startsWith(link.label === "Docs" ? "/docs/" : "/dashboard")).toBe(true);
     expect(new Set(SIDEBAR_LINKS.map((link) => link.href)).size).toBe(SIDEBAR_LINKS.length);
   });
 
@@ -78,7 +77,6 @@ describe("current link", () => {
     ["/dashboard", "Home"],
     ["/dashboard/", "Home"],
     ["/dashboardx", null],
-    ["/review-queue", "Review Queue"],
     ["/dashboard/projects/new", "Projects"],
     ["/dashboard/projects", "Projects"],
     ["/dashboard/projects/abc", "Projects"],
@@ -160,7 +158,6 @@ describe("every fixed destination is reachable within two interactions", () => {
     "/dashboard/notifications",
     "/dashboard/referrals",
     "/dashboard/settings",
-    "/review-queue",
     "/docs/start",
   ];
   for (const href of destinations) {
@@ -213,9 +210,4 @@ describe("bare pages", () => {
       expect(isBarePath(path)).toBe(false);
     }
   });
-});
-
-test("Review Queue deep links preserve the project number and queue", () => {
-  expect(reviewQueueHref(42, false)).toBe("/review-queue?q=%2342");
-  expect(reviewQueueHref(42, true)).toBe("/review-queue?q=%2342&queue=hardware");
 });

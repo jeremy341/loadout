@@ -30,7 +30,7 @@ describe("platform gate in the proxy", () => {
     const original = process.env.LOADOUT_PLATFORM_PASSWORD;
     delete process.env.LOADOUT_PLATFORM_PASSWORD;
     try {
-      for (const path of ["/dashboard", "/", "/docs/start", "/review-queue"]) {
+      for (const path of ["/dashboard", "/", "/docs/start"]) {
         const response = run(`http://localhost:3011${path}`);
         expect(response.headers.get("location")).toBeNull();
         expect(response.headers.get("x-middleware-next")).toBe("1");

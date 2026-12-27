@@ -189,7 +189,7 @@ export default async function ProjectPage({
       panel: (
         <>
           <Panel title="Submission" className="pf-op-tab-panel">
-            <ShipTabEntry projectId={project.id} status={shipStatus} checksLeft={shipLeft} seq={project.seq} hardware={hardware} primary={!open} />
+            <ShipTabEntry projectId={project.id} status={shipStatus} checksLeft={shipLeft} primary={!open} />
           </Panel>
           {hardware ? (
             <div className="pf-wb-pair">

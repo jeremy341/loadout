@@ -1,9 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import { SubmissionStamp } from "@/components/effects/stamp/SubmissionStamp";
 import { Button } from "@/components/ui/Button";
-import { reviewQueueHref } from "@/lib/platform/nav";
-import { NOT_SUBMITTABLE_STATUSES, phaseOf, STATUS } from "@/lib/platform/project-status";
+import { NOT_SUBMITTABLE_STATUSES, STATUS } from "@/lib/platform/project-status";
 import { shipChecksLine } from "@/lib/platform/project-tabs";
 import "./ship.css";
 
@@ -23,10 +21,8 @@ export function ShipTabEntry({
   projectId,
   status,
   checksLeft,
-  seq,
-  hardware,
   primary = true,
-}: Readonly<{ projectId: string; status: string; checksLeft: number; seq: number; hardware: boolean; primary?: boolean }>) {
+}: Readonly<{ projectId: string; status: string; checksLeft: number; primary?: boolean }>) {
   const submittable = !NOT_SUBMITTABLE_STATUSES.includes(status);
   const line = shipChecksLine(checksLeft);
   return (
@@ -48,9 +44,6 @@ export function ShipTabEntry({
           <Button variant={primary ? "primary" : undefined} href={`/dashboard/projects/${projectId}/ship`}>
             {submittable ? "Review and submit" : "View ship status"}
           </Button>
-          {phaseOf(status) === "waiting" ? (
-            <Link className="pf-meta-link" href={reviewQueueHref(seq, hardware)}>View in Review Queue</Link>
-          ) : null}
         </div>
       </div>
     </section>

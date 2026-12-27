@@ -26,7 +26,6 @@ A working surface for builders, on a laptop or a phone. It keeps LOADOUT's field
 | Link | Address | Owns |
 | --- | --- | --- |
 | Projects | `/dashboard/projects` | `/dashboard/projects`, `/dashboard/tracks` |
-| Review Queue | `/review-queue` | the public review queue (see [explore.md](explore.md)) |
 | Explore | `/dashboard/explore` | `/dashboard/explore`, `/dashboard/builders`, `/dashboard/ideas` |
 | Community | `/dashboard/community` | every page under it |
 | Shop | `/dashboard/shop` | `/dashboard/shop` |

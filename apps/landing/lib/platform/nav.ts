@@ -1,4 +1,4 @@
-// The participant navigation: ten sidebar links, the same for everyone (Home, Projects, Review Queue, Explore, Community, Shop, Expeditions, Orders, Custom Orders, Docs). There
+// The participant navigation: nine sidebar links, the same for everyone (Home, Projects, Explore, Community, Shop, Expeditions, Orders, Custom Orders, Docs). There
 // are no group headings. Everything else lives in the account area at the top right: the Ore chip links to the Ledger, the bell to
 // Notifications, and the account menu holds Profile, Ledger, Notifications, Orders, Referrals and Settings. Explore is a section
 // with its own tab row (EXPLORE_TABS) so Ideas is one step inside; Expeditions and Orders are sidebar links again.
@@ -11,7 +11,6 @@ export const HOME_HREF = "/dashboard";
 export const SIDEBAR_LINKS: readonly NavItem[] = [
   { href: HOME_HREF, label: "Home" },
   { href: "/dashboard/projects", label: "Projects" },
-  { href: "/review-queue", label: "Review Queue" },
   { href: "/dashboard/explore", label: "Explore" },
   { href: "/dashboard/community", label: "Community" },
   { href: "/dashboard/shop", label: "Shop" },
@@ -119,10 +118,4 @@ const BARE_PATTERNS: readonly (readonly string[])[] = [
 export function isBarePath(pathname: string): boolean {
   const parts = cleanPath(pathname).split("/").filter(Boolean);
   return BARE_PATTERNS.some((pattern) => pattern.length === parts.length && pattern.every((part, index) => part.startsWith(":") || part === parts[index]));
-}
-
-export function reviewQueueHref(projectNumber: number, hardware: boolean): string {
-  const params = new URLSearchParams({ q: `#${projectNumber}` });
-  if (hardware) params.set("queue", "hardware");
-  return `/review-queue?${params}`;
 }

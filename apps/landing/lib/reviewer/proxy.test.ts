@@ -96,7 +96,7 @@ describe("proxy", () => {
   });
 
   test("pages that depend on who is signed in are private, no-store and vary on the cookie", () => {
-    for (const path of ["/dashboard", "/dashboard/projects/abc", "/docs", "/docs/review", "/review-queue"]) {
+    for (const path of ["/dashboard", "/dashboard/projects/abc", "/docs", "/docs/review"]) {
       const { response } = run(`http://localhost:3011${path}`, "localhost:3011");
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(response.headers.get("vary")).toContain("Cookie");

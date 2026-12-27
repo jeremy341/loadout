@@ -78,7 +78,6 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: "/review-queue/index.html", destination: "/review-queue", permanent: true },
       // The Goals page is now a section of This Era, and Show & Tell is a section of Events. Only the list addresses move; a
       // session page (/show-and-tell/[id]) keeps its own address.
       { source: "/dashboard/community/goals", destination: "/dashboard/community#goals", permanent: true },

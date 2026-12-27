@@ -71,7 +71,7 @@ test("/dashboard is the home page and Home is the first sidebar link", async ({ 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { level: 1, name: /^Glück auf/ })).toBeVisible({ timeout: 30000 });
   const nav = page.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
   await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#platform-main h2")).toHaveText(["Next step", "Ore", "Working towards", "Track levels"]);
   await expect(page.getByRole("link", { name: /^Ore .*confirmed/ })).toHaveAttribute("href", "/dashboard/ledger");

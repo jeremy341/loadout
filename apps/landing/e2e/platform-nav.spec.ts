@@ -20,7 +20,6 @@ type Step = { region: "sidebar" | "bar" | "account" | "explore" | "community" | 
 const SIDEBAR = (name: string): Step => ({ region: "sidebar", name });
 const PATHS: [string, RegExp, Step[]][] = [
   ["Projects", /\/dashboard\/projects$/, [SIDEBAR("Projects")]],
-  ["Review Queue", /\/review-queue$/, [SIDEBAR("Review Queue")]],
   ["Explore", /\/dashboard\/explore$/, [SIDEBAR("Explore")]],
   ["Ideas", /\/dashboard\/ideas$/, [SIDEBAR("Explore"), { region: "explore", name: "Ideas" }]],
   ["Community", /\/dashboard\/community$/, [SIDEBAR("Community")]],

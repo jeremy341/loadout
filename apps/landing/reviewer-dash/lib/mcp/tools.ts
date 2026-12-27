@@ -421,6 +421,8 @@ export const TOOLS: McpToolDef[] = [
         ...counted(total, rows.length),
         tickets: rows.map((r) => ({
           number: r.ticket_number === null ? null : finiteNumber(r.ticket_number),
+          // The message time, which ticket_reply and ticket_close take.
+          ticket_id: safeText(r.msg_ts, 40),
           title: safeText(r.title, 160),
           status: safeText(r.status, 16),
           opened_at: isoOrNull(new Date(parseFloat(String(r.msg_ts)) * 1000)),

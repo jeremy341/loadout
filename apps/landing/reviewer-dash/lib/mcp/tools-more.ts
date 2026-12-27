@@ -15,6 +15,11 @@ import { loadStallStats } from "@/lib/platform/program-stall-stats";
 import { loadWishlistStats } from "@/lib/platform/program-wishlist-stats";
 import { loadMyDesk } from "@/lib/platform/my-desk";
 import { ticketHealth } from "../ticketHealth";
+import { resolveTicketFromDash, ticketReply } from "../tickets";
+import { ticketActorId } from "../ticketActor";
+import { TICKET_TEXT_MAX } from "@/lib/platform/bot/tickets";
+import { commitOrder, unclaimOrder } from "@/lib/platform/fulfilment-data";
+import { claimCustomOrder, releaseCustomOrder } from "@/lib/platform/custom-fulfilment-data";
 import { levelForHours } from "@/lib/platform/progress";
 import { recordAudit } from "@/lib/platform/audit";
 import { isSlackId } from "@/lib/platform/bot/auth";
@@ -33,6 +38,7 @@ const DAY_MS = 86_400_000;
 const OPEN_ORDER = ["placed", "packed"];
 const MESSAGE_CAP = 20;
 const ORE_CAP = 10;
+const DESK_CAP = 50;
 const VERDICT_PAY: PayKind[] = ["first-pass-approve", "approve", "needs-changes", "ban"];
 // Orders where nothing is posted, as the Grants page counts them.
 const DIGITAL_ONLY = { some: {}, every: { item: { delivery: "digital" } } };
@@ -590,6 +596,83 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       });
     },
     { write: true, auditTarget: (a) => `entry:${(a as { entryId: string }).entryId}` });
+
+  // ---- order handling and ticket replies: the same role and the same data rules as the pages ----------------------
+  const orderNumber = z.string().trim().min(3).max(20).describe("Order number, LO-... or CO-..., from orders_queue");
+  const findOrder = async (number: string) => {
+    const wanted = number.toUpperCase();
+    if (wanted.startsWith("CO-")) {
+      const found = await db().customOrder.findMany({ where: { id: { endsWith: wanted.slice(3), mode: "insensitive" } }, select: { id: true, status: true, itemName: true }, take: 2 });
+      if (wanted.length !== 9 || found.length !== 1) throw fail("No single Custom Order has that number.");
+      return { custom: true as const, id: found[0]!.id, number: wanted, status: found[0]!.status, items: safeText(found[0]!.itemName, 160) };
+    }
+    const order = await db().shopOrder.findUnique({ where: { number: wanted }, select: { id: true, status: true, lines: { select: { quantity: true, item: { select: { name: true } } } } } });
+    if (!order) throw fail("No order has that number.");
+    return { custom: false as const, id: order.id, number: wanted, status: order.status, items: safeText(order.lines.map((l) => `${l.quantity} x ${l.item.name}`).join(", "), 300) };
+  };
+  const claimStep = (mode: "order_claim" | "order_release") =>
+    async (a: { number: string; reason: string; confirmToken?: string }, access: AdminAccess, src: McpSources) => {
+      const order = await findOrder(a.number);
+      const actorId = access.session.personId;
+      return confirmed({
+        access, src, mode, personId: order.id, amount: 0, reason: `${a.reason}\n${order.number}`, confirmToken: a.confirmToken, cap: DESK_CAP,
+        preview: async () => ({ order: order.number, items: order.items, status: order.status, change: mode === "order_claim" ? "you claim it" : "the claim is released", why: a.reason }),
+        apply: async () => {
+          const lead = access.isOwner || access.isFulfilmentLead;
+          const done = order.custom
+            ? mode === "order_claim" ? await claimCustomOrder(order.id, actorId, access.isOwner) : await releaseCustomOrder(order.id, actorId, lead)
+            : mode === "order_claim" ? await commitOrder(order.id, actorId, access.isOwner, access.isFulfiller) : await unclaimOrder(order.id, actorId, lead);
+          if (!done.ok) return { ok: false as const, message: done.message };
+          await recordAudit(db(), { actorId, action: `mcp.${mode}`, targetType: order.custom ? "customOrder" : "order", targetId: order.id, reason: a.reason });
+          return { ok: true as const, order: order.number };
+        },
+      });
+    };
+  const orderInput = z.object({ number: orderNumber, reason: why, confirmToken });
+  tool("order_claim", "Claim an order", "fulfiller", `CHANGES DATA. Claims one order for you, as the Claim button does. At most ${DESK_CAP} a day. ${twoStep}`,
+    orderInput, claimStep("order_claim"), { write: true, auditTarget: (a) => `order:${(a as { number: string }).number}` });
+  tool("order_release", "Release an order claim", "fulfiller", `CHANGES DATA. Releases a claim so someone else can take the order. At most ${DESK_CAP} a day. ${twoStep}`,
+    orderInput, claimStep("order_release"), { write: true, auditTarget: (a) => `order:${(a as { number: string }).number}` });
+
+  const ticketId = z.string().trim().min(6).max(40).describe("ticket_id from tickets_open, or id from ticket_search");
+  const findTicket = async (id: string) => {
+    const ticket = await db().ticket.findFirst({ where: { OR: [{ id }, { messageTs: id }] }, select: { id: true, messageTs: true, title: true, text: true, status: true } });
+    if (!ticket) throw fail("No ticket has that id.");
+    return ticket;
+  };
+  const named = (ticket: { title: string | null; text: string }) => safeText(ticket.title ?? ticket.text, 160);
+
+  tool("ticket_reply", "Reply to a ticket", "helper", `CHANGES DATA. Posts your reply in the ticket's Slack thread through the bot, where a builder reads it. At most ${DESK_CAP} a day. ${twoStep} ${UNTRUSTED}`,
+    z.object({ ticketId, text: z.string().trim().min(2).max(TICKET_TEXT_MAX), confirmToken }),
+    async (a, access, src) => {
+      const ticket = await findTicket(a.ticketId);
+      return confirmed({
+        access, src, mode: "ticket_reply", personId: ticket.id, amount: 0, reason: a.text, confirmToken: a.confirmToken, cap: DESK_CAP,
+        preview: async () => ({ ticket: named(ticket), status: ticket.status, reply: a.text }),
+        apply: async () => {
+          await ticketReply(ticket.messageTs, a.text, { slackId: await ticketActorId(access.session), username: access.session.name });
+          await recordAudit(db(), { actorId: access.session.personId, action: "mcp.ticket_reply", targetType: "ticket", targetId: ticket.id, reason: "Reply posted over MCP" });
+          return { ok: true as const };
+        },
+      });
+    },
+    { write: true, auditTarget: (a) => `ticket:${(a as { ticketId: string }).ticketId}` });
+
+  tool("ticket_close", "Close a ticket", "helper", `CHANGES DATA. Marks one ticket resolved, as the Resolve button does. At most ${DESK_CAP} a day. ${twoStep} ${UNTRUSTED}`,
+    z.object({ ticketId, confirmToken }),
+    async (a, access, src) => {
+      const ticket = await findTicket(a.ticketId);
+      return confirmed({
+        access, src, mode: "ticket_close", personId: ticket.id, amount: 0, reason: "resolve", confirmToken: a.confirmToken, cap: DESK_CAP,
+        preview: async () => ({ ticket: named(ticket), status: ticket.status, change: "closed" }),
+        apply: async () => {
+          if (ticket.status !== "open") return { ok: false as const, message: "That ticket is already closed." };
+          const done = await resolveTicketFromDash(ticket.messageTs, { slackId: await ticketActorId(access.session), username: access.session.name });
+          return done.ok ? { ok: true as const } : { ok: false as const, message: safeText(done.error, 160) };
+        },
+      });
+    },
+    { write: true, auditTarget: (a) => `ticket:${(a as { ticketId: string }).ticketId}` });
 
   const message = { builderId: personId, title: z.string().trim().min(3).max(80), body: z.string().trim().min(5).max(500), reason: why, confirmToken };
   const send = (kind: "player_notify" | "player_dm") =>

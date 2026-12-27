@@ -195,13 +195,13 @@ describe("visibility per role", () => {
   // Events and community goals are what every builder sees, so any staff role gets them.
   const ANY_STAFF = ["community_goal_progress", "events_active", "events_upcoming", "loadout_whoami"];
   const FULFILMENT = [
-    "flagged_orders", "order_cost_check", "order_detail", "order_unfulfillments", "orders_open_by_country", "orders_queue",
+    "flagged_orders", "order_claim", "order_cost_check", "order_release", "order_detail", "order_unfulfillments", "orders_open_by_country", "orders_queue",
     "shop_catalog", "shop_discounts", "shop_item_sources", "shop_stock", "stuck_orders", "supplier_link_check",
   ];
   const all = (...more: string[]) => [...ANY_STAFF, ...more].sort();
 
   test("a helper sees the ticket tools and nothing about projects or builders", () => {
-    expect(names(helper()).sort()).toEqual(all("help_desk_health", "ticket_search", "ticket_stats", "tickets_open"));
+    expect(names(helper()).sort()).toEqual(all("help_desk_health", "ticket_close", "ticket_reply", "ticket_search", "ticket_stats", "tickets_open"));
   });
 
   test("a reviewer sees the review tools and nothing owner-only", () => {
@@ -233,9 +233,10 @@ describe("visibility per role", () => {
     expect(names(testAccess("p-lead", ["fulfilment_lead"])).sort()).toEqual(names(fulfiller()).sort());
   });
 
-  test("every write tool is owner-only, except a ban proposal (moderators too), and says it changes data", () => {
+  test("every write tool is owner-only, except the steps the same role takes on the site, and says it changes data", () => {
+    const onSite: Record<string, string> = { ban_propose: "moderator", order_claim: "fulfiller", order_release: "fulfiller", ticket_reply: "helper", ticket_close: "helper" };
     for (const t of TOOLS.filter((t) => t.write)) {
-      expect(t.requirement).toBe(t.name === "ban_propose" ? "moderator" : "owner");
+      expect(t.requirement).toBe((onSite[t.name] ?? "owner") as typeof t.requirement);
       expect(t.description.startsWith("CHANGES DATA.")).toBe(true);
     }
   });

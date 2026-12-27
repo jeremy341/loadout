@@ -13,6 +13,7 @@ let builder = "";
 let seq = 0;
 let number = "";
 let entryId = "";
+let ticketId = "";
 
 const tools = moreTools({ confirmed: async (o) => ({ applied: false, preview: await o.preview() }), fail: (m) => new Error(m) });
 const src = { now: () => Date.now() } as never;
@@ -34,10 +35,10 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     await db().shopOrder.create({ data: { number, personId: builder, status: "placed", totalOre: 40, shipTo: SECRET_BITS[2], note: SECRET_BITS[2] } });
     // Not a manual change, so ore_undo previews it but would refuse to apply.
     entryId = (await db().ledgerEntry.create({ data: { personId: builder, amountOre: 2, status: "confirmed", kind: "approved_hours", reason: "Ship" }, select: { id: true } })).id;
-    await db().ticket.create({ data: { channelId: "C1", messageTs: RUN, authorSlackId: SECRET_BITS[1], text: "help with shipping" } });
+    ticketId = (await db().ticket.create({ data: { channelId: "C1", messageTs: `1700000000.${String(Date.now()).slice(-6)}`, authorSlackId: SECRET_BITS[1], text: `help with shipping ${RUN}` }, select: { id: true } })).id;
   });
   afterAll(async () => {
-    await db().ticket.deleteMany({ where: { messageTs: RUN } });
+    await db().ticket.deleteMany({ where: { id: ticketId } });
     await db().shopOrder.deleteMany({ where: { personId: builder } });
     await db().project.deleteMany({ where: { ownerId: builder } });
     await db().notification.deleteMany({ where: { personId: builder } });
@@ -45,7 +46,10 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     await db().ledgerEntry.deleteMany({ where: { personId: builder } });
     await db().mcpConfirmUse.deleteMany({ where: { actorId: actor } });
     await db().auditEvent.deleteMany({ where: { OR: [{ actorId: actor }, { targetId: builder }] } });
-    await db().person.deleteMany({ where: { id: builder } });
+    const staff = { OR: [{ id: builder }, { email: { startsWith: `${RUN}-` } }] };
+    await db().fulfillmentCommitment.deleteMany({ where: { fulfiller: { person: staff } } });
+    await db().fulfiller.deleteMany({ where: { person: staff } });
+    await db().person.deleteMany({ where: staff });
   });
 
   test("names are unique and every tool answers without personal details", async () => {
@@ -54,7 +58,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     for (const tool of tools.filter((t) => t.name !== "player_slack_id")) {
       const args = tool.input.parse(
         Object.fromEntries(
-          Object.entries({ number: tool.name.startsWith("order") ? number : seq, builderId: builder, who: builder, q: "ship", urls: ["http://localhost/x"], direction: "give", amount: 1, reason: "checking it", title: "Hello", body: "A short message", entryId })
+          Object.entries({ number: tool.name.startsWith("order") ? number : seq, builderId: builder, who: builder, q: "ship", urls: ["http://localhost/x"], direction: "give", amount: 1, reason: "checking it", title: "Hello", body: "A short message", entryId, ticketId, text: "A reply" })
             .filter(([key]) => key in tool.input.shape),
         ),
       );
@@ -92,6 +96,39 @@ describe.skipIf(!process.env.DATABASE_URL)("the added MCP tools", () => {
     expect((await call("ore_undo", { ...undo, confirmToken: preview.confirm_token })).isError).toBeUndefined();
     expect(await count()).toBe(before + 1);
     expect((await call("ore_undo", { ...undo, confirmToken: preview.confirm_token })).isError).toBe(true);
+  });
+
+  test("order_claim and order_release preview first and change the claim once", async () => {
+    const helperId = (await db().person.create({ data: { email: `${RUN}-staff@example.test`, displayName: "Staff" }, select: { id: true } })).id;
+    const handlers = await serve(testAccess(helperId, [], { owner: true }));
+    const call = async (name: string, input: Record<string, unknown>) => handlers.get(name)!(input);
+    const open = () => db().fulfillmentCommitment.count({ where: { doneAt: null, order: { number } } });
+    for (const [name, after] of [["order_claim", 1], ["order_release", 0]] as const) {
+      const before = await open();
+      const input = { number, reason: "checking it" };
+      const preview = JSON.parse((await call(name, input)).content[0]!.text) as { applied: boolean; confirm_token: string };
+      expect(preview.applied).toBe(false);
+      expect(await open()).toBe(before);
+      const applied = await call(name, { ...input, confirmToken: preview.confirm_token });
+      expect({ name, text: applied.isError ? applied.content[0]!.text : "" }).toEqual({ name, text: "" });
+      expect(await open()).toBe(after);
+    }
+  });
+
+  test("ticket_reply and ticket_close preview first, then reply once and close", async () => {
+    const staff = (await db().person.create({ data: { email: `${RUN}-helper@example.test`, displayName: "Helper", slackId: `U9${Date.now().toString(36).toUpperCase()}` }, select: { id: true } })).id;
+    const handlers = await serve(testAccess(staff, ["helper"]));
+    const call = async (name: string, input: Record<string, unknown>) => handlers.get(name)!(input);
+    const replies = () => db().ticketMessage.count({ where: { ticketId, authorKind: "helper" } });
+    const reply = { ticketId, text: "We are on it." };
+    const first = JSON.parse((await call("ticket_reply", reply)).content[0]!.text) as { confirm_token: string };
+    expect(await replies()).toBe(0);
+    expect((await call("ticket_reply", { ...reply, text: "Something else.", confirmToken: first.confirm_token })).isError).toBe(true);
+    expect((await call("ticket_reply", { ...reply, confirmToken: first.confirm_token })).isError).toBeUndefined();
+    expect(await replies()).toBe(1);
+    const closing = JSON.parse((await call("ticket_close", { ticketId })).content[0]!.text) as { confirm_token: string };
+    expect((await call("ticket_close", { ticketId, confirmToken: closing.confirm_token })).isError).toBeUndefined();
+    expect((await db().ticket.findUniqueOrThrow({ where: { id: ticketId } })).status).toBe("closed");
   });
 
   // The whole path: the registered handler, the confirm token and the live sources.

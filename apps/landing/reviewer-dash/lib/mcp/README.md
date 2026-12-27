@@ -88,6 +88,8 @@ ban and a different owner confirms it on the Bans page, so there is no direct ba
 | `my_review_desk` | reviewer | Your ships, the oldest in each queue, your pay |
 | `help_desk_health` | helper | Reply and close times, unanswered tickets |
 | `ore_undo` | owner, **writes** | Reverses a manual Ore change, as the Ore page does |
+| `order_claim`, `order_release` | fulfiller, **writes** | Claims or releases one order |
+| `ticket_reply`, `ticket_close` | helper, **writes** | Replies to or resolves one ticket |
 | `ore_adjust` | owner, **writes** | Gives or takes back Ore, as the Pay page does |
 | `player_notify`, `player_dm` | owner, **writes** | Messages one builder: in-app notice and Slack DM, or Slack DM only |
 
@@ -100,7 +102,7 @@ bounties). The tools added in `tools-more.ts` read the database with Prisma and 
 
 ## Rules for adding a tool
 
-1. Read-only by default. A write tool is owner-only (a ban proposal is also a moderator's, as on the dashboard), sets `write: true` (clients then prompt), requires a reason, previews first and
+1. Read-only by default. A write tool is owner-only, unless the same step is another role's on the dashboard (ban proposals, order claims, ticket replies and closing), sets `write: true` (clients then prompt), requires a reason, previews first and
    applies only with a single-use confirm token the server signed, is capped per day, and goes through the dashboard's own data layer
    rule (`lib/platform/*-data.ts`) instead of copying it. No verdict or payout tools, no SQL passthrough.
 2. Lowest role that needs it, and never lower than the dashboard page that shows the same data. Reuse the dashboard's own visibility

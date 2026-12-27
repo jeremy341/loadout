@@ -420,7 +420,7 @@ export default async function ProjectPage({
                 <div className="hc-eyebrow">
                   Reviewer note{project.review_note_by ? `, by ${staffName(project.review_note_by)}` : ""}
                 </div>
-                <div className="mt-1 break-words">{project.review_note}</div>
+                <div className="mt-1 whitespace-pre-wrap break-words">{project.review_note}</div>
               </div>
             )}
           </Card>

@@ -1,4 +1,3 @@
-import { EmptyState } from "@/components/ui/EmptyState";
 import { GoalBar } from "@/app/_components/platform/community/GoalBar";
 import { utcDay } from "@/app/_components/platform/community/dates";
 import type { GoalRow } from "@/lib/platform/community-data";
@@ -14,11 +13,11 @@ export function SharedGoals({ goals }: Readonly<{ goals: readonly GoalRow[] }>) 
       <p className="cm-era-goals-lead pf-z-note">A goal counts the whole community&apos;s work. It does not rank anyone.</p>
 
       {goals.length === 0 ? (
-        <EmptyState className="pf-paper">No community goal is set yet. The team writes one here when the community has something to work toward together.</EmptyState>
+        <p className="cm-empty">No community goal is set yet. The team writes one here when the community has something to work toward together.</p>
       ) : (
         <ol className="cm-goals">
           {goals.map((goal) => (
-            <li className="pf-paper" key={goal.id} data-closed={goal.closedAt !== null ? "true" : undefined}>
+            <li key={goal.id} data-closed={goal.closedAt !== null ? "true" : undefined}>
               <div className="cm-goal-head">
                 <h3 className="pf-z-heading">{goal.title}</h3>
                 {goal.closedAt ? (

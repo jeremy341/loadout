@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { CommunityHead } from "@/app/_components/platform/community/CommunityHead";
 import { EventCard } from "@/app/_components/platform/community/EventCard";
 import { SessionRow } from "@/app/_components/platform/community/SessionRow";
@@ -42,11 +41,11 @@ export default async function EventsPage() {
         <h2 id="team-events-heading" className="pf-z-heading">Team events</h2>
         <h3 id="planned-heading" className="pf-z-heading">Planned</h3>
         {upcoming.length === 0 ? (
-          <EmptyState className="pf-paper">No event is planned right now. The team writes one here when the next session is set.</EmptyState>
+          <p className="cm-empty">No event is planned right now. The team writes one here when the next session is set.</p>
         ) : (
           <ul className="cm-list">
-            {upcoming.map((event) => (
-              <EventCard key={event.id} event={event} now={now} lead={event.id === lead} />
+            {upcoming.map((event, index) => (
+              <EventCard key={event.id} event={event} now={now} lead={event.id === lead} featured={index === 0} />
             ))}
           </ul>
         )}
@@ -73,7 +72,7 @@ export default async function EventsPage() {
             <Callout tone="info" title="Sample preview">
               <p>These session titles, builder handles, and projects are examples, not live event records.</p>
             </Callout>
-            <section className="cm-next pf-paper" aria-labelledby="show-and-tell-upcoming">
+            <section className="cm-next" aria-labelledby="show-and-tell-upcoming">
               <h3 id="show-and-tell-upcoming" className="pf-z-heading">Upcoming</h3>
               <p className="cm-next-line">{NEXT_SESSION_LINE}</p>
               <ul className="cm-sessions">
@@ -95,7 +94,7 @@ export default async function EventsPage() {
             </section>
           </>
         ) : (
-          <EmptyState className="pf-paper">Coming soon. There are no live Show &amp; Tell sessions yet.</EmptyState>
+          <p className="cm-empty">Coming soon. There are no live Show &amp; Tell sessions yet.</p>
         )}
       </section>
     </>

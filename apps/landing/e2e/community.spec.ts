@@ -145,12 +145,12 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
   await expect(bar).toHaveAttribute("aria-valuemax", "2000");
   await expect(bar).toHaveAttribute("aria-valuenow", "1240");
   await expect(bar).toHaveAttribute("aria-valuetext", "1,240 of 2,000 Era Points, 62%");
-  // The page order: the Era, the viewer's part, the sealed box, the latest points, Next up, Shared goals, News.
+  // The page order: the Era, the viewer's part, the sealed line, Next up, Shared goals, the latest points, News.
   await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
   // One filled button on the screen: RSVP in Next up, so starting a project is the quieter one.
   await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("data-variant", "secondary");
   await expect(page.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
-  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Latest power added", "Next up", "Shared goals", "News"]);
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Next up", "Shared goals", "Latest power added", "News"]);
   await expect(page.getByText("More in Community")).toHaveCount(0);
   await expect(page.locator(".cm-mini")).toHaveCount(0);
   // No peer scores.
@@ -495,6 +495,12 @@ for (const width of [320, 375, 390]) {
     }
   });
 }
+
+test("only the Era and the next event are sheets on This Era; goals and notes are ruled rows", async ({ page }) => {
+  await page.goto("/dashboard/community");
+  await expect(page.locator(".cm-hero.pf-paper")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("#platform-main :is(.cm-yours, .cm-sealed, .cm-latest).pf-paper, #platform-main :is(.cm-goals, .cm-news) .pf-paper")).toHaveCount(0);
+});
 
 for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session)$/.test(route.name))) {
   test(`${route.name} reads as one sheet with an unboxed fact list`, async ({ page }) => {

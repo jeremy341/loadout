@@ -1,18 +1,15 @@
 /* Community, laid out like the zine: headings in the display face, big figures with a small label under them, square numbered
-   steps, one sheet per item and a zebra table. Type, paper, stats, steps, tables and sprites come from the shared platform styles
+   steps and a zebra table. Only real objects
+   (the Era, the next event, one event or session) are paper; everything else sits on the page with rules between. Type, paper, stats, steps, tables and sprites come from the shared platform styles
    (pf-paper, pf-z-*); this file only places them. Grids use auto-fit or auto-fill, so a column appears when it fits. */
 
 /* ---- Small shared parts ---- */
 .pf .cm-note,.pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-closed a { color: var(--pf-link); }
+.pf .cm-empty { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
 .pf .cm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-when { color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
 .pf .cm-sessions, .pf .cm-showcases, .pf .cm-list { margin: 0; padding: 0; list-style: none; }
-
-.pf .cm-era-block + .cm-closed { margin: var(--pf-space-2) 0 var(--pf-space-5); }
-/* The links under the Era sit on one row, each a full-height target. */
-.pf .cm-era-links { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-5); }
-.pf .cm-era-links a { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 
 /* The goal and Era bars: a plain track and a fill. The figures beside them carry the meaning. */
 .pf .cm-bar { position: relative; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
@@ -30,32 +27,32 @@
 .pf .cm-facts > .ui-data-row { display: flex; flex: 1 1 160px; flex-direction: column; align-items: flex-start; gap: var(--pf-space-1); min-width: 0; padding: 0; border: 0; }
 .pf .cm-facts .ui-data-value { font-size: var(--pf-text-16); line-height: 1.55; }
 
-/* ---- Show & Tell: the upcoming sheet, then one sheet per past session ---- */
-.pf .cm-next { margin: 0 0 var(--pf-space-6); padding: var(--pf-space-5) var(--pf-space-4); }
+/* ---- Show & Tell: ruled rows, the number beside the title and the count at the end ---- */
+.pf .cm-next { margin: 0 0 var(--pf-space-6); }
 .pf .cm-next-line { margin: 0 0 var(--pf-space-4); font-family: var(--pf-font-display); font-weight: 700; font-size: var(--pf-text-28); line-height: 1.2; }
 .pf .cm-next .cm-closed { margin: var(--pf-space-4) 0 var(--pf-space-3); }
-.pf .cm-sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: var(--pf-space-4); }
-.pf .cm-next .cm-sessions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
-.pf .cm-session { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: space-between; gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-4); }
+.pf .cm-sessions { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-session { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; padding: var(--pf-space-4) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+@media (min-width: 700px) {
+  .pf .cm-session { grid-template-columns: 120px minmax(0, 1fr) auto; }
+}
 .pf .cm-session-no { display: inline-flex; align-items: center; gap: var(--pf-space-2); font-size: var(--pf-text-14); }
 .pf .cm-session-meta { color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-session-main { order: 3; flex: 1 0 100%; min-width: 0; }
+.pf .cm-session-main { min-width: 0; }
 .pf .cm-session-main .pf-z-heading { margin: 0; overflow-wrap: anywhere; }
 .pf .cm-session-main .pf-z-heading a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
 .pf .cm-session-main .pf-z-heading a:hover { color: var(--pf-link); text-decoration: underline; }
-.pf .cm-session-main p { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); line-height: 1.55; }
+.pf .cm-session-main p { margin: var(--pf-space-2) 0 0; max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
 
-.pf .cm-showcases { display: grid; gap: var(--pf-space-2); }
-.pf .cm-showcases > li { min-width: 0; padding: var(--pf-space-4); }
-.pf .cm-showcases > li:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .cm-showcases > li { min-width: 0; padding: var(--pf-space-4) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .cm-showcases .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
 .pf .cm-showcases p { margin: 0 0 var(--pf-space-3); line-height: 1.55; }
 .pf .cm-showcases .cm-meta { margin: 0; }
 .pf .cm-track { display: inline-flex; align-items: center; gap: var(--pf-space-2); color: var(--tk-ink, var(--pf-fg)); }
 .pf .cm-track::before { content: ""; width: 10px; height: 10px; background: var(--tk, var(--pf-mut)); }
 
-/* ---- Leaderboard: the zine's zebra table on one sheet ---- */
-.pf .cm-leader { margin: 0 0 var(--pf-space-4); padding: var(--pf-space-4) var(--pf-space-3); overflow-x: auto; }
+/* ---- Leaderboard: the zine's zebra table on the page ---- */
+.pf .cm-leader { margin: 0 0 var(--pf-space-4); padding-block: var(--pf-space-2); border-block: var(--pf-bw-1) solid var(--pf-rule); overflow-x: auto; }
 .pf .cm-leader th, .pf .cm-leader td { padding: var(--pf-space-3) var(--pf-space-2); vertical-align: middle; }
 .pf .cm-leader thead th { color: var(--pf-mut); }
 .pf .cm-leader :is(th, td):nth-child(n + 3) { text-align: end; }
@@ -66,17 +63,17 @@
 @media (max-width: 639px) {
   .pf .cm-deeper { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* Tighter columns, with "tied" under its rank, so the table fits a phone; only a handle breaks inside a word. */
-  .pf .cm-leader { padding-inline: var(--pf-space-2); }
   .pf .cm-leader th, .pf .cm-leader td { padding-inline: var(--pf-space-1); }
   .pf .cm-rank { font-size: var(--pf-text-18); }
   .pf .cm-tie { display: block; }
 }
 
-/* ---- Events: one sheet each; the date is the figure in the right column ---- */
+/* ---- Events: the next one on paper, the rest ruled rows; the date is the figure in the right column ---- */
 .pf .cm-section { margin: 0 0 var(--pf-space-6); }
-.pf .cm-list { display: grid; gap: var(--pf-space-4); }
-.pf .cm-section > .pf-empty { margin-top: 0; }
-.pf .cm-event { padding: var(--pf-space-5); }
+.pf .cm-list > li { min-width: 0; }
+.pf .cm-event { padding: var(--pf-space-5) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-event:first-child:not(.pf-paper) { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-event.pf-paper { margin: 0 0 var(--pf-space-2); padding: var(--pf-space-5); border-bottom: 0; }
 .pf .cm-event-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
 @media (min-width: 700px) {
   .pf .cm-event-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: var(--pf-space-6); align-items: start; }

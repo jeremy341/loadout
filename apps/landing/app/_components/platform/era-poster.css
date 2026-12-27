@@ -1,5 +1,5 @@
-/* This Era: the Era panel (name, total, meter), then "Your part" beside the sealed box, then the latest Era Points. Left-aligned
-   like the rest of the page. The meter colour is --pf-era-meter (styles/platform/tokens.css). Brief: community.md. */
+/* This Era: the Era panel (name, total, meter) on paper, then "Your part" beside the sealed line between two rules, and the latest
+   Era Points as ruled rows. Left-aligned like the rest of the page. The meter colour is --pf-era-meter (styles/platform/tokens.css). Brief: community.md. */
 .pf .cm-era-block { display: grid; gap: var(--pf-space-4); margin: 0 0 var(--pf-space-3); }
 .pf .cm-era-block > *, .pf .cm-era-pair > * { min-width: 0; margin: 0; }
 
@@ -23,22 +23,22 @@
   .pf .cm-cells { gap: 2px; }
 }
 
-/* ---- Your part and the sealed box ---- */
-.pf .cm-era-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--pf-space-4); }
+/* ---- Your part and the sealed line ---- */
+.pf .cm-era-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--pf-space-4) var(--pf-space-7); padding-block: var(--pf-space-4); border-block: var(--pf-bw-1) solid var(--pf-rule); }
 .pf :is(.cm-yours, .cm-sealed) { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-3); }
 .pf :is(.cm-yours, .cm-sealed, .cm-latest) > .pf-z-heading { margin: 0; }
 .pf .cm-yours > p { margin: 0; line-height: 1.55; }
 .pf .cm-yours-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-3); }
-.pf .cm-sealed-box { display: grid; flex: 1; place-content: center; justify-items: center; align-self: stretch; gap: var(--pf-space-2); min-height: 128px; padding: var(--pf-space-4); border: var(--pf-bw-2) dashed var(--pf-mut); background: var(--pf-paper-sunk); text-align: center; }
-.pf .cm-sealed-box p { margin: 0; line-height: 1.55; }
-.pf .cm-sealed-box .cm-sealed-mark { color: var(--pf-paper-title); font: 700 var(--pf-text-36)/1 var(--pf-font-display); }
+.pf .cm-sealed-line { display: flex; align-items: center; gap: var(--pf-space-3); margin: 0; line-height: 1.55; }
+.pf .cm-sealed-mark { display: grid; flex: none; place-items: center; width: var(--pf-control); height: var(--pf-control); border: var(--pf-bw-2) dashed var(--pf-mut); color: var(--pf-paper-title); font: 700 var(--pf-text-22)/1 var(--pf-font-display); }
+.pf .cm-sealed-links { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-5); margin: auto 0 0; }
+.pf .cm-sealed-links a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); }
 
-/* ---- Latest Era Points: zebra rows, newest first ---- */
+/* ---- Latest Era Points: ruled rows, newest first ---- */
 .pf .cm-latest { display: flex; flex-direction: column; gap: var(--pf-space-3); }
-.pf .cm-latest-empty { margin: 0; color: var(--pf-mut); }
-.pf .cm-latest-list { margin: 0; padding: 0; list-style: none; }
-.pf .cm-latest-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-3); min-width: 0; padding: 0 var(--pf-space-3); }
-.pf .cm-latest-list li:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .cm-latest-empty { margin: 0; color: var(--pf-mut); line-height: 1.55; }
+.pf .cm-latest-list { margin: 0; padding: 0; border-top: var(--pf-bw-1) solid var(--pf-rule); list-style: none; }
+.pf .cm-latest-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-3); min-width: 0; padding-block: var(--pf-space-1); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .cm-latest-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-2); min-width: 0; overflow-wrap: anywhere; }
 .pf .cm-latest-name a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-fg); text-underline-offset: 4px; }
 .pf .cm-latest-name a:hover { color: var(--pf-link); }

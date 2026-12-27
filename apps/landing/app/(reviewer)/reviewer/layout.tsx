@@ -37,7 +37,7 @@ import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
 // This is Pixl's app/layout.tsx, with the <html> and <body> left to LOADOUT's root layout (see ThemeBridge) and the Slack and
 // Pixl-only parts removed. See reviewer-dash/ADJUSTMENTS.md.
 export const metadata: Metadata = {
-  title: { default: "LOADOUT Review", template: "%s - LOADOUT Review" },
+  title: { default: "LOADOUT Dashboard", template: "%s - LOADOUT Dashboard" },
   robots: { index: false, follow: false },
 };
 
@@ -87,10 +87,10 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
         <header className="hc-topbar sticky top-0 z-20">
           <div className="hc-topbar-inner rv-topbar-inner flex flex-wrap items-center gap-x-3 gap-y-2 py-2 sm:gap-x-4">
             <RailToggle />
-            <Link href="/" className="flex shrink-0 items-center" aria-label="LOADOUT Review">
+            <Link href="/" className="flex shrink-0 items-center" aria-label="LOADOUT Dashboard">
               <span className="rv-brand" aria-hidden>
                 <span className="rv-brand-mark">LOADOUT</span>
-                <span className="rv-brand-name">Review</span>
+                <span className="rv-brand-name">Dashboard</span>
               </span>
             </Link>
             {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}

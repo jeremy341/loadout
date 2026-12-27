@@ -60,7 +60,7 @@ Words and brands
   badge counts other than Review are 0.
 - The sample double-dip against another LOADOUT ship (2056) falls through to Pixl's generic "Double dipped with another YSWS" banner.
 - External links that open only on a click: Telescreen (Spot check), Fraudy and Slack profile links on the desk.
-- `<title>` is "LOADOUT Review"; check `Review - LOADOUT Review` for the tabs.
+- `<title>` is "LOADOUT Dashboard"; check `Review - LOADOUT Dashboard` for the tabs.
 
 Product rules
 - One track per project is not shown (the ship carries one `T1 Spark` tier chip from Pixl's economy). Needs the one-track line and the `/track` reason chip.
@@ -282,7 +282,7 @@ The 22 Nov owner decision supersedes A3's earlier note that nobody may fulfil th
 Words and units
 - Rates come from `lib/platform/review.ts` (`ORE_PER_HOUR`, `USD_PER_TEN_ORE`, `creditFor`, and `TRACK_XP_PER_HOUR` = 10, added there). Used by `ReviewForm` (credit line), `guidelinesContent.tsx` and the desk header text. No rate is written in a copied file.
 - "player" to "builder" in visible text on the review area (queue table header, audit, notes, form fields, hold and unship placeholders, past-review sections); "Slack" removed (owner card shows the handle only; the Slack profile link is gone; the first-pass checkbox no longer says "DM me on Slack"). Route names (`/players`) and data field names (`player_name`, `slack_id`) stay.
-- Page titles: `export const metadata = { title }` on every tab, the desk and the Overview, so the browser title reads "X - LOADOUT Review" (the layout supplies the template).
+- Page titles: `export const metadata = { title }` on every tab, the desk and the Overview, so the browser title reads "X - LOADOUT Dashboard" (the layout supplies the template).
 - Overview: "Everything happening across LOADOUT review.", "Players" to "Builders", the Pixels flow chart and the pixel and payout feed kinds removed.
 
 One track per project

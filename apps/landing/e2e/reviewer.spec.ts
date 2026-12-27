@@ -40,7 +40,7 @@ const hrefs = (page: Page) => page.locator(SHIP_LINKS).evaluateAll((links) => li
 test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
-    await expect(page).toHaveTitle(/LOADOUT Review/);
+    await expect(page).toHaveTitle(/LOADOUT Dashboard/);
     for (const name of [/^My desk/, /^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
@@ -307,7 +307,7 @@ test("an address that does not exist stays inside the desk for staff", async ({ 
   await page.goto("/nothing/here");
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to my desk" })).toHaveAttribute("href", "/");
-  await expect(page.getByRole("link", { name: "LOADOUT Review" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "LOADOUT Dashboard" })).toBeVisible();
 });
 
 test.describe("shop and fulfilment", () => {

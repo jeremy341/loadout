@@ -1,0 +1,5 @@
+/* The dashboard's sign-in card. Colours come from the desk's own tokens, so it follows light and dark. */
+.reviewer-root .admin-shell .rl-card { padding: 2.5rem 2rem 2rem; box-shadow: 0 1.5rem 3rem -1.5rem rgb(0 0 0 / 0.35); }
+.reviewer-root .admin-shell .rl-title { font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
+.reviewer-root .admin-shell .rl-button { display: flex; width: 100%; min-height: 3rem; align-items: center; justify-content: center; }
+.reviewer-root .admin-shell .rl-note { width: 100%; padding: 0.75rem 1rem; border: 1px dashed currentColor; border-radius: 0.5rem; }

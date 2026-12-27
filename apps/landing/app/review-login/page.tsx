@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { databaseConfigured } from "@/lib/platform/db";
 import { isSignInError, reviewHcaConfig, SIGN_IN_ERROR_MESSAGES } from "@/lib/platform/hca";
@@ -10,8 +11,9 @@ import { buttonClass, Card } from "@/reviewer-dash/app/_ui/ui";
 import "@/reviewer-dash/app/_ui/admin.css";
 import "@/reviewer-dash/app/_ui/tokens.css";
 import "@/reviewer-dash/app/reviewer-root.css";
+import "./review-login.css";
 
-export const metadata: Metadata = { title: "Log in - LOADOUT Review", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Log in - LOADOUT Dashboard", robots: { index: false, follow: false } };
 
 // The review site's own sign-in, as Pixl's dashboard has. Served at /login on the review host only (proxy.ts).
 export default async function ReviewLoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -25,19 +27,23 @@ export default async function ReviewLoginPage({ searchParams }: { searchParams: 
     <div className="reviewer-root">
       <div className="admin-shell">
         <main id="main" className="flex min-h-screen items-center justify-center p-6">
-          <Card className="w-full max-w-sm">
-            <div className="flex flex-col items-center gap-4 text-center">
-              <h1 className="hc-title">LOADOUT Review</h1>
-              <p className="hc-caption text-sm">Staff only. Sign in with your Hack Club account.</p>
-              {isSignInError(code) ? <p className="hc-caption text-sm" role="alert">{SIGN_IN_ERROR_MESSAGES[code]}</p> : null}
+          <Card className="rl-card w-full max-w-sm">
+            <div className="flex flex-col items-center gap-6 text-center">
+              <Image src="/icon.svg" alt="" width={56} height={56} unoptimized />
+              <div>
+                <h1 className="rl-title">LOADOUT Dashboard</h1>
+                <p className="hc-caption mt-2 text-sm">Review, orders and program tools for the staff team.</p>
+              </div>
+              {isSignInError(code) ? <p className="rl-note text-sm" role="alert">{SIGN_IN_ERROR_MESSAGES[code]}</p> : null}
               {ready ? (
                 // A plain link on purpose: the start route redirects to Hack Club Auth, so it must not be a client navigation.
-                <a className={`${buttonClass("primary")} w-full justify-center`} href="/api/auth/hackclub/start">
+                <a className={`${buttonClass("primary")} rl-button`} href="/api/auth/hackclub/start">
                   Sign in with Hack Club Auth
                 </a>
               ) : (
-                <p className="hc-caption text-sm" role="status">Sign-in for the review site is not set up on this server yet.</p>
+                <p className="rl-note text-sm" role="status">Sign-in for the dashboard is not set up on this server yet.</p>
               )}
+              <p className="hc-caption text-xs">Staff only. Ask an owner if you need access.</p>
             </div>
           </Card>
         </main>

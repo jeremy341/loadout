@@ -15,7 +15,7 @@ function DrawerBody({ nav, counts, countLabels, onClose }: DrawerProps) {
   return (
     <div className="rv-drawer-body" onClick={(e) => onLinkClick(e, onClose)}>
       <div className="rv-drawer-head">
-        <span className="hc-heading">LOADOUT Review</span>
+        <span className="hc-heading">LOADOUT Dashboard</span>
         <button type="button" className="hc-btn hc-btn-ghost hc-btn-sm hc-btn-icon" aria-label="Close menu" onClick={() => onClose()}>
           <Icon glyph="view-close" size={20} aria-hidden />
         </button>

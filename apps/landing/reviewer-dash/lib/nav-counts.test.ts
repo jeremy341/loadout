@@ -45,7 +45,7 @@ describe("reviewer nav counts", () => {
     const owner = await navCountsSafe(access, some);
     expect(owner.counts["/reports"]).toBe(3);
     expect(owner.labels["/reports"]).toBe("2 open reports and 1 proposed ban");
-    expect([owner.counts["/tickets"], owner.counts["/events"]]).toEqual([4, 3]);
+    expect([owner.counts["/tickets"], owner.counts["/forms"]]).toEqual([4, 3]);
 
     const moderator = await navCountsSafe({ isModerator: true } as AdminAccess, some);
     expect(moderator.counts).toEqual({ "/reports": 3 });

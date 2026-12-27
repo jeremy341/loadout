@@ -37,7 +37,7 @@ describe("the hub tab strip", () => {
   });
 
   test("draws nothing outside a hub, on Review settings (its own strip), or without the layout's nav", () => {
-    expect(render("/players")).not.toContain("rv-hub-tabs");
+    expect(render("/projects")).not.toContain("rv-hub-tabs");
     expect(render("/review/fields")).not.toContain("rv-hub-tabs");
     expect(render("/bans", false)).not.toContain("rv-hub-tabs");
   });

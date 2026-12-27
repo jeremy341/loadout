@@ -30,7 +30,7 @@ describe("dataScopeFor", () => {
   });
 
   test("pay and erasure draw their own preview note, and built-in macros are not sample rows", () => {
-    for (const path of ["/review/pay", "/review/macros", "/review/erasure"]) expect(dataScopeFor(path), path).toBeNull();
+    for (const path of ["/review/pay", "/review/macros"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
   test("age exceptions identify their database writes and audit trail", () => {
@@ -65,7 +65,6 @@ describe("dataScopeFor", () => {
 
   test("an unknown page defaults to the sample warning, a trailing slash is ignored, and the staff shop is saved", () => {
     expect(dataScopeFor("/shop/")?.kind).toBe("saved");
-    expect(dataScopeFor("/shop-detail")?.kind).toBe("saved");
     expect(dataScopeFor("/no-such-page")?.text).toContain("memory");
     expect(dataScopeFor("/operations/")?.kind).toBe("saved");
   });

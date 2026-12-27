@@ -50,7 +50,7 @@ test.describe("the queue", () => {
       if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
       await expect(page.getByRole("link", { name: "Stats" })).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 20000 });
-    for (const name of ["Stats", "Reviewer log", "Audit notes", "Guidelines"]) {
+    for (const name of ["Stats", "Review log", "Guidelines"]) {
       await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
     }
     await page.keyboard.press("Escape");

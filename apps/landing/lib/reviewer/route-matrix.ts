@@ -89,7 +89,6 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/review/macros", "review/macros/page.tsx", "owner"),
   page("/review/fields", "review/fields/page.tsx", "owner"),
   page("/review/pay", "review/pay/page.tsx", "owner"),
-  page("/review/erasure", "review/erasure/page.tsx", "owner"),
   page("/review/age-exceptions", "review/age-exceptions/page.tsx", "owner"),
 
   // Projects: a reviewer reads them; a ship of the other queue is hidden from a one-queue reviewer.
@@ -122,7 +121,6 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/ore", "ore/page.tsx", "owner"),
   page("/program-stats", "program-stats/page.tsx", "owner"),
   page("/shop", "shop/page.tsx", "owner"),
-  page("/shop-detail", "shop-detail/page.tsx", "owner"),
   page("/operations", "operations/page.tsx", "owner"),
   page("/events", "events/page.tsx", "owner"),
   page("/referrals", "referrals/page.tsx", "owner"),

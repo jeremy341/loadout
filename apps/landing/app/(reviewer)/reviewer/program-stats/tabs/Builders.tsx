@@ -2,7 +2,7 @@ import { loadBuilderStats } from "@/lib/platform/program-people-stats";
 import type { StatRange } from "@/lib/platform/program-stats";
 import { MIN_GROUP } from "@/lib/platform/program-track-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
-import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
+import { Card, CardHeader, TextLink } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, TrendChart, type Tip } from "../charts";
 import { beforeWords, dayLabel, plural, shareOf, versus } from "../charts/tips";
 import { Grid, Missing, NoData, type Section } from "./Blank";
@@ -173,6 +173,7 @@ export default async function Builders({ range }: { range: StatRange }) {
       <Grid className="ps-two" sections={top} />
       <Grid className="ps-two" sections={middle} />
       <Grid className="ps-two" sections={referrals} />
+      <p className="text-sm"><TextLink href="/referrals">All referrals</TextLink></p>
       <Missing sections={[...top, ...middle, ...referrals]} />
     </>
   );

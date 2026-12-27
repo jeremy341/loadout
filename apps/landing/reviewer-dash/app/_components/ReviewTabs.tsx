@@ -63,14 +63,14 @@ export function ReviewTabs({
     tabs.push({ href: "/review/spot-check", label: "Spot check", count: spotCheckCount, title: spotCheckCount === undefined ? undefined : `${spotCheckCount} ships waiting for a final review in the queues you can open` });
   }
   if (isSuper) {
-    more.push({ href: "/review/log", label: "Reviewer log" });
-    more.push({ href: "/review/audit", label: "Audit notes" });
+    more.push({ href: "/review/log", label: "Review log" });
   }
   // The guidelines gate only fires once per guidelines version, so this is
   // the way back in for anyone who skipped or wants a refresher.
   if (!fraudOnly) more.push({ href: "/review/guidelines", label: "Guidelines" });
 
-  const active = activeTab(pathname, [...tabs, ...more].map((t) => t.href));
+  // The notes view is part of the Review log.
+  const active = activeTab(pathname?.replace(/\/review\/audit(?=\/|$)/, "/review/log") ?? null, [...tabs, ...more].map((t) => t.href));
 
   return (
     <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap rv-review-tabs mb-6" aria-label="Review sections">

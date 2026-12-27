@@ -8,7 +8,7 @@
 // The sources: lib/real.ts (ships), lib/platform/moderation-data.ts (bans, proposals, reports), lib/platform/content-data.ts (events,
 // forms, news), lib/platform/flags.ts (flags), lib/tickets.ts (tickets), operations/actions.ts and superadmin/actions.ts. Several of
 // those fall back to sample rows only in development with an empty table, so their line says rows "may" be invented.
-// Pay and erasure draw their own preview note. Macros lists the built-in macros from code, so it has no sample rows to own up to.
+// Pay draws its own preview note. Macros lists the built-in macros from code, so it has no sample rows to own up to.
 
 export type DataScopeKind = "saved" | "mixed" | "sample";
 // always: a warning that stands whether or not this server lists sample rows.
@@ -49,7 +49,7 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/settings(\/|$)/, { ...SAVED, text: "Feature flags and your display and review preferences are saved to the database." }],
   [/^\/review\/age-exceptions(\/|$)/, { ...SAVED, text: "Exception grants are saved to the database and audited." }],
   [/^\/review\/fields(\/|$)/, { ...SAVED, text: "Review fields are saved to the database and every change is audited." }],
-  [/^\/review\/(pay|macros|erasure)(\/|$)/, null],
+  [/^\/review\/(pay|macros)(\/|$)/, null],
   [/^\/tickets(\/|$)/, { kind: "mixed", label: "Sample data", text: "Invented sample tickets may be listed here." }],
   [/^\/news(\/|$)/, { ...SAVED, text: "Published notes are saved to the database." }],
   [/^\/community-goals(\/|$)/, { ...SAVED, text: "Community Goals are saved to the database and shown on the participant Community page." }],

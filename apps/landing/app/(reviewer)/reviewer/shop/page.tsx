@@ -101,11 +101,6 @@ export default async function ShopPage({
       <PageHeader
         title="Shop"
         description="One base Ore price per item, the same everywhere."
-        actions={
-          <ButtonLink href="/shop-detail" variant="outline" size="sm" icon="list">
-            Item details
-          </ButtonLink>
-        }
       />
 
       <Flash error={shopError} />

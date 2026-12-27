@@ -165,25 +165,6 @@ export async function updateShopItem(formData: FormData): Promise<void> {
   refresh();
 }
 
-// The supplier reference for one item: the Ore price (one, the same everywhere) and the links the team priced it from.
-export async function updateShopItemDetails(formData: FormData): Promise<void> {
-  await requirePage("owner");
-  refuseProductionShopWrite(shopItemError);
-  const row = content.shop.find((r) => r.id === num(formData, "id"));
-  if (!row) return;
-  const price = formData.get("price");
-  if (price != null) {
-    const parsed = parseOrePrice(price);
-    if (parsed === null) shopItemError(PRICE_ERROR);
-    row.price = parsed;
-  }
-  const source = formData.get("source");
-  if (typeof source === "string") row.price_source_url = source.trim().slice(0, 500);
-  const alt = formData.get("alt_source");
-  if (typeof alt === "string") row.alt_source_url = alt.trim().slice(0, 500) || null;
-  refresh();
-}
-
 export async function toggleShopItem(formData: FormData): Promise<void> {
   await requirePage("owner");
   refuseProductionShopWrite(shopItemError);

@@ -6,12 +6,13 @@ import { listReviewAudits, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
 import { Badge, Card, CardHeader, EmptyRow, FilterBar, Muted, Table, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import { AuditBuilder, AuditProject, AuditReviewer } from "../AuditCells";
 import { QueuePagination } from "../QueuePagination";
+import { ReviewLogViews } from "../ReviewLogViews";
 import { checkStatus, formatDuration, hoursLine, noteToBuilder, verdictBadge } from "../audit-view";
 import { showsChecks } from "@/reviewer-dash/lib/reviewStats";
 import { paginate, queryValue, type Query } from "../queue-view";
 import { reviewerPlayerIds } from "../reviewerLinks";
 
-export const metadata = { title: "Reviewer log" };
+export const metadata = { title: "Review log" };
 export const dynamic = "force-dynamic";
 
 function LogRow({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> }) {
@@ -56,12 +57,13 @@ export default async function ReviewerLogPage({ searchParams }: { searchParams: 
 
   return (
     <div className="flex flex-col gap-4">
+      <ReviewLogViews active="checks" />
       <p className="hc-caption max-w-2xl text-sm">
         Each verdict, whether the reviewer opened the repo and demo, the time spent and any change to the hours.
       </p>
       <FilterBar q={q} placeholder="Search by reviewer, project or builder" />
       <Card padding="flush">
-        <CardHeader title="Reviewer log" icon="history" count={found.length} />
+        <CardHeader title="Verdicts" icon="history" count={found.length} />
         <div className="stk">
           <Table headers={["Verdict", "Reviewer", "Project", "Checks", "When"]}>
             {pagination.rows.map((row) => <LogRow key={row.id} row={row} ids={ids} />)}

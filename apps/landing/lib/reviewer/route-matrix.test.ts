@@ -168,7 +168,7 @@ describe("every route is guarded, and the matrix says what the guard says", () =
   });
 
   test("owner-only tools stay owner-only", () => {
-    const ownerOnly = ["/admins", "/reviewers", "/reviewers/[id]", "/players", "/budget", "/ore", "/program-stats", "/shop", "/fulfillers", "/review/macros", "/review/fields", "/review/pay", "/review/erasure", "/review/age-exceptions", "/notify"];
+    const ownerOnly = ["/admins", "/reviewers", "/reviewers/[id]", "/players", "/budget", "/ore", "/program-stats", "/shop", "/fulfillers", "/review/macros", "/review/fields", "/review/pay", "/review/age-exceptions", "/notify"];
     for (const path of ownerOnly) expect(ROUTES.find((route) => route.path === path)?.access, path).toBe("owner");
   });
 
@@ -283,7 +283,7 @@ describe("the nav offers each level only pages it may open", () => {
 
   test("what the bar shows per level", () => {
     const labels = (name: string) => buildNav(toAdmin(everyLevel().find((level) => level.name === name)?.access as ReviewerAccess)).primary.map((item) => item.label);
-    expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
+    expect(labels("owner")).toEqual(["Overview", "Review", "Projects", "Tickets", "Forms", "Fulfilment"]);
     expect(labels("reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("final reviewer")).toEqual(["Review", "Projects"]);
     expect(labels("hardware-only reviewer")).toEqual(["Review", "Projects"]);

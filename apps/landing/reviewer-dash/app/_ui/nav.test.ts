@@ -107,7 +107,7 @@ function legacyHrefs(access: ReviewerAccess): string[] {
     [owner && access.isFulfiller, "/fulfillment"],
     // The moderator role added the Moderation hub (its three tabs) to a non-owner's bar.
     ...["/reports", "/violations", "/bans"].map((href): [boolean, string] => [!owner && access.isModerator, href]),
-    ...["/fulfillment/custom", "/fulfillment/grants", "/shop", "/events", "/show-n-tell", "/community-goals", "/referrals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
+    ...["/fulfillment/custom", "/fulfillment/grants", "/shop", "/events", "/show-n-tell", "/community-goals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
       (href): [boolean, string] => [owner, href],
     ),
   ];
@@ -117,15 +117,12 @@ function legacyHrefs(access: ReviewerAccess): string[] {
 // The pages the sidebar added for owners, each with the gate its page already has (owner), and nothing else.
 const ADDED_FOR_OWNERS = [
   "/fulfillers",
-  "/mcp",
   "/news",
-  "/operations",
   "/ore",
   "/program-stats",
   "/review/macros",
   "/review/fields",
   "/review/pay",
-  "/review/erasure",
   "/review/age-exceptions",
 ];
 
@@ -246,17 +243,16 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
 
   test("the owner's rail", () => {
     const owner = buildNav(toAdmin(by([], true)));
-    expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
-    expect(owner.groups.map((group) => group.label)).toEqual(["People", "Programme", "Account"]);
-    // Related pages share one rail link and show as tabs on each page: 14 rail links in all (owner decision, 21 Dec 2026), plus MCP access under Account.
+    expect(owner.primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Forms", "Fulfilment"]);
+    expect(owner.groups.map((group) => group.label)).toEqual(["People", "Programme"]);
+    // Related pages share one rail link and show as tabs on each page: 13 rail links in all.
     expect(railItems(owner).map((item) => item.label)).toEqual([
-      "Overview", "Review", "Projects", "Tickets", "Fulfilment",
-      "Builders", "Reviewers", "Team & roles", "Notify",
-      "Moderation", "Community", "Operations", "Budget", "Ore", "Program stats", "Review settings",
-      "MCP access",
+      "Overview", "Review", "Projects", "Tickets", "Forms", "Fulfilment",
+      "Builders", "Team & roles",
+      "Moderation", "Community", "Money", "Program stats", "Review settings",
     ]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.
-    expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Fulfilment"]);
+    expect(buildNav(toAdmin(by(["no_review"], true))).primary.map((item) => item.label)).toEqual(["Overview", "Review", "Projects", "Tickets", "Forms", "Fulfilment"]);
   });
 
   test("no group or link is empty, and every group has an id", () => {
@@ -288,6 +284,12 @@ describe("hubs and their tabs", () => {
     expect(hubTabsFor("/events", nav)?.tabs.map((tab) => tab.label)).not.toContain("Ideas");
     expect(activeNavHref("/violations", nav)).toBe("/reports");
     expect(activeNavHref("/news", nav)).toBe("/events");
+    expect(activeNavHref("/notify", nav)).toBe("/events");
+    expect(activeNavHref("/ore", nav)).toBe("/budget");
+    expect(activeNavHref("/review/pay", nav)).toBe("/budget");
+    expect(activeNavHref("/review/age-exceptions", nav)).toBe("/players");
+    expect(activeNavHref("/reviewers/abc", nav)).toBe("/admins");
+    expect(activeNavHref("/referrals", nav)).toBe("/program-stats");
     expect(activeNavHref("/fulfillers/abc", nav)).toBe("/fulfillment");
     expect(activeNavHref("/fulfillment/lo-1101", nav)).toBe("/fulfillment");
   });
@@ -296,7 +298,16 @@ describe("hubs and their tabs", () => {
     const nav = owner();
     expect(hubTabsFor("/review/fields", nav)).toBeNull();
     expect(activeNavHref("/review/fields", nav)).toBe("/review/macros");
-    expect(hubTabsFor("/players", nav)).toBeNull();
+    expect(hubTabsFor("/players", nav)?.tabs.map((tab) => tab.label)).toEqual(["Builders", "Age exceptions"]);
+  });
+
+  test("a tab with nothing to work on is left out", () => {
+    const access = resolveAccess({ id: OWNERS[0], email: OWNERS[0] }, { ownerEmails: OWNERS, roles: [], secondPassEmails: [] });
+    if (!access) throw new Error("no access");
+    const hrefs = navItems(buildNav(toAdmin(access), { showNTell: false, customRequests: false })).map((item) => item.href);
+    expect(hrefs).not.toContain("/show-n-tell");
+    expect(hrefs).not.toContain("/fulfillment/custom");
+    expect(hrefs).toContain("/fulfillment/grants");
   });
 
   test("a fulfiller sees the desk alone: a plain link and no tab strip", () => {

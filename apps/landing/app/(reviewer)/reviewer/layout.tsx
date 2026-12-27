@@ -8,7 +8,7 @@ import "@/reviewer-dash/app/reviewer-root.css";
 import "@/reviewer-dash/app/_ui/rail.css";
 import ReviewerNotice from "@/reviewer-dash/app/_ui/ReviewerNotice";
 import ThemeToggle from "@/reviewer-dash/app/_ui/ThemeToggle";
-import { databaseConfigured } from "@/lib/platform/db";
+import { databaseConfigured, db } from "@/lib/platform/db";
 import { PREVIEW_COOKIE, readViewer, viewAsRoleKey } from "@/lib/platform/session";
 import { PREVIEW_ACCOUNTS, localTestAccountsEnabled } from "@/lib/platform/local-accounts";
 import { isReviewHost } from "@/lib/reviewer/host";
@@ -29,6 +29,7 @@ import VerdictNotice from "@/reviewer-dash/app/_ui/VerdictNotice";
 import { SampleRowsProvider } from "@/reviewer-dash/app/_ui/DataScopeNote";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
 import { buildNav } from "@/reviewer-dash/app/_ui/nav";
+import { customOrdersEnabled } from "@/lib/platform/custom-orders";
 import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
 
 // The reviewer site is staff-only and never indexed. The proxy already answers 404 for /reviewer on other hosts; the host is checked
@@ -57,7 +58,9 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
   if (!access) notFound();
 
   const session = access.session;
-  const nav = buildNav(access);
+  // A request made while Custom Orders were open still needs its tab.
+  const customRequests = customOrdersEnabled() || (access.isOwner && (await db().customOrder.count().catch(() => 1)) > 0);
+  const nav = buildNav(access, { showNTell: reviewerSamplesOn(), customRequests });
   // Everything the shell needs is resolved before the first byte is written. No Suspense boundary here: once the shell streams,
   // a page's 404/307 turns into a 200 with a meta refresh, which hides a denied page's real status from clients.
   const [{ counts, labels }, settings] = await Promise.all([navCountsSafe(access), getStaffSettings(session.personId)]);

@@ -65,7 +65,7 @@ const LINES: readonly Line[] = [
   { key: "reports", href: "/reports", navHref: "/reports", may: moderates, one: "open report", many: "open reports" },
   { key: "bans", href: "/bans?tab=proposed", navHref: "/reports", may: moderates, one: "proposed ban", many: "proposed bans" },
   { key: "tickets", href: "/tickets", navHref: "/tickets", may: (access) => access.isOwner || access.isHelper, one: "open ticket", many: "open tickets" },
-  { key: "forms", href: "/forms", navHref: "/events", may: (access) => access.isOwner, one: "form submission to decide", many: "form submissions to decide" },
+  { key: "forms", href: "/forms", navHref: "/forms", may: (access) => access.isOwner, one: "form submission to decide", many: "form submissions to decide" },
 ];
 
 export async function waitingItems(access: AdminAccess, readers: WaitingReaders = READERS, railOnly = false): Promise<WaitingItem[]> {

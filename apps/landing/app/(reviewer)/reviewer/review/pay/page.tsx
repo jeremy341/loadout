@@ -1,13 +1,12 @@
 import { Fragment } from "react";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
-import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { BONUS_MAX, PAY_MAX, PERK_TEXT_MAX, RATE_LABELS, type RateKey } from "@/lib/platform/pay-settings";
 import { loadPaySettings, payableByReviewer } from "@/lib/platform/pay-settings-data";
 import { perkProgress } from "@/lib/reviewer/desk/records-perks";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import { Card, CardHeader, Details, EmptyRow, Field, Input, Table } from "@/reviewer-dash/app/_ui/ui";
+import { Card, CardHeader, Details, EmptyRow, Field, Input, PageHeader, Table } from "@/reviewer-dash/app/_ui/ui";
 import { DeskFlash, DeskForm } from "../../fulfillment/DeskForm";
 import "../../fulfillment/desk.css";
 import { payEveryone, payOut, savePay, switchAutoPay } from "./actions";
@@ -43,7 +42,7 @@ export default async function ReviewPayPage() {
   if (!databaseConfigured()) {
     return (
       <div className="flex flex-col gap-6">
-        <ReviewSettingsHeader active="pay" description={DESCRIPTION} />
+        <PageHeader title="Reviewer pay" description={DESCRIPTION} />
         <NotAvailableYet>Reviewer pay needs a database.</NotAvailableYet>
       </div>
     );
@@ -55,7 +54,7 @@ export default async function ReviewPayPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <ReviewSettingsHeader active="pay" description={DESCRIPTION} />
+      <PageHeader title="Reviewer pay" description={DESCRIPTION} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[23rem_minmax(0,1fr)]">
       <Card>

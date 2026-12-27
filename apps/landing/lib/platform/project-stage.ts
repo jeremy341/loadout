@@ -11,7 +11,7 @@ export type StageView = { steps: StageStep[]; note: string; outcome: "approved" 
 const LEAD = ["Draft", "Logging", "Submitted", "In review"] as const;
 
 // The note under the stepper is the status's own line (project-status.ts); only "rejected", which is not a project status, is written here.
-const REJECTED_NOTE = "This ship was not approved. The reason will show here once reviews open on the platform.";
+const REJECTED_NOTE = "This ship was rejected. You can ship it again.";
 
 export function stageView(rawStatus: string): StageView {
   const status = normalizeStatus(rawStatus);

@@ -165,3 +165,7 @@ The roster is data, not code: a fulfiller is a person with the `fulfiller` role 
 ## Build handoff
 
 Built in this branch (Next.js App Router, server components and server actions). Implement exactly this spec with the existing `reviewer-dash/app/_ui` components and `hc-*` tokens; do not redesign or re-implement them.
+
+## Banned buyer (added with the ban block)
+
+An open order (shop or Custom Order) whose buyer is banned shows one callout under the tabs, above the order: danger tone, "This account is banned. Do not buy or send anything." Owners other than the buyer get one outline form below it (reason, confirm tick, "Allow sending anyway"); once allowed, the callout turns to warning tone and says so. Buying and sending are refused on the server until then. Existing `Callout`, `Field`, `Textarea`, `Checkbox` and `DeskForm` only.

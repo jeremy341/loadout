@@ -4,10 +4,11 @@ import * as realDb from "./db";
 type Created = { kind: string; slackId: string; text: string; href: string | null; dedupeKey: string };
 let queued: Created[] = [];
 let title = "Synth";
+let handle: string | null = "sam <!channel>";
 
 const client = {
   project: {
-    findUnique: async () => ({ seq: 41, title, track: "Hardware", isUpdate: false, resubmitCount: 0, owner: { displayName: "Sam <!channel>" } }),
+    findUnique: async () => ({ seq: 41, title, track: "Hardware", isUpdate: false, resubmitCount: 0, owner: { id: "p-sam", handle, displayName: "Sam Legalname" } }),
   },
   botOutbox: {
     upsert: async ({ create }: { create: Created }) => {
@@ -33,6 +34,7 @@ const now = new Date("2026-12-23T10:00:00Z");
 beforeEach(() => {
   queued = [];
   title = "Synth";
+  handle = "sam <!channel>";
   process.env.LOADOUT_REVIEW_HOST = env.LOADOUT_REVIEW_HOST;
 });
 
@@ -49,10 +51,17 @@ describe("team alerts", () => {
     expect(queued).toEqual([{
       kind: "channel-post:ship-alert",
       slackId: "C0123456789",
-      text: "New ship: Synth\nTrack: Hardware. Builder: Sam ‹!channel›.",
+      text: "New ship: Synth\nTrack: Hardware. Builder: sam ‹!channel›.",
       href: "https://review.example.test/review/41",
       dedupeKey: "channel-post:ship-alert:p1:0:2026-12-23",
     }]);
+  });
+
+  test("a builder with no handle is named by id, never by display name", async () => {
+    handle = null;
+    await alertShipSubmitted("p1", "submit", now, env);
+    expect(queued[0]!.text).toBe("New ship: Synth\nTrack: Hardware. Builder: a builder (p-sam).");
+    expect(JSON.stringify(queued)).not.toContain("Legalname");
   });
 
   test("a report alert has the category and the link only, and marks urgent categories", async () => {

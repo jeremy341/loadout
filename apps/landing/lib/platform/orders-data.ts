@@ -42,6 +42,7 @@
 import { holdsDeskRole } from "./fulfilment-data";
 import type { Prisma } from "../generated/prisma/client";
 import { queueOrderAlerts } from "./bot/order-alerts-data";
+import { BANNED_BUYER_MESSAGE, bannedSendBlocked } from "./banned-buyer";
 import { checkReason, recordAudit } from "./audit";
 import { approvedSpendCents, budgetOreOf, checkOrderedCost } from "./fulfilment-desk";
 import { db } from "./db";
@@ -400,6 +401,7 @@ export async function packOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can pack it.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     const events = await spendEvents(tx, orderId);
     // The over-budget check (fulfilment-desk.ts): above the budget only up to the approved amount, and never while flagged.
     const budget = checkOrderedCost({ costCents: cost.value, budgetOre: budgetOreOf(order.lines, order.totalOre), flagged: isFlaggedFromEvents(events), approvedCents: approvedSpendCents(events) });
@@ -454,6 +456,7 @@ export async function shipOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can ship it.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     // No tracking number is invented for something that was never posted.
     if (await hasOnlyNoParcelLines(tx, orderId)) return no("no_parcel", "Nothing is posted for this order. Send the link or code instead.");
     // A packed order can still be flagged (checkFlaggable), so the flag is checked again here: a flagged order is not shipped and
@@ -824,6 +827,7 @@ export async function sendDelivery(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can send it.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     if (!(await hasOnlyNoParcelLines(tx, orderId))) return no("needs_parcel", "This order has something to post. Ship it with a tracking number.");
     if (order.status !== "placed" && order.status !== "packed") return no("wrong_status", `This order is ${order.status}, so nothing can be sent for it.`);
     const events = await spendEvents(tx, orderId);
@@ -878,6 +882,7 @@ export async function markSentElsewhere(orderIds: readonly string[], actorId: st
       if (order.status !== "placed" && order.status !== "packed") return why(`already ${order.status}`);
       if (!(await hasOnlyNoParcelLines(tx, orderId))) return why("has something to post");
       if (await isFlagged(tx, orderId)) return why("flagged over budget");
+      if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return why("the buyer is banned");
       // The order row lock is the one a claim takes, so no claim can land after this check.
       const other = await tx.fulfillmentCommitment.findFirst({ where: { orderId, doneAt: null, fulfillerId: { not: actorId } }, select: { fulfiller: { select: { person: { select: { displayName: true } } } } } });
       if (other) return why(`claimed by ${other.fulfiller.person.displayName}`);
@@ -920,6 +925,7 @@ export async function replaceDelivery(orderId: string, actorId: string, input: {
     if (!order) return no("not_found", "That order does not exist.");
     if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
     if (order.status !== "delivered" || !(await hasOnlyNoParcelLines(tx, orderId))) return no("wrong_status", "Only a sent no-parcel order has a link or code to replace.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     await tx.shopOrder.update({ where: { id: orderId }, data: { deliveryCode: sealed } });
     replacement = (await recordAudit(tx, { actorId, action: "shop.order.delivery_replaced", targetType: "ShopOrder", targetId: orderId, reason: reason.reason })).id;
     return { ok: true };

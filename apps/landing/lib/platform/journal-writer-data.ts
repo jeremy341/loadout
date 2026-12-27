@@ -7,7 +7,7 @@ import { photosByEntry, pendingPhotos, type MediaPhoto } from "./media-data";
 import { normalizeStatus } from "./profile";
 
 export type WriterData = {
-  project: { id: string; title: string; track: string | null; status: string; handle: string | null };
+  project: { id: string; title: string; track: string | null; status: string; rejected: boolean; handle: string | null };
   open: boolean;
   entry: { id: string; title: string; body: string; hours: number; lapseUrl: string | null; createdAt: Date } | null;
   photos: MediaPhoto[];
@@ -18,7 +18,7 @@ export type WriterData = {
 export async function loadWriter(viewerId: string, projectId: string, entryId?: string): Promise<WriterData | null> {
   const project = await db().project.findFirst({
     where: { id: projectId, ownerId: viewerId, ...NOT_ARCHIVED },
-    select: { id: true, title: true, track: true, status: true, owner: { select: { handle: true } } },
+    select: { id: true, title: true, track: true, status: true, rejectedAt: true, owner: { select: { handle: true } } },
   });
   if (!project) return null;
   const entry = entryId
@@ -34,7 +34,7 @@ export async function loadWriter(viewerId: string, projectId: string, entryId?: 
   const photos = [...saved, ...(await pendingPhotos(project.id, entry?.id ?? null))];
   const decided = entry ? await db().journalEntry.count({ where: { id: entry.id, ...DECIDED_ENTRY } }) : 0;
   return {
-    project: { id: project.id, title: project.title, track: project.track, status: project.status, handle: project.owner.handle },
+    project: { id: project.id, title: project.title, track: project.track, status: project.status, rejected: Boolean(project.rejectedAt), handle: project.owner.handle },
     open: journalOpen(normalizeStatus(project.status)),
     entry,
     photos,

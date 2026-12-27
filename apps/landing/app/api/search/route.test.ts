@@ -69,7 +69,7 @@ describe("GET /api/search", () => {
     expect(await response.json()).toEqual({
       orders: [],
       players: [{ id: "person-live", label: "Live Person", sub: "live-handle · 1 in review" }],
-      projects: [{ id: 42, label: "Live Project", sub: "#42 · In review", href: "/review/42" }],
+      projects: [{ id: 42, label: "Live Project", sub: "#42 · Awaiting review", href: "/review/42" }],
     });
   });
 

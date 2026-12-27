@@ -98,6 +98,23 @@ describe.skipIf(!HAS_DB)("changeOre against the database", () => {
     expect(await balance(who)).toBe(0);
   });
 
+  test("the same change sent twice at once is made once, until a minute has passed or it is undone", async () => {
+    const who = await person("Ivy", `${TAG}-ivy`);
+    const now = new Date();
+    const give = (at: Date = now) => changeOre(input({ who, amount: "3" }), owner, at);
+    const both = await Promise.all([give(), give()]);
+    expect(both.filter((result) => result.ok)).toHaveLength(1);
+    expect(await balance(who)).toBe(3);
+    expect((await give(new Date(now.getTime() + 61_000))).ok).toBe(true);
+    expect(await balance(who)).toBe(6);
+    const later = new Date(now.getTime() + 200_000);
+    expect((await give(later)).ok).toBe(true);
+    const made = await db().ledgerEntry.findFirstOrThrow({ where: { personId: who, confirmedAt: later }, select: { id: true } });
+    expect((await undoOreChange(made.id, owner, later)).ok).toBe(true);
+    expect((await give(new Date(later.getTime() + 1000))).ok).toBe(true);
+    expect(await balance(who)).toBe(9);
+  });
+
   // A shop order holds the Person row while it reads the balance and writes its spend (orders-data.ts, lockPeople).
   test("a take-back waits for a spend that holds the person's row, then reads the new balance", async () => {
     const who = await person("Fay", `${TAG}-fay`);

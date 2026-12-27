@@ -41,6 +41,7 @@ const VERDICT_LABEL: Record<string, { label: string; tone: Tone }> = {
   unshipped: { label: "Unshipped", tone: "info" },
   ban_lifted: { label: "Ban lifted", tone: "info" },
   reverted: { label: "Reverted", tone: "info" },
+  hours_corrected: { label: "Hours corrected", tone: "warning" },
 };
 
 // The structured audit-note sections (buildAuditNote in lib/auditNote.ts),

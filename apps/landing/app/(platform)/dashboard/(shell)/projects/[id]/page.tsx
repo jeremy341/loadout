@@ -139,7 +139,7 @@ export default async function ProjectPage({
   const shipHint = shipStatus === "needs-changes" ? "Read the changes requested" : !canShip ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
   const nextStepText = shipStatus === "needs-changes" ? (shipHint ?? "Read the changes requested") : canShip ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
   // Which control is the one filled button for this state. It changes no rule: the ship page and the server still check everything.
-  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open && !NOT_FIXED_BY_JOURNAL.includes(trigger.code) ? "journal" : "wait";
+  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : open && FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open && !NOT_FIXED_BY_JOURNAL.includes(trigger.code) ? "journal" : "wait";
   const shipRequirementsSummary = canShip ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
   // Same unit as the approved hours beside it: a number and H, hundredths at most.
   const loggedHours = Number.isInteger(stats.hours) ? stats.hours : Math.round(stats.hours * 100) / 100;
@@ -149,7 +149,9 @@ export default async function ProjectPage({
   const source = repoHost(project.repoUrl);
   const demo = repoHost(project.demoUrl);
 
-  const statusKey = statusKeyFor(project.status);
+  // A rejection sits beside the status, so the page shows it in the status' place: never "In review" next to "Rejected".
+  const shownStatus = project.rejectedAt && status !== "banned" ? "rejected" : project.status;
+  const statusKey = statusKeyFor(shownStatus);
   const journalNewHref = `${base}/journal/new`;
   const track = project.track?.toLowerCase();
   const facts = [
@@ -172,7 +174,7 @@ export default async function ProjectPage({
       panel: (
         <section className="pf-wb-journal" aria-labelledby="pf-wb-journal-title">
           <h2 id="pf-wb-journal-title" className="pf-z-heading">Journal entries</h2>
-          <ProjectJournal projectId={project.id} entries={entries} photos={photos} totalHours={stats.hours} open={open} handle={project.owner.handle} startedAt={project.createdAt} />
+          <ProjectJournal projectId={project.id} entries={entries} photos={photos} totalHours={stats.hours} open={open} rejected={Boolean(project.rejectedAt)} handle={project.owner.handle} startedAt={project.createdAt} />
           {shipLine ? (
             <p className="pf-column-ship-left" data-testid="ship-left">
               {shipLine} <ProjectTabLink tab="ship" href={projectTabHref(base, "ship")}>See the Ship tab</ProjectTabLink>
@@ -286,7 +288,7 @@ export default async function ProjectPage({
       {project.rejectedAt ? (
         <Panel title="Rejected" tone="error" className="pf-op-created">
           <p>{project.rejectReason ?? "A reviewer rejected this project."}</p>
-          <p>You can fix it and ship it again.</p>
+          <p>{open ? "You can fix it and ship it again." : "You can fix your code or demo and ship it again from the Ship tab. The journal and project details stay locked."}</p>
         </Panel>
       ) : null}
 
@@ -317,7 +319,7 @@ export default async function ProjectPage({
         <div className="pf-wb-route pf-paper">
           <section className="pf-op-progress" aria-labelledby="pf-op-progress-title">
             <h2 id="pf-op-progress-title" className="pf-sr">Project progress</h2>
-            <StageProgress status={project.status} track={project.track} />
+            <StageProgress status={shownStatus} track={project.track} />
           </section>
           <section className="pf-op-next" data-action={nextAction} aria-labelledby="pf-op-next-title">
             <div className="pf-wb-next-text">

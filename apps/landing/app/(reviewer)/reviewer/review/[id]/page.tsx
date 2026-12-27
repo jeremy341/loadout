@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { precheckView, type PrecheckView } from "@/reviewer-dash/lib/precheck";
+import { ageShipDate } from "@/reviewer-dash/lib/shipAge";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
@@ -251,7 +252,8 @@ export default async function ReviewDetail({
   const canSkipScore = unscored && noScoreComing && p.status === "fraud_review" && finalReviewer && access.isReviewer && !isOwn;
   // At any other time an owner may still move it on, with a reason, from Actions (review-decisions.ts maySkipFraudScore).
   const ownerSkipsScore = !noScoreComing && deskShip?.kind === "software" && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
-  const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
+  // The age rules count from the first ship, as the server does (review-actions.ts), so a re-ship never hides the justification field.
+  const firstShippedAt = ageShipDate(p);
 
   // ---- Read-only evidence lookups. Hackatime and Lapse come from stored rows; only the YSWS archive may be external.
   const hackatimeSources: HackatimeContributor[] = [
@@ -288,7 +290,7 @@ export default async function ReviewDetail({
     deskShip && (isFinalStage || p.status === "fraud_review") && finalReviewer && !isOwn ? pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy) : null,
     isReal ? erasureNotices([p.id], { viewerId: access.session.personId }).then((notices) => notices.get(p.id)) : undefined,
     // An owner's recorded exception, shown with the age warning. The builder and their team never see it.
-    deskShip && !isOwn && turnedNineteenSinceShipping(p.users?.birthday, shippedAt) ? ageExceptionReason(deskShip.owner.id, deskShip.id) : null,
+    deskShip && !isOwn && turnedNineteenSinceShipping(p.users?.birthday, firstShippedAt) ? ageExceptionReason(deskShip.owner.id, deskShip.id) : null,
     fetchHackatimeReportsForProject(p.id, hackatimeSources),
     isReal ? shipChecksForSeq(p.id) : { current: [], earlier: [] },
     former.length > 0 ? listDeskPeople(former) : new Map<string, { displayName: string }>(),
@@ -449,7 +451,7 @@ export default async function ReviewDetail({
       tracked: trackedSince(personId) !== null ? `${trackedSince(personId)}h new` : hackatimeTimeText(hackatimeByUser.get(personId)),
       ai: isOwn ? undefined : seen > 0 ? `${Math.round((checked!.aiSeconds / seen) * 100)}%` : "not checked",
       age,
-      ageWarning: age === null || age < 13 || age > 18 || turnedNineteenSinceShipping(born, shippedAt),
+      ageWarning: age === null || age < 13 || age > 18 || turnedNineteenSinceShipping(born, firstShippedAt),
       hours: hoursOf(own.filter((j) => !j.earlier_ship), keptOf),
     };
   });
@@ -501,7 +503,7 @@ export default async function ReviewDetail({
         : payoutHours;
   const firstPassAudit = firstPassAuditNote ? parseAuditNote(firstPassAuditNote) : null;
 
-  const ageFlag = turnedNineteenSinceShipping(p.users?.birthday, shippedAt);
+  const ageFlag = turnedNineteenSinceShipping(p.users?.birthday, firstShippedAt);
 
   // ---- Builder details for the eligibility check.
   // Builder PII is shown from plaintext today: no stored column is encrypted yet (see lib/platform/pii-crypto.ts). decryptPII
@@ -1119,6 +1121,12 @@ export default async function ReviewDetail({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <QueueBackLink />
         <div className="flex flex-wrap items-center gap-3">
+          {/* Where the columns stack, the verdict sits below all the evidence. */}
+          {canReview && !claimedByOther && (
+            <a href="#verdict" className={`${buttonClass("outline", "sm")} lg:hidden`}>
+              Jump to verdict
+            </a>
+          )}
           <ButtonLink href={`/projects/${p.id}`} variant="outline" size="sm">
             Open in project view
           </ButtonLink>

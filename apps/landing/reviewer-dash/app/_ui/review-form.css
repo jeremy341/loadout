@@ -141,6 +141,26 @@
   flex-wrap: wrap;
 }
 
+/* "Jump to verdict" lands here on a narrow screen: room is left above the buttons for the end of the note to the builder. */
+@media (max-width: 1023.98px) {
+  .rf-bar[id] {
+    scroll-margin-top: 14rem;
+  }
+}
+
+/* Two columns: the form's parts sit a little closer, so the note to the builder starts higher in the panel. */
+@media (min-width: 1024px) {
+  .rf,
+  .rf-form,
+  .rf-form > div:not(.rf-bar) {
+    gap: 10px;
+  }
+
+  .rf-form > div.border-t {
+    padding-top: 10px;
+  }
+}
+
 /* A short screen (1280x720): the pinned bar takes less, so the note field above it shows without scrolling. */
 @media (min-width: 1024px) and (max-height: 799.98px) {
   .rf-bar {

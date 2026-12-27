@@ -1275,9 +1275,9 @@ export function ReviewForm({
     </div>
   ) : null;
 
-  // A refused verdict that the form itself explains above the buttons or at its top, repeated for a reviewer on another tab.
+  // A refusal that can arrive while a reviewer is on another tab, repeated there. What the form itself still needs (stepError) stays on
+  // the Review tab, where the fields are.
   const awayError =
-    stepError ||
     submitError ||
     (claim.state === "refused" ? `Can't claim this ship. ${claim.message}` : "") ||
     (serverSave === "stale" ? "A new version of the dashboard was deployed. Reload, then submit again." : "");

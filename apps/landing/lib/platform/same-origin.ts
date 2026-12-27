@@ -11,7 +11,12 @@ export function sameOrigin(request: Request, env: Record<string, string | undefi
   try {
     const from = new URL(source);
     if (from.origin === "null" || from.username || from.password) return false;
-    if (from.origin === new URL(request.url).origin) return true;
+    const own = new URL(request.url);
+    if (from.origin === own.origin) return true;
+    // A dev server puts "localhost" in request.url whatever address was asked for, so review.localhost would refuse its own page.
+    // The browser sets Host to the address it asked, so compare with that. Local development only.
+    const asked = request.headers.get("host");
+    if (env.NODE_ENV !== "production" && own.hostname === "localhost" && asked && /\.localhost(:\d+)?$/i.test(asked) && from.origin === new URL(`${own.protocol}//${asked}`).origin) return true;
     if (!isTrustedProxy(env)) return false;
 
     const host = request.headers.get("host");

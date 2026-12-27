@@ -21,6 +21,7 @@ import {
 } from "@/reviewer-dash/lib/reviewAssignment";
 import { LiveReview } from "@/reviewer-dash/app/_components/LiveReview";
 import { reviewErrorCopy } from "@/reviewer-dash/lib/reviewError";
+import { verdictBadge } from "./audit-view";
 import {
   REVIEW_TYPE_FILTERS,
   filterReviewType,
@@ -183,7 +184,7 @@ export default async function ReviewListPage({
                       )}
                     </td>
                     <td>
-                      <Badge>{a.verdict.replaceAll("_", " ")}</Badge>
+                      <Badge>{verdictBadge(a.verdict).label}</Badge>
                     </td>
                     <td data-label="By">{a.player_name}</td>
                     <td className="whitespace-nowrap">

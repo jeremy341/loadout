@@ -7,6 +7,7 @@ import { lockPeople } from "./project-credit-data";
 
 export const ORE_GRANT_MAX = 10_000;
 export const ORE_REASON_MAX = 200;
+export const ORE_REPEAT_MS = 60_000;
 
 export type OreGrantInput = { who: string; amount: string; direction: string; reason: string };
 type Result = { ok: true; message: string } | { ok: false; message: string };
@@ -34,6 +35,17 @@ export async function changeOre(input: OreGrantInput, actorId: string, now: Date
       if (person.id === actorId) return refuse("You can't change your own Ore. Ask another owner.");
       // The same row lock a shop order takes, so a take-back cannot race a purchase below zero.
       await lockPeople(tx, [person.id]);
+      // Two tabs or a double submit send the same change twice. Under the lock the second sees the first and is refused, unless the
+      // first has been undone.
+      const same = await tx.ledgerEntry.findMany({
+        where: { personId: person.id, kind: "adjustment", amountOre: checked.amount, reason: checked.reason, confirmedAt: { gt: new Date(now.getTime() - ORE_REPEAT_MS) } },
+        select: { id: true },
+      });
+      if (same.length) {
+        const undos = await tx.auditEvent.findMany({ where: { targetType: "person", targetId: person.id, action: "ore.undo" }, select: { after: true } });
+        const undone = new Set(undos.map((event) => (event.after as { undoes?: string } | null)?.undoes));
+        if (same.some((entry) => !undone.has(entry.id))) return refuse("That exact change was just made. To make it again, wait a minute or write a different reason.");
+      }
       if (checked.amount < 0) {
         const held = await tx.ledgerEntry.aggregate({ where: { personId: person.id, status: "confirmed" }, _sum: { amountOre: true } });
         const balance = held._sum.amountOre ?? 0;

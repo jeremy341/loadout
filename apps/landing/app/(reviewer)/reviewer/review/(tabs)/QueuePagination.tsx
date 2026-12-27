@@ -1,4 +1,5 @@
-import { Button, NativeSelect, Pagination } from "@/reviewer-dash/app/_ui/ui";
+import { Pagination } from "@/reviewer-dash/app/_ui/ui";
+import { PageSizeSelect } from "./PageSizeSelect";
 import { PAGE_SIZES, paginate, reviewHref, type Query } from "./queue-view";
 
 export function QueuePagination({
@@ -22,13 +23,7 @@ export function QueuePagination({
           {Object.entries(filters).map(([key, value]) => typeof value === "string" && value
             ? <input key={key} type="hidden" name={key} value={value} />
             : null)}
-          <label className="hc-caption flex items-center gap-2 text-sm">
-            Rows per page
-            <NativeSelect name="size" defaultValue={String(size)} key={size}>
-              {PAGE_SIZES.map((option) => <option key={option}>{option}</option>)}
-            </NativeSelect>
-          </label>
-          <Button type="submit" variant="outline" size="sm">Set size</Button>
+          <PageSizeSelect key={size} size={size} />
         </form>
       )}
       <Pagination page={page} totalPages={totalPages} hrefFor={(n) => reviewHref(path, {

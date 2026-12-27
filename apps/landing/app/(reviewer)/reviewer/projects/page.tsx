@@ -15,9 +15,11 @@ import {
   Icon,
   Mono,
   Muted,
+  NativeSelect,
   PageHeader,
   Pagination,
   StatusBadge,
+  STATUS_LABEL,
   Table,
   TextLink,
   buttonClass,
@@ -31,17 +33,17 @@ const PER = 25;
 export default async function ProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; view?: string; page?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; view?: string; page?: string; ok?: string; error?: string; status?: string; track?: string }>;
 }) {
   const access = await requirePage("reviewer");
   // Admins see archived projects mixed into the main list; plain reviewers
   // only see active ones.
   const isAdmin = can(access, "owner");
-  const { q, view, page, ok, error } = await searchParams;
+  const { q, view, page, ok, error, status = "", track = "" } = await searchParams;
   const archived = view === "archived";
   // Legal names are for owners/final reviewers only (lib/reviewAccess.ts),
   // stripped here before anything renders.
-  const projects = (
+  const readable = (
     await listProjects(q, {
       archived,
       includeArchived: !archived && isAdmin,
@@ -52,6 +54,10 @@ export default async function ProjectsPage({
     // Added for the role model (R roles): the list shows what the detail page would open (the viewer's queue).
     .filter((p) => canReadReviewEvidence(access, p))
     .map((p) => ({ ...p, users: redactBuilderUser(access, p.users) }));
+  // The menus offer only what the list holds.
+  const statuses = [...new Set(readable.map((p) => p.status))].sort();
+  const tracks = [...new Set(readable.flatMap((p) => (p.track ? [p.track] : [])))].sort();
+  const projects = readable.filter((p) => (!status || p.status === status) && (!track || p.track === track));
   const total = projects.length;
   const pages = Math.max(1, Math.ceil(total / PER));
   const cur = Math.min(Math.max(parseInt(page ?? "1", 10) || 1, 1), pages);
@@ -61,6 +67,8 @@ export default async function ProjectsPage({
     const params = new URLSearchParams();
     if (archived) params.set("view", "archived");
     if (q) params.set("q", q);
+    if (status) params.set("status", status);
+    if (track) params.set("track", track);
     params.set("page", String(n));
     return `/projects?${params.toString()}`;
   };
@@ -100,6 +108,22 @@ export default async function ProjectsPage({
 
       <FilterBar q={q} placeholder="Search by name or project number">
         {archived && <input type="hidden" name="view" value="archived" />}
+        <NativeSelect name="status" aria-label="Status" defaultValue={status} className="w-auto">
+          <option value="">Any status</option>
+          {statuses.map((value) => (
+            <option key={value} value={value}>
+              {STATUS_LABEL[value] ?? value.replaceAll("_", " ").replaceAll("-", " ")}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect name="track" aria-label="Track" defaultValue={track} className="w-auto">
+          <option value="">Any track</option>
+          {tracks.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </NativeSelect>
       </FilterBar>
 
       <Card padding="flush">

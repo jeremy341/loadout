@@ -72,15 +72,18 @@ export async function liveAccount(raw: string): Promise<UserRow | null> {
 const matching = (needle: string) =>
   needle ? { OR: [{ displayName: { contains: needle, mode: "insensitive" as const } }, { handle: { contains: needle, mode: "insensitive" as const } }] } : undefined;
 
-export async function countLiveAccounts(needle: string): Promise<number> {
-  return databaseConfigured() ? db().person.count({ where: matching(needle) }) : 0;
+// `ids`, when given, keeps only those accounts (the list's "Banned only").
+const among = (needle: string, ids?: readonly string[]) => (ids ? { ...matching(needle), id: { in: [...ids] } } : matching(needle));
+
+export async function countLiveAccounts(needle: string, ids?: readonly string[]): Promise<number> {
+  return databaseConfigured() ? db().person.count({ where: among(needle, ids) }) : 0;
 }
 
 // Accounts for the list, newest first, narrowed by the search words when there are any.
-export async function listLiveAccounts(needle: string, range: { skip?: number; take?: number } = {}): Promise<UserRow[]> {
+export async function listLiveAccounts(needle: string, range: { skip?: number; take?: number; ids?: readonly string[] } = {}): Promise<UserRow[]> {
   if (!databaseConfigured()) return [];
   const rows = await db().person.findMany({
-    where: matching(needle),
+    where: among(needle, range.ids),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: range.skip ?? 0,
     take: range.take ?? LIVE_PLAYER_LIMIT,

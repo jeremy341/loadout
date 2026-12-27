@@ -64,7 +64,6 @@ test("pagination preserves filters and a new size starts from page one", async (
   await expect(page).toHaveURL(/kind=software.*sort=newest.*size=15.*page=2/, navigationTimeout);
   await expect(page.getByText(/^Showing 16 to \d+ of \d+$/)).toBeVisible();
   await page.getByLabel("Rows per page").selectOption("50");
-  await page.getByRole("button", { name: "Set size" }).click();
   await expect(page).toHaveURL(/kind=software.*sort=newest.*size=50$/, navigationTimeout);
   await expect(page.getByText(/^Showing 1 to \d+ of \d+$/)).toBeVisible();
 

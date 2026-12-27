@@ -55,6 +55,7 @@ export default async function OrePage({ searchParams }: { searchParams: Promise<
 
       <OreCharts filters={filters} points={points} kinds={kinds} />
 
+      <div id="ore-log">
       <Card>
         <CardHeader
           title="Transactions"
@@ -103,7 +104,7 @@ export default async function OrePage({ searchParams }: { searchParams: Promise<
         {log.rows.length === 0 ? (
           <EmptyState title={filtered ? "Nothing matches" : "No Ore yet"} icon="search" />
         ) : (
-          <div className="stk">
+          <div className="stk ore-scroll">
             <div className="hc-table-wrap" role="region" aria-label="Ore log" tabIndex={0}>
               <table className="hc-table ore-table">
                 <caption className="sr-only">Ore log, newest first</caption>
@@ -156,8 +157,10 @@ export default async function OrePage({ searchParams }: { searchParams: Promise<
             </div>
           </div>
         )}
+        {/* The anchor keeps the view on the list when the page changes. */}
+        <ListPager slot={log} hrefFor={(page) => `${oreLogHref(filters, page)}#ore-log`} />
       </Card>
-      <ListPager slot={log} hrefFor={(page) => oreLogHref(filters, page)} />
+      </div>
     </div>
   );
 }

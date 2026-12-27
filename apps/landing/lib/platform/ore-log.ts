@@ -10,6 +10,8 @@ export type OreLogFilters = { q: string; personId: string; kind: LedgerKind | nu
 type Params = Record<string, string | string[] | undefined>;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export const ORE_PER = 10;
+
 const one = (value: string | string[] | undefined): string => (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 
 // A real calendar day as "YYYY-MM-DD", or "".
@@ -81,7 +83,7 @@ export type OreLogRow = {
 
 export async function oreLog(filters: OreLogFilters): Promise<Paged<OreLogRow>> {
   const where = whereFor(filters);
-  const slot = pageSlot(filters.page, await db().ledgerEntry.count({ where }));
+  const slot = pageSlot(filters.page, await db().ledgerEntry.count({ where }), ORE_PER);
   const rows = await db().ledgerEntry.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

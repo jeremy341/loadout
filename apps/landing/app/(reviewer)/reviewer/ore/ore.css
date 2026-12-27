@@ -20,3 +20,7 @@
 .ore-kinds div { display: flex; justify-content: space-between; gap: 12px; }
 .ore-kinds dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 900px) { .ore-charts { grid-template-columns: minmax(0, 1fr); } }
+#ore-log { scroll-margin-top: 80px; }
+/* The list scrolls inside its card, under a header that stays put. */
+.ore-page .ore-scroll .hc-table-wrap { max-height: 26rem; overflow: auto; overscroll-behavior: contain; }
+.ore-page .ore-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }

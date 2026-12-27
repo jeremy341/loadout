@@ -78,7 +78,7 @@ Because migrations run before the server listens, a new version cannot serve bef
 | Volume | `loadout-uploads` | Mounted at `/data` on `loadout-site` (files go to `/data/uploads`), writable by uid 1000 and gid 1000 |
 | Ingress | public | `<PUBLIC_HOST>` to `loadout-site:3000`, TLS, protection mode `none` |
 | Ingress | review | `<REVIEW_HOST>` to `loadout-site:3000`, TLS, protection mode `none` (the app does its own staff sign-in) |
-| Jobs | nine, [below](#scheduled-jobs) | Steps run in `loadout-site` |
+| Jobs | twelve, [below](#scheduled-jobs) | Steps run in `loadout-site` |
 
 Keep one replica of each. Uploads sit on one volume, some limits are held in process memory, and Slack spreads events over every open connection.
 
@@ -176,8 +176,11 @@ node /app/apps/landing/scripts/container-cron.mjs <job>
 | `fraud-precheck` | `10,40 * * * *` |
 | `fraud-robert-sync` | `25,55 * * * *` |
 | `review-assignments` | `47 * * * *` |
+| `auto-tidy` | `34 * * * *` |
+| `airbridge-sync` | `52 * * * *` |
+| `erasure` | `35 4 * * *` |
 
-The list is in `apps/landing/scripts/orchard-cron-jobs.json`, and a test keeps it equal to `deploy-nest.sh`. `erasure` is not scheduled anywhere. The Nest host runs these in its own local time; check which time zone Orchard Jobs use.
+The list is in `apps/landing/scripts/orchard-cron-jobs.json`, and a test keeps it equal to `deploy-nest.sh`. `erasure` does nothing until `LOADOUT_ERASURE_JOB_ENABLED` is `1`. The Nest host runs these in its own local time; check which time zone Orchard Jobs use.
 
 The command posts to `LOADOUT_CRON_BASE_URL`, or to `NEXT_PUBLIC_LOADOUT_SITE_URL` if that is unset. Setting `LOADOUT_CRON_BASE_URL` on the site deployment to its in-cluster address (`http://loadout-site.<namespace>.svc.cluster.local:3000`) keeps job traffic inside the cluster. A run fails when the answer is not 2xx. If Orchard runs an `app` step inside the live pod, `http://127.0.0.1:3000` works as the base.
 
@@ -195,7 +198,7 @@ Owner decisions and access come first: an Orchard account allowed to create reso
 8. Register `HCA_REDIRECT_URI` and run the [sign-in smoke](OPERATIONS.md#hack-club-auth-sign-in-smoke).
 9. Check the homepage, a Docs page, and that `<REVIEW_HOST>` shows the reviewer site. A signed-out visitor gets 404 there.
 10. Upload a picture, redeploy, and confirm it is still there. Until this passes, leave `LOADOUT_UPLOADS` unset.
-11. Create the nine Jobs, run each once, and read its log. Then turn off any other scheduler that uses the same database, including the Nest cron file.
+11. Create the twelve Jobs, run each once, and read its log. Then turn off any other scheduler that uses the same database, including the Nest cron file.
 12. Stop any other copy of the bot, then create `loadout-bot`. Its log ends with `"event":"started"`. Turn on the [platform switches](slack-bot-operations.md#deployment-order) afterwards.
 
 While the Nest or Vercel site still runs, treat the two as separate deployments. Do not let two of them schedule jobs or serve sign-ins against one database.

@@ -78,14 +78,10 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Community is one page. Each old address lands on its part of it; a leaderboard's ?range is carried over.
+      // The Goals page is now a section of This Era, and Show & Tell is a section of Events. Only the list addresses move; a
+      // session page (/show-and-tell/[id]) keeps its own address.
       { source: "/dashboard/community/goals", destination: "/dashboard/community#goals", permanent: true },
-      { source: "/dashboard/community/events", destination: "/dashboard/community#events", permanent: true },
-      { source: "/dashboard/community/events/:id", destination: "/dashboard/community#event-:id", permanent: true },
-      { source: "/dashboard/community/show-and-tell/:path*", destination: "/dashboard/community#events", permanent: true },
-      { source: "/dashboard/community/news", destination: "/dashboard/community#news", permanent: true },
-      { source: "/dashboard/community/news/:id", destination: "/dashboard/community#news-:id", permanent: true },
-      { source: "/dashboard/community/leaderboard", destination: "/dashboard/community#leaderboard", permanent: true },
+      { source: "/dashboard/community/show-and-tell", destination: "/dashboard/community/events#show-and-tell", permanent: true },
       // The Suggestions board merged into Ideas. Its list and each old suggestion address land on the Ideas board.
       { source: "/dashboard/community/ideas/:path*", destination: "/dashboard/ideas", permanent: true },
     ];

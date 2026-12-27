@@ -85,6 +85,10 @@ describe("current Era points reader", () => {
         readyToAdvance: true,
       },
       yours: 3,
+      latest: [
+        { id: "p-latest", title: "Board logger", handle: "wren", points: 1.5 },
+        { id: "p-mine", title: "Build tool", handle: "builder", points: 3 },
+      ],
     });
   });
 

@@ -4,7 +4,7 @@
 
 **Surface:** `/dashboard/explore` (the builders feed) and `/dashboard/explore/[id]` (a public project), `/dashboard/ideas` and `/dashboard/ideas/[id]` (the live idea board), and `/review-queue` (public, in the visitor frame and the signed-in frame). Components are in `apps/landing/app/_components/platform/` (`ExploreFeed.tsx`, `ExploreSearch.tsx`, `ExploreCard.tsx`, `IdeaBoard.tsx`, `IdeaControls.tsx`, `IdeaSheets.tsx`, `IdeaPageView.tsx`, `IdeaSearch.tsx`) and `apps/landing/app/review-queue/` (`ReviewQueue.tsx`, `queue.css`).
 
-**Guards:** `e2e/explore.spec.ts`, the review queue checks listed under Verification below, and `bun run design-debt`.
+**Guards:** `e2e/explore.spec.ts`, `e2e/community.spec.ts` (Ideas on Community), the review queue checks listed under Verification below, and `bun run design-debt`.
 
 ## Design read
 

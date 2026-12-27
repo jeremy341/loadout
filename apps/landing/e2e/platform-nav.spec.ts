@@ -16,13 +16,17 @@ async function openProjects(page: Page) {
 
 // Clicks that must work from the Projects page at 1440. Every step is one interaction; a path of two is the most any fixed address takes.
 // Addresses with an id (a project, a shop item, an idea) are reached from their list page and are covered by their own specs.
-type Step = { region: "sidebar" | "bar" | "account" | "explore" | "main"; name: string | RegExp };
+type Step = { region: "sidebar" | "bar" | "account" | "explore" | "community" | "main"; name: string | RegExp };
 const SIDEBAR = (name: string): Step => ({ region: "sidebar", name });
 const PATHS: [string, RegExp, Step[]][] = [
   ["Projects", /\/dashboard\/projects$/, [SIDEBAR("Projects")]],
   ["Explore", /\/dashboard\/explore$/, [SIDEBAR("Explore")]],
   ["Ideas", /\/dashboard\/ideas$/, [SIDEBAR("Explore"), { region: "explore", name: "Ideas" }]],
   ["Community", /\/dashboard\/community$/, [SIDEBAR("Community")]],
+  ["Community Events", /\/dashboard\/community\/events$/, [SIDEBAR("Community"), { region: "community", name: "Events" }]],
+  ["Community's Ideas link", /\/dashboard\/ideas$/, [SIDEBAR("Community"), { region: "main", name: /^Ideas$/ }]],
+  ["Community Leaderboard", /\/dashboard\/community\/leaderboard$/, [SIDEBAR("Community"), { region: "community", name: "Leaderboard" }]],
+  ["Community News", /\/dashboard\/community\/news$/, [SIDEBAR("Community"), { region: "main", name: "All news" }]],
   ["Shop", /\/dashboard\/shop$/, [SIDEBAR("Shop")]],
   ["Expeditions", /\/dashboard\/shop\/expeditions$/, [SIDEBAR("Expeditions")]],
   ["Orders", /\/dashboard\/orders$/, [SIDEBAR("Orders")]],
@@ -45,6 +49,8 @@ function target(page: Page, step: Step) {
       ? page.locator(".pf-strip").getByRole("button", { name: "Account" })
       : page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: step.name, exact: true });
     case "explore": return page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: step.name, exact: true });
+    // The row of Community tabs (This Era, Events, Leaderboard).
+    case "community": return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
     case "main": return page.locator("#platform-main").getByRole("link", { name: step.name }).first();
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { COMMUNITY_TABS } from "./community";
 import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
@@ -124,7 +125,7 @@ describe("current link", () => {
 
 // Every participant destination with a fixed address stays within two interactions of any page that
 // has the shell. One interaction is a click on a sidebar link, the Ore chip or the bell. Two is a sidebar link then a tab in its
-// section, or the account menu then a link. Addresses with an id are reached from a
+// section, the account menu then a link, Community's tab row, or the All news link on This Era. Addresses with an id are reached from a
 // list page and are covered by the browser test (e2e/platform-nav.spec.ts).
 describe("every fixed destination is reachable within two interactions", () => {
   const clicks = new Map<string, number>();
@@ -134,6 +135,8 @@ describe("every fixed destination is reachable within two interactions", () => {
   note(NOTIFICATIONS_HREF, 1);
   for (const item of ACCOUNT_MENU) note(item.href, 2);
   for (const tab of [...EXPLORE_TABS]) note(tab.href, 2);
+  for (const tab of COMMUNITY_TABS) note(tab.href, 2);
+  note("/dashboard/community/news", 2); // the All news link on This Era
   note("/dashboard/projects/new", 2); // the New project button on Projects
 
   const destinations = [
@@ -142,6 +145,9 @@ describe("every fixed destination is reachable within two interactions", () => {
     "/dashboard/explore",
     "/dashboard/ideas",
     "/dashboard/community",
+    "/dashboard/community/events",
+    "/dashboard/community/leaderboard",
+    "/dashboard/community/news",
     "/dashboard/shop",
     "/dashboard/shop/expeditions",
     "/dashboard/orders",

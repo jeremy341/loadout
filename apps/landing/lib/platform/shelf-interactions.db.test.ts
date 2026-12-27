@@ -25,6 +25,7 @@ const { submitShip, unsubmitShip } = await import("./ship-actions");
 const { deleteProject } = await import("./actions");
 const collaborators = await import("./collaborators-data");
 const discover = await import("./discover-data");
+const { eraContributions } = await import("./community-data");
 const { readCurrentEraPoints } = await import("./era-points-data");
 const { creditedProjects } = await import("./credited-progress-data");
 const desk = await import("@/reviewer-dash/lib/db");
@@ -135,7 +136,7 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back with t
     expect(await seen()).toEqual(listed);
   });
 
-  test("it also leaves search, saved projects, the newest rail and the Era total", async () => {
+  test("it also leaves search, saved projects, the newest rail and both Era feeds", async () => {
     const reader = await person("reader");
     const builder = await person("era");
     // Newer than anything another test leaves behind, so it heads the feeds.
@@ -147,10 +148,11 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back with t
       search: (await discover.searchProjects(reader, { q: ship.title, limit: 30 })).rows.filter((row) => row.id === ship.id).length,
       saved: (await discover.listBookmarks(reader)).length,
       newest: (await discover.discoverRails(reader)).newest.some((row) => row.id === ship.id),
-      points: (await readCurrentEraPoints(builder, ERA))!.yours,
+      feed: (await eraContributions(reader)).latest.some((row) => row.id === ship.id),
+      points: (await readCurrentEraPoints(reader, ERA))!.latest.some((row) => row.id === ship.id),
     });
-    const shown = { search: 1, saved: 1, newest: true, points: 2 };
-    const hidden = { search: 0, saved: 0, newest: false, points: 0 };
+    const shown = { search: 1, saved: 1, newest: true, feed: true, points: true };
+    const hidden = { search: 0, saved: 0, newest: false, feed: false, points: false };
     expect(await places()).toEqual(shown);
     await archive(ship.seq, true);
     expect(await places()).toEqual(hidden);

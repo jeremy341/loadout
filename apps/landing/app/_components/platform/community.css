@@ -1,130 +1,95 @@
-/* Community, one page (brief: .ulpi/design/community.md). Only the Era is a sheet of paper. Every other part sits on the page under a
-   rule, its name in a column on the left, as on the Edit page. Type, paper and figures come from the shared platform styles
-   (pf-paper, pf-z-*); this file only places them. */
+/* Community, laid out like the zine: headings in the display face, big figures with a small label under them, square numbered
+   steps and a zebra table. Only real objects
+   (the Era, the next event, one event or session) are paper; everything else sits on the page with rules between. Type, paper, stats, steps, tables and sprites come from the shared platform styles
+   (pf-paper, pf-z-*); this file only places them. Grids use auto-fit or auto-fill, so a column appears when it fits. */
 
-.pf .cm-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-7); max-width: 960px; }
-.pf .cm-page > * { min-width: 0; margin: 0; }
-
-.pf .cm-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding-top: var(--pf-space-6); border-top: var(--pf-bw-1) solid var(--pf-rule); scroll-margin-top: var(--pf-space-8); }
-.pf .cm-part > * { min-width: 0; }
-.pf .cm-part > .pf-z-heading { margin: 0; }
-@media (min-width: 900px) {
-  .pf .cm-part { grid-template-columns: 200px minmax(0, 1fr); gap: var(--pf-space-6); }
-}
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-part { grid-template-columns: minmax(0, 1fr); }
-
-.pf .cm-empty { margin: 0; max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
-.pf .cm-empty a { color: var(--pf-link); }
-.pf .cm-note { margin: 0; max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
+/* ---- Small shared parts ---- */
+.pf .cm-note,.pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-closed a { color: var(--pf-link); }
+.pf .cm-empty { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
+.pf .cm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-when { color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
+.pf .cm-sessions, .pf .cm-showcases, .pf .cm-list { margin: 0; padding: 0; list-style: none; }
 
-/* ---- The Era ---- */
-.pf .cm-hero-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-5); }
-.pf .cm-hero-label.pf-z-heading { margin: 0; }
-.pf .cm-hero-status { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-hero-status[data-ready="true"] { color: var(--pf-ok); font-weight: 600; }
-.pf .cm-hero-name.pf-z-title { margin: var(--pf-space-2) 0 0; font-size: min(calc(clamp(34px, 6vw, 72px) * var(--reading-scale, 1)), max(40px, 12vw)); line-height: 1.05; overflow-wrap: anywhere; }
-/* On a phone the longest Era name ("Electrification") stays one word instead of dropping its last letter. */
-@media (max-width: 560px) { .pf .cm-hero-name.pf-z-title { font-size: min(calc(34px * var(--reading-scale, 1)), 8vw); } }
-.pf .cm-hero-sample { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-hero-points { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-3); margin: var(--pf-space-5) 0 var(--pf-space-3); }
-.pf .cm-hero-big.pf-z-figure { color: var(--pf-era-meter); font-size: min(calc(60px * var(--reading-scale, 1)), 18vw); line-height: .85; }
-.pf .cm-hero-of { font-variant-numeric: tabular-nums; }
-/* Twenty-eight cells across the sheet. */
-.pf .cm-cells { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); gap: 3px; height: 40px; }
-.pf .cm-cell { position: relative; border: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-paper-sunk); }
-.pf .cm-cell::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: var(--cm-fill, 0%); background: var(--pf-era-meter); }
-.pf .cm-cell-on { border-color: var(--pf-era-meter); }
-@media (max-width: 639px) {
-  .pf .cm-cells { gap: 2px; height: 28px; }
-}
-.pf .cm-hero-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--pf-space-5); margin-top: var(--pf-space-3); }
-.pf .cm-hero-yours { margin: 0; line-height: 1.55; }
-.pf .cm-hero-foot a { display: inline-flex; align-items: center; min-height: var(--pf-control); margin-inline-start: auto; color: var(--pf-link); }
+/* The goal and Era bars: a plain track and a fill. The figures beside them carry the meaning. */
+.pf .cm-bar { position: relative; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
+.pf .cm-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--pf-ac); }
 
-/* Power on: once per page load, the filled cells light one after another. The unanimated styles are the finished meter. */
-@keyframes cm-power-on { from { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .cm-cell::before { animation: cm-power-on 120ms steps(2, end) calc(150ms + var(--cm-step, 0) * 45ms) backwards; }
-}
+/* ---- Second row of choices (Leaderboard range): words under the tabs, each row led by a short label ---- */
+.pf .cm-tool { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--pf-space-3); min-width: 0; }
+.pf .cm-tool-label { display: inline-flex; align-items: center; min-height: var(--pf-control); margin: 0; }
+.pf .cm-list-note { margin-top: var(--pf-space-4); }
 
-/* ---- Events: the day as the figure, the event, then the RSVP ---- */
-.pf :is(.cm-events, .cm-news, .cm-goals) { margin: 0; padding: 0; list-style: none; }
-.pf :is(.cm-events, .cm-news, .cm-goals) > li { min-width: 0; scroll-margin-top: var(--pf-space-8); }
-.pf :is(.cm-events, .cm-news, .cm-goals) > li + li { margin-top: var(--pf-space-5); padding-top: var(--pf-space-5); border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .cm-event { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: start; gap: var(--pf-space-3) var(--pf-space-4); }
-.pf .cm-event-date { display: grid; justify-items: start; gap: var(--pf-space-1); margin: 0; color: var(--pf-paper-title); }
-.pf .cm-event-day { font: 400 min(calc(52px * var(--reading-scale, 1)), 15vw)/.8 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
-.pf .cm-event-month { font: 700 var(--pf-text-18)/1 var(--pf-font-display); }
-.pf .cm-event-main { min-width: 0; }
-.pf .cm-event-main .pf-z-heading { margin: 0 0 var(--pf-space-1); color: var(--pf-fg); }
-.pf .cm-event-meta { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-4); margin: 0 0 var(--pf-space-2); color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-event-meta strong { color: var(--pf-ok); }
-.pf .cm-event-text { margin: 0; max-width: 60ch; line-height: 1.55; overflow-wrap: anywhere; }
-.pf .cm-event-act { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); }
-.pf .cm-rsvp { margin: 0; }
-.pf .cm-rsvp .ui-btn { min-width: 120px; }
-.pf .cm-count { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+/* ---- One event or session on its own page ---- */
+.pf .cm-detail { max-width: var(--pf-narrow); overflow-wrap: anywhere; }
+.pf .cm-detail-body { margin: 0 0 var(--pf-space-5); max-width: 65ch; line-height: 1.6; }
+.pf .cm-facts { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
+.pf .cm-facts > .ui-data-row { display: flex; flex: 1 1 160px; flex-direction: column; align-items: flex-start; gap: var(--pf-space-1); min-width: 0; padding: 0; border: 0; }
+.pf .cm-facts .ui-data-value { font-size: var(--pf-text-16); line-height: 1.55; }
+
+/* ---- Show & Tell: ruled rows, the number beside the title and the count at the end ---- */
+.pf .cm-next { margin: 0 0 var(--pf-space-6); }
+.pf .cm-next-line { margin: 0 0 var(--pf-space-4); font-family: var(--pf-font-display); font-weight: 700; font-size: var(--pf-text-28); line-height: 1.2; }
+.pf .cm-next .cm-closed { margin: var(--pf-space-4) 0 var(--pf-space-3); }
+.pf .cm-sessions { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-session { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; padding: var(--pf-space-4) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
 @media (min-width: 700px) {
-  .pf .cm-event { grid-template-columns: 72px minmax(0, 1fr) auto; }
-  .pf .cm-event-act { grid-column: 3; flex-direction: column; align-items: flex-end; }
+  .pf .cm-session { grid-template-columns: 120px minmax(0, 1fr) auto; }
 }
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-event { grid-template-columns: minmax(0, 1fr); }
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-event-act { grid-column: auto; align-items: flex-start; }
+.pf .cm-session-no { display: inline-flex; align-items: center; gap: var(--pf-space-2); font-size: var(--pf-text-14); }
+.pf .cm-session-meta { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-session-main { min-width: 0; }
+.pf .cm-session-main .pf-z-heading { margin: 0; overflow-wrap: anywhere; }
+.pf .cm-session-main .pf-z-heading a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
+.pf .cm-session-main .pf-z-heading a:hover { color: var(--pf-link); text-decoration: underline; }
+.pf .cm-session-main p { margin: var(--pf-space-2) 0 0; max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
 
-/* ---- News: each note in full ---- */
-.pf .cm-news .pf-z-heading { margin: 0 0 var(--pf-space-1); color: var(--pf-fg); }
-.pf .cm-news .cm-when { margin: 0 0 var(--pf-space-2); }
-.pf .cm-news-body { margin: 0; max-width: 65ch; line-height: 1.6; overflow-wrap: anywhere; }
-.pf .cm-news-body + .cm-news-body { margin-top: var(--pf-space-3); }
-.pf .cm-earlier { margin-top: var(--pf-space-4); }
-.pf .cm-earlier summary { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.pf .cm-earlier .cm-news { padding-top: var(--pf-space-4); }
+.pf .cm-showcases > li { min-width: 0; padding: var(--pf-space-4) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-showcases .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
+.pf .cm-showcases p { margin: 0 0 var(--pf-space-3); line-height: 1.55; }
+.pf .cm-showcases .cm-meta { margin: 0; }
+.pf .cm-track { display: inline-flex; align-items: center; gap: var(--pf-space-2); color: var(--tk-ink, var(--pf-fg)); }
+.pf .cm-track::before { content: ""; width: 10px; height: 10px; background: var(--tk, var(--pf-mut)); }
 
-/* ---- Leaderboard: the zine's zebra table, scrolling inside itself ---- */
-.pf .cm-part-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); }
-.pf .cm-part-body > * { min-width: 0; margin: 0; }
-.pf .cm-part-body .ui-tabs[data-kind="segmented"] { margin: 0; }
-.pf .cm-leader { max-height: min(calc(420px * var(--reading-scale, 1)), 70vh); overflow: auto; overscroll-behavior: contain; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+/* ---- Leaderboard: the zine's zebra table on the page ---- */
+.pf .cm-leader { margin: 0 0 var(--pf-space-4); padding-block: var(--pf-space-2); border-block: var(--pf-bw-1) solid var(--pf-rule); overflow-x: auto; }
 .pf .cm-leader th, .pf .cm-leader td { padding: var(--pf-space-3) var(--pf-space-2); vertical-align: middle; }
-.pf .cm-leader thead th { position: sticky; top: 0; background: var(--pf-bg); color: var(--pf-mut); }
-.pf .cm-leader :is(th, td):nth-child(3) { text-align: end; }
+.pf .cm-leader thead th { color: var(--pf-mut); }
+.pf .cm-leader :is(th, td):nth-child(n + 3) { text-align: end; }
 .pf .cm-leader tbody th.cm-handle { border: 0; font-size: var(--pf-text-16); font-weight: 600; overflow-wrap: anywhere; }
 .pf .cm-rank { color: var(--pf-paper-title); font-family: var(--pf-font-display); font-size: var(--pf-text-22); font-weight: 700; line-height: 1; white-space: nowrap; }
 .pf .cm-tie { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .cm-num { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 639px) {
-  /* Tighter columns, with "tied" under its rank, so the table fits a phone. */
+  .pf .cm-deeper { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Tighter columns, with "tied" under its rank, so the table fits a phone; only a handle breaks inside a word. */
   .pf .cm-leader th, .pf .cm-leader td { padding-inline: var(--pf-space-1); }
   .pf .cm-rank { font-size: var(--pf-text-18); }
   .pf .cm-tie { display: block; }
 }
 
-/* ---- Shared goals ---- */
-.pf .cm-goals > li { display: flex; flex-direction: column; }
-.pf .cm-bar { position: relative; height: 20px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
-/* Ten cells per goal bar, cut out of the plain track and fill. */
-.pf .cm-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 3px), var(--pf-bg) calc(10% - 3px) 10%); }
-.pf .cm-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--pf-era-meter); }
-.pf .cm-bar-mark { position: absolute; z-index: 1; top: -4px; bottom: -4px; width: 3px; margin-left: -2px; background: currentColor; }
-.pf .cm-goal-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); margin-bottom: var(--pf-space-2); }
-.pf .cm-goal-head .pf-z-heading { margin: 0; color: var(--pf-fg); overflow-wrap: anywhere; }
-.pf .cm-goal-text { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.55; overflow-wrap: anywhere; }
-.pf .cm-goal-meter { display: flex; flex-direction: column-reverse; gap: var(--pf-space-3); }
-.pf .cm-goal-value { display: flex; flex-direction: column-reverse; gap: var(--pf-space-1); margin: 0; font-variant-numeric: tabular-nums; }
-.pf .cm-goals .cm-note { margin-top: var(--pf-space-3); }
-.pf .cm-goal-counts { margin: 0 0 var(--pf-space-2); color: var(--pf-mut); font-family: var(--pf-font-mono); font-size: var(--pf-text-14); }
-.pf .cm-levels { display: grid; gap: var(--pf-space-1); margin: var(--pf-space-2) 0 0; padding: 0; list-style: none; font-size: var(--pf-text-14); }
-.pf .cm-levels li { display: grid; grid-template-columns: 5ch minmax(0, 1fr) auto; gap: var(--pf-space-3); align-items: baseline; }
-.pf .cm-level-at { text-align: right; font-variant-numeric: tabular-nums; }
-.pf .cm-level-reward { overflow-wrap: anywhere; }
-.pf .cm-level-state { color: var(--pf-mut); }
-.pf .cm-levels li[data-reached] .cm-level-state { color: inherit; font-weight: 700; }
+/* ---- Events: the next one on paper, the rest ruled rows; the date is the figure in the right column ---- */
+.pf .cm-section { margin: 0 0 var(--pf-space-6); }
+.pf .cm-list > li { min-width: 0; }
+.pf .cm-event { padding: var(--pf-space-5) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-event:first-child:not(.pf-paper) { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-event.pf-paper { margin: 0 0 var(--pf-space-2); padding: var(--pf-space-5); border-bottom: 0; }
+.pf .cm-event-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
+@media (min-width: 700px) {
+  .pf .cm-event-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: var(--pf-space-6); align-items: start; }
+}
+.pf .cm-event-main, .pf .cm-event-side { min-width: 0; }
+.pf .cm-kicker { display: inline-block; padding: var(--pf-space-1) var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); font-size: var(--pf-text-14); }
+.pf .cm-event-title.pf-z-heading { margin: var(--pf-space-3) 0 var(--pf-space-2); overflow-wrap: anywhere; }
+.pf .cm-event-text { margin: 0; max-width: 64ch; line-height: 1.55; }
+.pf .cm-event-day { margin: 0; }
+.pf .cm-event-times { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
+.pf .cm-rsvp { margin-top: var(--pf-space-4); }
+.pf .cm-rsvp .ui-btn { width: 100%; }
+.pf .cm-count { margin: var(--pf-space-3) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 
 @media (forced-colors: active) {
   .pf .cm-bar-fill { background: Highlight; }
   .pf .cm-bar { border-color: CanvasText; }
-  .pf .cm-cell { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
-  .pf .cm-cell::before { background: Highlight; }
-  .pf .cm-hero-status[data-ready="true"] { border: 2px solid Highlight; color: CanvasText; }
 }
+.pf .cm-tool .ui-tabs[data-kind="segmented"] { margin: 0; }

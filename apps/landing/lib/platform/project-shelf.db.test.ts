@@ -195,6 +195,19 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back", () =
     expect(await stored(ship.id)).toMatchObject({ status: "submitted", firstPassMinutes: null });
   });
 
+  test("restoring after the journal changed drops the old decisions, and a deleted entry counts as a change", async () => {
+    const builder = await person("decided");
+    const ship = await project(builder, { status: "second-pass", firstPassMinutes: 60 }, [{ authorId: builder, minutes: 120 }, { authorId: builder, minutes: 60 }]);
+    await db().journalEntry.updateMany({ where: { projectId: ship.id }, data: { reviewAction: "approve-all" } });
+    viewer = owner();
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "1" }))).status).toBe("saved");
+    const gone = await db().journalEntry.findFirstOrThrow({ where: { projectId: ship.id } });
+    await db().journalEntry.delete({ where: { id: gone.id } });
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "0" }))).status).toBe("saved");
+    expect(await stored(ship.id)).toMatchObject({ status: "submitted", firstPassMinutes: null });
+    expect((await db().journalEntry.findMany({ where: { projectId: ship.id } })).map((entry) => entry.reviewAction)).toEqual([null]);
+  });
+
   test("rejecting a ship that passed its first pass and shipping it again does not leave its pending Ore behind", async () => {
     builderId = await person("pending");
     const ship = await project(builderId);

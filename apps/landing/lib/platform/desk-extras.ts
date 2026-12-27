@@ -17,6 +17,7 @@
 //   revokeSelfReview       id                                        (owner; no ship)
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "../generated/prisma/client";
+import { clearJournalDecisions } from "./journal-decisions";
 import type { FormState } from "./actions";
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
@@ -282,7 +283,10 @@ export async function setProjectArchived(_prev: FormState, formData: FormData): 
 const detailsOf = async (tx: Prisma.TransactionClient, id: string) =>
   tx.project.findUniqueOrThrow({ where: { id }, select: { title: true, description: true, track: true, repoUrl: true, demoUrl: true } });
 
-type Rejected = { status?: string; reviewNote?: string | null; details?: Awaited<ReturnType<typeof detailsOf>> };
+type Rejected = { status?: string; reviewNote?: string | null; details?: Awaited<ReturnType<typeof detailsOf>>; entries?: string[] };
+
+// The journal as it stood when the ship was rejected, so a deleted entry counts as a change too.
+const entryIds = async (id: string) => (await db().journalEntry.findMany({ where: { projectId: id }, select: { id: true }, orderBy: { id: "asc" } })).map((row) => row.id);
 
 // Pixl's rejectProject and unrejectProject. A rejection needs a reason, which the builder sees, and moves no Ore. The builder can
 // ship the project again, which clears it and starts its review over (ship-actions.ts). Unlike Pixl, a ship that was still waiting
@@ -308,16 +312,16 @@ export async function setProjectRejected(_prev: FormState, formData: FormData): 
     const before = (last?.before ?? null) as Rejected | null;
     if (before && isWaiting(before.status)) {
       back = before;
-      const [details, entries] = await Promise.all([detailsOf(db(), ship.id), db().journalEntry.count({ where: { projectId: ship.id, updatedAt: { gt: ship.rejectedAt! } } })]);
+      const [details, edited, ids] = await Promise.all([detailsOf(db(), ship.id), db().journalEntry.count({ where: { projectId: ship.id, updatedAt: { gt: ship.rejectedAt! } } }), entryIds(ship.id)]);
       // Field by field: the database does not keep a stored object's key order.
-      changed = entries > 0 || Object.entries(details).some(([key, value]) => before.details?.[key as keyof typeof details] !== value);
+      changed = edited > 0 || (before.entries !== undefined && before.entries.join() !== ids.join()) || Object.entries(details).some(([key, value]) => before.details?.[key as keyof typeof details] !== value);
     }
   }
   // A claim was dropped with the rejection, so an open ship returns as plain submitted.
   const returnsTo = !back ? null : changed || canonicalStatus(back.status!) === "in-review" ? "submitted" : back.status!;
 
   const note = opens ? (await db().project.findUniqueOrThrow({ where: { id: ship.id }, select: { reviewNote: true } })).reviewNote : null;
-  const before: Rejected = { status: ship.status, ...(opens ? { reviewNote: note, details: await detailsOf(db(), ship.id) } : {}) };
+  const before: Rejected = { status: ship.status, ...(opens ? { reviewNote: note, details: await detailsOf(db(), ship.id), entries: await entryIds(ship.id) } : {}) };
   const result = await change(
     ship,
     { rejectedAt: ship.rejectedAt, archivedAt: null },
@@ -328,6 +332,8 @@ export async function setProjectRejected(_prev: FormState, formData: FormData): 
     reject ? "Saved. The project is rejected and the builder was told why." : "Saved. The project is restored and the builder was told.",
     changed
       ? async (tx) => {
+          // The new first pass decides every entry again.
+          await clearJournalDecisions(tx, ship.id);
           const people = await lockShipCredit(tx, ship.id, [ship.owner.id]);
           return () => releasePendingFor(tx, ship, people, "Pending Ore released: the project changed while it was rejected.", now, { holdBanned: true });
         }

@@ -1,8 +1,9 @@
-// The YSWS project submission record for one person on one approved project. Pure: no database, no settings, no network. Nothing
-// calls it to send anything yet.
+// The YSWS project submission record for one person on one approved project. Pure: no database, no settings, no network.
+// lib/platform/airtable-submit.ts reads the data and sends it.
 //
 // PROVISIONAL: the base, the table and the column names are not confirmed. The names below follow the columns other Hack Club YSWS
-// programmes use for project submissions; check every one against the real table before a client is written.
+// programmes use for project submissions; check every one against the real table before
+// LOADOUT_AIRTABLE_SYNC is turned on.
 //
 // The record holds personal data. Do not log it. "Automation - *" columns are never set: forwarding a record to the Unified
 // Database is an organiser's step inside Airtable.
@@ -52,6 +53,13 @@ export type SubmissionSource = {
   teamNames: readonly string[];
   /** The audit note stored on the approving verdict. */
   auditNote: string;
+  /** From the sealed columns, opened by the caller. Missing parts are left out. */
+  legalName?: { first: string; last: string } | null;
+  /** "YYYY-MM-DD". */
+  birthday?: string | null;
+  address?: { line1: string; line2: string | null; city: string; region: string | null; postcode: string | null; country: string } | null;
+  /** "name M/D/YYYY-M/D/YYYY, ..." for this person's Hackatime projects on this ship. */
+  hackatimeRanges?: string;
   /** The stored double-dip note, when the check found an earlier submission. */
   duplicateNote?: string;
   lapseUrls?: readonly string[];
@@ -71,14 +79,7 @@ export type SubmissionRecord =
 
 // Columns LOADOUT has no data for on any project.
 const NEVER_FILLED: readonly { fields: readonly AirtableField[]; why: string }[] = [
-  { fields: ["First Name", "Last Name"], why: "Only a display name is stored, not legal names." },
-  { fields: ["Birthday"], why: "The app does not request or read a birthday from Hack Club Auth." },
-  {
-    fields: ["Address (Line 1)", "Address (Line 2)", "City", "State / Province", "Country", "ZIP / Postal Code"],
-    why: "An address is kept only sealed, on a session or a shop order, to ship that order. Using it here needs an owner decision.",
-  },
   { fields: ["Screenshot"], why: "Project covers need a signed-in viewer, so there is no public image address." },
-  { fields: ["Justification - Hackatime Project Name(s) + Date Range(s)"], why: "Hackatime project names and totals are stored without dates." },
 ];
 
 function githubOwner(repoUrl: string): string {
@@ -117,6 +118,17 @@ export function submissionRecord(source: SubmissionSource): SubmissionRecord {
   put("GitHub Username", githubOwner(project.repoUrl ?? ""), "The code link is not a github.com repository.");
   // An account that Hack Club Auth gave no email for carries a stand-in address that can never receive mail (hca.ts).
   put("Email", submitter.email.endsWith("@users.invalid") ? "" : submitter.email, "Hack Club Auth returned no email for this account.");
+  put("First Name", source.legalName?.first, "No legal first name from Hack Club Auth is stored.");
+  put("Last Name", source.legalName?.last, "No legal last name from Hack Club Auth is stored.");
+  put("Birthday", source.birthday, "No birth date is stored.");
+  const address = source.address;
+  put("Address (Line 1)", address?.line1, "No address is stored.");
+  put("Address (Line 2)", address?.line2);
+  put("City", address?.city, "No address is stored.");
+  put("State / Province", address?.region);
+  put("Country", address?.country, "No address is stored.");
+  put("ZIP / Postal Code", address?.postcode, "No postal code is stored.");
+  put("Justification - Hackatime Project Name(s) + Date Range(s)", source.hackatimeRanges);
   fields["Optional - Override Hours Spent"] = Math.round(Math.max(0, source.newApprovedMinutes) / 6) / 10;
 
   const notes = parseAuditNote(source.auditNote);

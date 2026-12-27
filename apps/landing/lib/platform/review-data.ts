@@ -19,6 +19,7 @@
 //
 // Builder redaction: this payload is reviewer-only. Owner fields are id, displayName and birthday (the age flag); no email and no
 // slack id. A builder sees only their own reviewNote and reviewReason through the builder pages and api-v1 (privacy.ts).
+import { birthdayOf } from "./birthday";
 import { Prisma } from "../generated/prisma/client";
 import { db } from "./db";
 import { shelvedOf } from "./project-shelf";
@@ -191,12 +192,12 @@ const baseSelect = {
 // Both loads take the owner's name and birthday: the action needs the birthday to derive the age-justification flag, and the
 // reviewer dash needs it for the same flag it shows to final reviewers.
 // The owner's ban flag feeds facts.ownerBanned only (a banned builder's ship cannot be approved); the date itself is not passed on.
-const ownerSelect = { select: { id: true, displayName: true, birthday: true, bannedAt: true } } satisfies Prisma.PersonDefaultArgs;
+const ownerSelect = { select: { id: true, displayName: true, birthday: true, sealedBirthday: true, bannedAt: true } } satisfies Prisma.PersonDefaultArgs;
 const projectSelect = { ...baseSelect, owner: ownerSelect, journal: { orderBy: journalOrder, select: journalSelect } } satisfies Prisma.ProjectSelect;
 const listSelect = { ...baseSelect, owner: ownerSelect, journal: { orderBy: journalOrder, select: listJournalSelect } } satisfies Prisma.ProjectSelect;
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof findOne>>>;
-type DeskRow = Omit<Loaded, "owner"> & { owner: { id: string; displayName: string; birthday?: Date | null; bannedAt?: Date | null } };
+type DeskRow = Omit<Loaded, "owner"> & { owner: { id: string; displayName: string; birthday?: Date | null; sealedBirthday?: string | null; bannedAt?: Date | null } };
 type ProjectFields = Omit<DeskRow, "journal">;
 
 function findOne(where: { id: string } | { seq: number }) {
@@ -224,7 +225,7 @@ function shipFields<J extends { minutes: number; authorId: string }>(row: Projec
   const team = teamFacts(collaborators);
   return {
     ...rest,
-    owner: { id: row.owner.id, displayName: row.owner.displayName, birthday: row.owner.birthday ?? null },
+    owner: { id: row.owner.id, displayName: row.owner.displayName, birthday: birthdayOf(row.owner) },
     kind: kindOfTrack(row.track),
     journals,
     claimedMinutes: journals.reduce((sum, entry) => sum + entry.minutes, 0),
@@ -320,8 +321,8 @@ export async function listDeskPeople(ids: readonly string[]): Promise<Map<string
 export async function listDeskBirthdays(ids: readonly string[]): Promise<Map<string, Date | null>> {
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return new Map();
-  const people = await db().person.findMany({ where: { id: { in: unique } }, select: { id: true, birthday: true } });
-  return new Map(people.map((person) => [person.id, person.birthday]));
+  const people = await db().person.findMany({ where: { id: { in: unique } }, select: { id: true, birthday: true, sealedBirthday: true } });
+  return new Map(people.map((person) => [person.id, birthdayOf(person)]));
 }
 
 export async function pendingOreFor(projectId: string): Promise<number> {

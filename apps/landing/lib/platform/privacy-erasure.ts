@@ -2,6 +2,7 @@
 // the journal lock and physical files are removed after the database commit.
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
+import { purgeErasedAirtableRows } from "./airtable-submit";
 import { recordAudit } from "./audit";
 import { deleteBotDataForSlackIdInTransaction } from "./bot/erasure-data";
 import { ORDER_ALERT_KIND } from "./bot/order-alerts";
@@ -370,6 +371,8 @@ async function redactRetainedRows(
       avatar: Prisma.DbNull,
       hcaId: null,
       birthday: null,
+      sealedBirthday: null,
+      sealedAddress: null,
       legalName: null,
       verificationStatus: null,
       hcaSyncedAt: null,
@@ -494,6 +497,8 @@ export async function completeErasureRequest(
       }
     }
   }
+  // Their rows in Airtable. Also after the commit; a row that stays is tried again by the erasure job.
+  if (outcome.done) await purgeErasedAirtableRows();
   // Best effort: the only stored copy of the tokens is already gone, so a failed revoke leaves a grant nobody holds.
   if (outcome.done && outcome.hackatime) await revokeHackatime(outcome.hackatime).catch(() => undefined);
   return outcome.done;

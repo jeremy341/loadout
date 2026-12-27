@@ -1,3 +1,4 @@
+import { sealBirthday } from "./birthday";
 import { storeSlackId } from "./bot/channel-invites-data";
 import { db } from "./db";
 import { erasedBanRefusal } from "./erased-ban";
@@ -8,6 +9,7 @@ import {
   checkAttempt,
   decideBinding,
   hcaAddressOn,
+  hcaBirthdateOn,
   newRandom,
   parseIdentity,
   placeholderEmail,
@@ -17,6 +19,7 @@ import {
   type SignInError,
 } from "./hca";
 import { ownerEmails } from "./session";
+import { sealShipTo } from "./ship-to";
 import { fetchSlackAvatar } from "./slack-avatar";
 
 // Database and network side of Hack Club Auth sign-in. The rules it applies live in hca.ts.
@@ -135,9 +138,9 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
   try {
     bound = await prisma.$transaction(async (tx) => {
       const [byHcaId, byEmail] = await Promise.all([
-        tx.person.findUnique({ where: { hcaId: identity.id }, select: { id: true, hcaId: true, bannedAt: true } }),
+        tx.person.findUnique({ where: { hcaId: identity.id }, select: { id: true, hcaId: true, bannedAt: true, birthday: true } }),
         identity.email
-          ? tx.person.findUnique({ where: { email: identity.email }, select: { id: true, hcaId: true, bannedAt: true } })
+          ? tx.person.findUnique({ where: { email: identity.email }, select: { id: true, hcaId: true, bannedAt: true, birthday: true } })
           : Promise.resolve(null),
       ]);
       const decision = decideBinding({ hcaId: identity.id, email: identity.email, byHcaId, byEmail });
@@ -154,6 +157,10 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
         return { error: "owner_email_unverified" };
       }
       const legalName = sealLegalName(identity.legalName ?? null);
+      // Sealed, only while their settings are on. An older plain birth date is sealed here and cleared, whatever the settings say.
+      const older = (decision.action === "use" ? byHcaId : decision.action === "link" ? byEmail : null)?.birthday;
+      const sealedBirthday = (hcaBirthdateOn() ? sealBirthday(identity.birthday) : null) ?? (older ? sealBirthday(older.toISOString().slice(0, 10)) : null);
+      const sealedAddress = hcaAddressOn() ? sealShipTo(identity.shipTo) : null;
       const synced = {
         verificationStatus: identity.verificationStatus,
         hcaSyncedAt: now,
@@ -161,6 +168,9 @@ export async function bindIdentity(identity: HcaIdentity, now = new Date()): Pro
         hcaHasAddress: hcaAddressOn() ? identity.hasAddress : null,
         // Sealed, and left as it was when there is no key or HCA sent no name.
         ...(legalName ? { legalName } : {}),
+        ...(sealedBirthday ? { sealedBirthday, ...(older ? { birthday: null } : {}) } : {}),
+        // Cleared only when HCA answered that there is no complete address now.
+        ...(sealedAddress ? { sealedAddress } : hcaAddressOn() && identity.hasAddress === false ? { sealedAddress: null } : {}),
       };
       if (decision.action === "create") {
         const person = await tx.person.create({

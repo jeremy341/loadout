@@ -1,6 +1,7 @@
 // Completes requests only after their stored schedule and configured grace period have both elapsed. It is fail-closed when
 // disabled; a failed account stays requested so a later scheduled run retries the idempotent transaction.
 import type { JobSummary } from "../registry";
+import { purgeErasedAirtableRows } from "../../airtable-submit";
 import { completeErasureRequest, listDueErasureRequests, type DueErasureRequest } from "../../privacy-erasure";
 import { erasureGraceDays, erasureJobEnabled } from "../../privacy";
 
@@ -45,6 +46,8 @@ export async function runErasureJob(now: Date, overrides: Partial<Runtime> = {})
       failed = true;
     }
   }
+  // Airtable rows of erased accounts that could not be deleted before.
+  await purgeErasedAirtableRows({ env });
   if (failed) throw erasureFailure();
   return { enabled: true, due: requests.length, completed };
 }

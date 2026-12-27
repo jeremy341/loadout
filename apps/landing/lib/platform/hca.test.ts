@@ -190,7 +190,14 @@ describe("parseIdentity", () => {
       identity: { id: "ident!abc123", primary_email: "A@B.org", first_name: "Sam", last_name: "Lee", birthday: "2010-05-05", verification_status: "verified" },
     });
     expect(identity).toMatchObject({ id: "ident!abc123", email: "a@b.org", displayName: "Sam Lee", verificationStatus: "verified" });
-    expect(identity).not.toHaveProperty("birthday");
+    expect(identity?.birthday).toBe("2010-05-05");
+  });
+  test("takes only a real past date as a birthday, and asks for it only with its setting", () => {
+    for (const bad of ["2010-02-30", "05/05/2010", "1800-01-01", "3000-01-01", ""]) {
+      expect(parseIdentity({ identity: { id: "x1", birthday: bad } })).not.toHaveProperty("birthday");
+    }
+    expect(hcaScopes({} as unknown as NodeJS.ProcessEnv)).not.toContain("birthdate");
+    expect(hcaScopes({ LOADOUT_HCA_BIRTHDATE: "on", LOADOUT_HCA_ADDRESS: "on" } as unknown as NodeJS.ProcessEnv).split(" ")).toEqual(["openid", "profile", "slack_id", "verification_status", "birthdate", "address"]);
   });
   test("survives missing and wrong typed fields", () => {
     expect(parseIdentity(null)).toBeNull();

@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
+import { parseBirthday } from "./birthday";
 
 // Hack Club Auth sign-in, the pure parts: configuration, the authorize URL, state checks, identity parsing and the rules
 // for binding an identity to a Person. Network calls and database writes live in hca-actions.ts.
 export const HCA_BASE_URL = "https://auth.hackclub.com";
 // The scopes the Hack Club Auth app page allows today. HCA rejects the whole sign-in when a requested scope is not ticked there, so
 // only ticked scopes are requested. The Slack id gives the profile picture and verification_status gives the verified state.
-// Eligibility depends only on verification_status (lib/platform/eligibility.ts); the app does not request or read a birthday.
+// Eligibility depends only on verification_status (lib/platform/eligibility.ts). A birthday is asked for only with the setting below.
 export const HCA_SCOPES = "openid profile slack_id verification_status";
 // The shipping address scope. Off by default: HQ must tick it on the HCA app page first, or HCA refuses every sign-in. With
 // LOADOUT_HCA_ADDRESS=on it is added to whatever scopes are configured, and the primary address is read for the fulfilment desk
@@ -16,10 +17,19 @@ export function hcaAddressOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.LOADOUT_HCA_ADDRESS?.trim().toLowerCase() === "on";
 }
 
-function withAddressScope(scopes: string, env: NodeJS.ProcessEnv): string {
-  if (!hcaAddressOn(env)) return scopes;
+// The birth date scope, as Pixl asks it ("birthdate", answered in the `birthday` field). Off by default for the same reason. With
+// LOADOUT_HCA_BIRTHDATE=on it is read and stored sealed (lib/platform/birthday.ts).
+export const HCA_BIRTHDATE_SCOPE = "birthdate";
+
+export function hcaBirthdateOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.LOADOUT_HCA_BIRTHDATE?.trim().toLowerCase() === "on";
+}
+
+function withOptionalScopes(scopes: string, env: NodeJS.ProcessEnv): string {
+  const wanted = [...(hcaBirthdateOn(env) ? [HCA_BIRTHDATE_SCOPE] : []), ...(hcaAddressOn(env) ? [HCA_ADDRESS_SCOPE] : [])];
+  if (wanted.length === 0) return scopes;
   const names = scopes.split(" ");
-  return names.includes(HCA_ADDRESS_SCOPE) ? scopes : [...names, HCA_ADDRESS_SCOPE].join(" ");
+  return [...names, ...wanted.filter((scope) => !names.includes(scope))].join(" ");
 }
 export const DEFAULT_REDIRECT_URI = "http://localhost:3010/api/auth/hackclub/callback";
 export const LOGIN_ATTEMPT_MINUTES = 10;
@@ -91,9 +101,9 @@ export function validateHcaEnvironment(env: NodeJS.ProcessEnv = process.env): Hc
 // Space separated scope names from HCA_SCOPES, or the default. Anything outside [a-z_ ] is dropped so a stray character cannot reach the URL.
 export function hcaScopes(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.HCA_SCOPES?.trim();
-  if (!raw) return withAddressScope(HCA_SCOPES, env);
+  if (!raw) return withOptionalScopes(HCA_SCOPES, env);
   const names = raw.split(/[\s,]+/).filter((name) => /^[a-z_]+$/.test(name));
-  return withAddressScope(names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES, env);
+  return withOptionalScopes(names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES, env);
 }
 
 // Missing or invalid production settings keep sign-in unavailable. Development may use the local callback for preview work.
@@ -235,6 +245,8 @@ export type HcaIdentity = {
   displayName: string;
   // Kept only sealed (legal-name.ts). Never logged.
   legalName?: { first: string; last: string } | null;
+  // "YYYY-MM-DD", only when the birthdate scope was granted. Kept only sealed. Never logged.
+  birthday?: string;
   verificationStatus: string | null;
   slackId: string | null;
   // The primary shipping address, only when the address scope was granted and HCA returned one. Never logged.
@@ -278,10 +290,12 @@ export function parseIdentity(body: unknown): HcaIdentity | null {
   const last = text(raw.last_name, 100) ?? "";
   const name = [first, last].filter(Boolean).join(" ");
   const shipTo = parseShipTo(raw.addresses, name);
+  const birthday = parseBirthday(raw.birthday);
   return {
     id,
     email: email && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null,
     legalName: name ? { first, last } : null,
+    ...(birthday ? { birthday } : {}),
     displayName: name || `Builder ${id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
     verificationStatus: text(raw.verification_status, 60),
     slackId: parseSlackId(raw.slack_id),

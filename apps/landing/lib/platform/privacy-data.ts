@@ -12,6 +12,8 @@
 // The export keeps the person's own data, including what the Slack bot holds about them (see bot/export.ts). It never includes a key
 // or token hash, a session token, a reviewer's note or a staff-only field (hold reasons, lapse addresses, ban reasons). For a shipping
 // address it says whether one is held for each order and for how long, not the address itself (SHIPPING_ADDRESS_HELD).
+import { birthdayOf } from "./birthday";
+import { openShipTo } from "./ship-to";
 import { openLegalName } from "./legal-name";
 import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
@@ -96,7 +98,9 @@ export function dataExportAudit(
   };
 }
 
-export async function buildExport(personId: string, now: Date = new Date()): Promise<Record<string, unknown> | null> {
+// `personal` false (the API) leaves out the sealed details: legal name, birth date and mailing address come only with the download a
+// signed-in person makes in Settings.
+export async function buildExport(personId: string, now: Date = new Date(), { personal = true }: { personal?: boolean } = {}): Promise<Record<string, unknown> | null> {
   const person = await db().person.findUnique({
     where: { id: personId },
     select: {
@@ -107,6 +111,8 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       handle: true,
       bio: true,
       birthday: true,
+      sealedBirthday: true,
+      sealedAddress: true,
       hcaId: true,
       verificationStatus: true,
       hcaSyncedAt: true,
@@ -157,6 +163,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     toolbeltUses,
     reportsFiled,
     mcpTokens,
+    airtableSubmissions,
   ] =
     await Promise.all([
       db().project.findMany({
@@ -350,6 +357,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
         orderBy: { createdAt: "asc" },
         select: { label: true, prefix: true, createdAt: true, expiresAt: true, lastUsedAt: true, revokedAt: true },
       }),
+      db().airtableSubmission.findMany({ where: { personId }, orderBy: { sentAt: "asc" }, select: { projectId: true, minutes: true, sentAt: true } }),
     ]);
 
   // The Slack bot's data is keyed by the Slack id on the person row. A person with no Slack id gets the empty values.
@@ -359,10 +367,11 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
       id: person.id,
       email: person.email,
       displayName: person.displayName,
-      legalName: openLegalName(person.legalName),
+      legalName: personal ? openLegalName(person.legalName) : null,
       handle: person.handle,
       bio: person.bio,
-      birthday: person.birthday,
+      birthday: personal ? birthdayOf(person) : null,
+      ...(personal ? { mailingAddress: openShipTo(person.sealedAddress) } : {}),
       hackClubAuthId: person.hcaId,
       verificationStatus: person.verificationStatus,
       hackClubAuthSyncedAt: person.hcaSyncedAt,
@@ -389,6 +398,7 @@ export async function buildExport(personId: string, now: Date = new Date()): Pro
     kudos,
     apiKeys: keys,
     mcpTokens,
+    airtableSubmissions,
     reportsFiled,
     collaborations,
     collaboratorInvitations: collaboratorInvitations.map((invitation) => ({

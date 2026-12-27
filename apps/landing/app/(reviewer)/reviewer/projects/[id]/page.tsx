@@ -26,6 +26,9 @@ import {
 } from "@/reviewer-dash/app/actions";
 import { ORE_PER_HOUR } from "@/lib/platform/review";
 import { correctionPeople } from "@/lib/platform/correction-people";
+import { db } from "@/lib/platform/db";
+import { airtableSettings } from "@/lib/platform/integrations/service-settings";
+import { AirtableCard } from "./AirtableCard";
 import type { Track } from "@/lib/platform/progress";
 import { TrackBadge, trackOfProject, BeaconBadge, ShipBadges } from "@/reviewer-dash/app/_components/ProjectBadges";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
@@ -246,6 +249,15 @@ export default async function ProjectPage({
       : project.user_id;
   // A real team ship is corrected per person, as on sample ships: what each is credited with now.
   const correction = isReal && canDeflate ? await correctionPeople(project.id) : [];
+
+  // The YSWS submission rows, on an approved real ship while sending is on.
+  const airtableProject = isReal && canSeeReviews && project.status === "approved" && !project.banned_at && !project.rejected_at && !project.archived_at && airtableSettings().syncOn
+    ? await db().project.findUnique({ where: { seq: projectId }, select: { id: true } })
+    : null;
+  const airtableNames = Object.fromEntries([
+    [project.user_id, ownerName(null)],
+    ...collaborators.map((c) => [c.user_id, c.users ? builderNameFor(access, c.users) : c.user_id]),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -556,6 +568,12 @@ export default async function ProjectPage({
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {airtableProject && (
+            <Suspense fallback={<Muted className="text-sm">Loading Airtable status...</Muted>}>
+              <AirtableCard projectId={airtableProject.id} seq={project.id} names={airtableNames} canSend={access.isOwner} />
+            </Suspense>
+          )}
+
           {canPeak && (
             <Card>
               <CardHeader title="Flagship" icon="rep" />

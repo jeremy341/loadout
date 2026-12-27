@@ -44,7 +44,7 @@ describe("placeholder adapters", () => {
   test("filled-in settings are reported as not connected, never as live, and no value is shown", async () => {
     for (const sync of [undefined, "on"]) {
       const lines = await placeholderStatuses({ ...FILLED, LOADOUT_AIRTABLE_SYNC: sync });
-      expect(lines.map((l) => l.state)).toEqual(["configured_not_connected", "no_settings", "configured_unverified", "configured_not_connected", "configured_not_connected"]);
+      expect(lines.map((l) => l.state)).toEqual(["configured_unverified", "no_settings", "configured_unverified", "configured_not_connected", "configured_not_connected"]);
       expect(lines.every((l) => l.missing.length === 0)).toBe(true);
       const shown = JSON.stringify(lines);
       for (const value of Object.values(FILLED)) expect(shown).not.toContain(value);

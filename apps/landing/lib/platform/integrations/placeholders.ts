@@ -1,6 +1,6 @@
 // Placeholder adapters for the external services LOADOUT will talk to once the platform moves onto Hack Club infrastructure:
-// Airtable (YSWS submissions), the Unified Database, Ships, Airbridge and HCB. None of them has a client behind these adapters in
-// this staging build. Each one says what it can: which settings are missing, or that they are filled in but nothing is connected,
+// Airtable (YSWS submissions), the Unified Database, Ships, Airbridge and HCB. None of these adapters calls its service (the Airtable
+// client is ../airtable.ts, used on approval and by the staff project page). Each one says what it can: which settings are missing, or that they are filled in but nothing is connected,
 // so a screen can show the gap without implying live data.
 //
 // Rules for this file:
@@ -54,8 +54,9 @@ function airtableSetup(env: Env): Setup {
   const { connection, syncOn, missing } = airtableSettings(env);
   if (!connection) return notSet(missing);
   return {
-    state: "configured_not_connected",
-    detail: `Configured, with LOADOUT_AIRTABLE_SYNC ${syncOn ? "on" : "off"}. This build has no Airtable client, so nothing is sent.`,
+    state: "configured_unverified",
+    message: syncOn ? "Approved projects are sent to the Airtable submission table." : "Airtable is set up and switched off.",
+    detail: `LOADOUT_AIRTABLE_SYNC is ${syncOn ? "on" : "off"}. No answer is confirmed here.`,
   };
 }
 

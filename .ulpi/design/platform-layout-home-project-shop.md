@@ -29,3 +29,14 @@ One `h1` per page, headed regions, words beside every meter (meters are `aria-hi
 ## 27 Dec 2026: Home removed
 
 Owner decision: the rest of the sidebar stays and Home goes. Every Home rule above is withdrawn. `/dashboard` redirects to Projects, and the saved-item goal shows in the Shop only.
+
+## 27 Dec 2026: project page as a showcase
+
+This replaces the "Project page" section above.
+
+- **Head.** The cover large, beside it the way back, title, description, one meta line (track, status, hours, approved hours) and three actions: New journal entry, Ship (with the checks left), Edit. One action is filled.
+- **Row.** Source, Demo, the Toolbelt in one line and collaborators, between two rules under the cover.
+- **Journal.** Cards in a sideways row, newest first on the left, after a "Log a session" tile. Arrow buttons and the arrow keys move it. A card opens the entry's own page, where it is read, edited and deleted.
+- **Hours.** The head counts journal hours plus Hackatime time on the projects chosen for this one. Figures that did not come from a live connection say "sample data".
+- **Edit.** Its own view at `?tab=settings`: details, Hackatime projects (search and tick), cover, collaborators, visibility, delete, in one column.
+- **Lock.** Hackatime projects cannot change while the project is submitted or approved, and none can be removed once it has approved hours.

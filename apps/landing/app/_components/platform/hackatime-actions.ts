@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { databaseConfigured } from "@/lib/platform/db";
-import { manualRefresh } from "@/lib/platform/hackatime/data";
+import { admissionRefusal } from "@/lib/platform/eligibility-gate";
+import type { FormState } from "@/lib/platform/actions";
+import { manualRefresh, setProjectHackatime } from "@/lib/platform/hackatime/data";
 import { hackatimeLinkEnabled, hackatimeOAuthConfig } from "@/lib/platform/hackatime/oauth";
-import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
+import { canWriteAsViewer, readViewer, requireWritableViewer } from "@/lib/platform/session";
 
 export type HackatimeActionResult =
   | { ok: true }
@@ -25,4 +27,18 @@ export async function refreshHackatimeAction(): Promise<HackatimeActionResult> {
   }
   revalidatePath("/dashboard/projects/new");
   return { ok: true };
+}
+
+export async function setProjectHackatimeAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const viewer = await requireWritableViewer();
+  const notAdmitted = await admissionRefusal(viewer);
+  if (notAdmitted) return { status: "error", message: notAdmitted };
+  const projectId = String(formData.get("projectId") ?? "");
+  const names = formData.getAll("hackatimeProjectName").filter((value): value is string => typeof value === "string");
+  const result = await setProjectHackatime(viewer.id, projectId, names);
+  if (!result.ok) {
+    return { status: "error", message: result.code === "locked" ? "That can't change while this project is submitted or approved." : "LOADOUT couldn't save that. Refresh the page and try again." };
+  }
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  return { status: "saved", message: "Saved." };
 }

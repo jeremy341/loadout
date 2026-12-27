@@ -261,7 +261,8 @@ test("photos upload, need a description, show on the public entry, and delete", 
 
   // Delete: the owner removes the photo on the edit page; the file is gone and the public entry no longer shows it.
   await page.goto(`/dashboard/projects/${id}`);
-  await page.getByTestId("journal-entry").getByRole("link", { name: /^Edit entry/ }).click();
+  await page.getByTestId("journal-entry").getByRole("link").click();
+  await page.getByRole("link", { name: /^Edit entry/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Edit journal entry" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId("photo-list").locator("li")).toHaveCount(1);
   await page.getByRole("button", { name: "Remove photo 1" }).click();
@@ -285,6 +286,7 @@ test("a cover uploads, shows on the project and the public page, and can be remo
   await createTestProject(page, name);
   const id = await projectId(page);
 
+  await openProjectTab(page, "settings");
   test.skip((await page.getByTestId("cover-upload").count()) === 0, "cover uploads are off here (LOADOUT_UPLOADS is not true)");
   const cover = page.getByTestId("cover-upload");
   await expect(cover.getByRole("button", { name: "Upload a cover" })).toBeVisible();
@@ -299,6 +301,7 @@ test("a cover uploads, shows on the project and the public page, and can be remo
   await expect(page.locator(".pf-spp-cover").getByRole("img", { name: `Cover of ${name}` })).toBeVisible();
 
   await page.goto(`/dashboard/projects/${id}`);
+  await openProjectTab(page, "settings");
   await page.getByRole("button", { name: "Remove cover" }).click();
   await expect(page.getByTestId("cover-upload").getByRole("button", { name: "Upload a cover" })).toBeVisible({ timeout: 15000 });
   await deleteProject(page, name);
@@ -513,7 +516,7 @@ test("the writer takes optional hours from none up to a hundred", async ({ page 
     await expect(page.getByText("needs at least one Lapse recording", { exact: false })).toHaveCount(0);
     await page.getByRole("button", { name: "Save journal entry" }).click();
     await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
-    await expect(page.getByTestId("journal-entry")).toContainText("12 hours logged");
+    await expect(page.getByTestId("journal-entry")).toContainText("12 H");
   } finally {
     await cleanupProject(name);
   }

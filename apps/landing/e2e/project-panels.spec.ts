@@ -4,55 +4,43 @@ import { expect, test } from "@playwright/test";
 const PROJECT = "/dashboard/projects/seed-cable-tidy";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-test("the owner project shows its ship checklist and supporting facts, and fits the checked widths", async ({ page }) => {
+test("the owner project shows its ship controls and links, and fits the checked widths", async ({ page }) => {
   for (const width of [320, 390, 700, 900, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(PROJECT);
     await expect(page.getByRole("heading", { level: 1, name: "Cable Tidy" })).toBeVisible({ timeout: 30000 });
     await expect(page.getByRole("heading", { level: 2, name: "Project sections" })).toBeVisible();
-    for (const title of ["Description", "Project stats", "Project links", "Project progress", "Ship checklist", "Track level", "Tool slots", "Collaborators", "Next step"]) {
-      await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
+    for (const title of ["Description", "Journal"]) {
+      await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeAttached();
     }
-    // Under 1100px the checklist comes before the tabs; from there it sits beside them.
-    const [card, tabs] = await Promise.all([page.getByRole("region", { name: "Ship checklist" }).boundingBox(), page.getByRole("tablist", { name: "Project sections" }).boundingBox()]);
-    if (width < 1100) expect(card!.y + card!.height, `checklist above the tabs at ${width}px`).toBeLessThanOrEqual(tabs!.y);
-    else expect(card!.x, `checklist beside the tabs at ${width}px`).toBeGreaterThan(tabs!.x + tabs!.width);
+    // The picture and the title lead, the links row comes next, then the tabs.
+    const [row, tabs] = await Promise.all([page.locator(".pf-show-row").boundingBox(), page.getByRole("tablist", { name: "Project sections" }).boundingBox()]);
+    expect(row!.y + row!.height, `links above the tabs at ${width}px`).toBeLessThanOrEqual(tabs!.y);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(0);
   }
 });
 
-// Read only: it follows links and changes tabs, and sends nothing.
-test("the next step has at most one filled control for the state, and a tab link takes focus to its tab", async ({ page }) => {
+// Read only: it follows links, and sends nothing.
+test("the header has one filled button, and Edit opens its own page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const next = page.locator(".pf-op-next");
-  const filled = next.locator('[data-variant="primary"]');
+  const actions = page.locator("#ship");
+  const filled = actions.locator('[data-variant="primary"]');
 
-  // A draft that is first blocked by its short description: the next step opens Settings, and the journal stays one press away.
-  await page.goto("/dashboard/projects/seed-draft-radio", { waitUntil: "networkidle" });
-  await expect(filled).toHaveText("Edit project details", { timeout: 30000 });
-  await expect(next.getByRole("link", { name: "New journal entry" })).toBeVisible();
-  // The ship checklist names what is still to pack, the same blocker the next step names first.
-  await expect(page.getByRole("list", { name: "Still to pack" }).getByRole("listitem").filter({ hasText: "Description written" })).toHaveCount(1);
-  // The checklist adds no second filled control; the one stays in the next step.
-  await expect(page.locator('.pf-ship-card [data-variant="primary"]')).toHaveCount(0);
-  await filled.click();
-  await expect(page.getByRole("tab", { name: "Settings" })).toBeFocused();
-  await expect(page.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/\?tab=settings$/);
-
-  // A project whose journal still blocks the ship: the journal is the next step.
-  await page.goto("/dashboard/projects/seed-mini-router");
+  // Something still blocks the ship: the journal is the filled button and Ship says how much is left.
+  await page.goto("/dashboard/projects/seed-mini-router", { waitUntil: "networkidle" });
   await expect(filled).toHaveText("New journal entry", { timeout: 30000 });
+  await expect(actions.getByRole("link", { name: /^Ship · \d+ left$/ })).toBeVisible();
+  await actions.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\?tab=settings$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Edit project" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("region", { name: "Hackatime projects" })).toBeVisible();
 
-  // An approved project has nothing to push: no filled control and no journal link.
+  // An approved project has nothing to push: no filled button and no journal link.
   await page.goto("/dashboard/projects/seed-cable-tidy");
   await expect(page.getByRole("link", { name: "View ship status" })).toBeVisible({ timeout: 30000 });
   await expect(filled).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New journal entry" })).toHaveCount(0);
-  // A shipped project has nothing left to pack.
-  await expect(page.getByTestId("project-requirements-summary")).toHaveText("Packed and shipped.");
-  await expect(page.getByRole("list", { name: "Still to pack" })).toHaveCount(0);
 });
 
 for (const theme of ["dark", "light"] as const) {

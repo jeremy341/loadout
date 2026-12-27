@@ -11,7 +11,7 @@ import { deleteJournalEntry } from "@/lib/platform/journal-actions";
 const idle: FormState = { status: "idle" };
 
 // Delete one entry after a confirm in the one dialog. The server checks the owner and that the journal is still open.
-export function DeleteJournalEntry({ id, title }: Readonly<{ id: string; title: string }>) {
+export function DeleteJournalEntry({ id, title, after }: Readonly<{ id: string; title: string; after?: string }>) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -26,6 +26,8 @@ export function DeleteJournalEntry({ id, title }: Readonly<{ id: string; title: 
       const result = await deleteJournalEntry(idle, data);
       setOpen(false);
       if (result.status === "error") setMessage(result.message);
+      // On the entry's own page there is nothing left to refresh, so it goes back to `after`.
+      else if (after) router.push(after);
       else router.refresh();
     });
   }

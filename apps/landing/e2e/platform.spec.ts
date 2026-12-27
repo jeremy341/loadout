@@ -402,7 +402,7 @@ async function openFirstProject(page: Page) {
   }
   // The oldest project: the edit and delete test works on a new one in parallel, so this one is never deleted under us.
   await cards.last().click();
-  await expect(page.getByRole("link", { name: "Back to projects" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("link", { name: "← Projects" })).toBeVisible({ timeout: 30000 });
   // The title arrives with the page's metadata, a moment after the content; axe flags a missing title if it runs first.
   await expect(page).toHaveTitle("Project - LOADOUT");
 }
@@ -433,6 +433,7 @@ test("a builder can edit a project and then delete it", async ({ page }) => {
   // Edit in the Settings tab: new name, a description and the Tools track. There is no Edit project dialog any more.
   await expect(page.getByRole("button", { name: "Edit project" })).toHaveCount(0);
   await saveProjectSettings(page, { name: renamed, description: "A short note.", track: "Tools" });
+  await openProjectTab(page, "journal");
   await expect(page.getByRole("heading", { level: 1, name: renamed })).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".pf-op-desc")).toHaveText("A short note.");
   await expect(page.locator(".pf-column-tag")).toHaveText("Tools");

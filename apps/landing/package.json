@@ -16,7 +16,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
-    "db:seed:local": "bun run scripts/seed-local-accounts.ts"
+    "db:seed:local": "bun run scripts/seed-local-accounts.ts",
+    "db:seed:hackatime": "bun run scripts/seed-local-hackatime.ts"
   },
   "dependencies": {
     "@hackclub/icons": "^0.2.2",

@@ -45,6 +45,16 @@ async function deleteOwnProject(page: Page, id: string, name: string) {
   await expect(page).toHaveURL(/\/dashboard\/projects$/, { timeout: 15000 });
 }
 
+// Opens the only entry's page, counts its owner controls, and comes back to the project.
+async function expectEntryControls(page: Page, count: number) {
+  const project = page.url();
+  await page.getByTestId("journal-entry").getByRole("link").click();
+  await expect(page.getByTestId("journal-entry-full")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(count);
+  await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(count);
+  await page.goto(project);
+}
+
 test("a builder adds a journal entry, sees the hours, is told off for too many hours, and deletes it", async ({ page }) => {
   test.setTimeout(120000);
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
@@ -52,7 +62,6 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   await createProject(page, name);
 
   await expect(page.getByRole("heading", { level: 2, name: "Journal" })).toBeVisible();
-  await expect(page.getByText("No journal entries yet.")).toBeVisible();
   await expect(page.getByTestId("journal-total")).toHaveText("0 entries, 0 hours logged");
 
   // The writer is a full page, not a dialog.
@@ -85,22 +94,23 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   const entry = page.getByTestId("journal-entry");
   await expect(entry).toHaveCount(1);
   await expect(entry.getByRole("heading", { level: 3, name: "Wired the first board" })).toBeVisible();
-  await expect(entry).toContainText("2.5 hours logged");
+  await expect(entry).toContainText("2.5 H");
+  // The card opens the entry's own page, which holds the whole text and the owner's controls.
+  const projectPage = page.url();
+  await entry.getByRole("link").click();
+  await expect(page).toHaveURL(/\/journal\/[^/]+$/, { timeout: 30000 });
+  const full = page.getByTestId("journal-entry-full");
+  await expect(full).toContainText("2.5 hours logged", { timeout: 30000 });
   // Markdown is rendered, raw HTML is not: the tag shows as typed and is never an element, and a script link has no address.
-  await expect(entry.locator("strong")).toHaveText("header");
-  await expect(entry).toContainText("<b>not bold</b>");
-  await expect(entry.locator("b")).toHaveCount(0);
-  await expect(entry.locator("a[href^='javascript']")).toHaveCount(0);
-  // The Stasis entry header: who, hours and date; the timeline ends with the project start.
-  await expect(entry.locator(".pf-spp-entry-head")).toContainText("added to the journal");
-  await expect(entry.locator(".pf-spp-entry-head time")).toBeVisible();
-  await expect(page.getByTestId("journal-total")).toHaveText("1 entry, 2.5 hours logged");
-  // The ship checklist sits beside the journal and counts what is left.
-  await expect(page.getByTestId("project-requirements-summary")).toBeVisible();
-  await expect(page.getByTestId("journal-entry-started")).toContainText("started this project");
+  await expect(full.locator("strong")).toHaveText("header");
+  await expect(full).toContainText("<b>not bold</b>");
+  await expect(full.locator("b")).toHaveCount(0);
+  await expect(full.locator("a[href^='javascript']")).toHaveCount(0);
+  await expect(full.locator(".pf-spp-entry-head")).toContainText("added to the journal");
+  await expect(full.locator(".pf-spp-entry-head time")).toBeVisible();
 
   // Edit: the owner changes the title and the text, and the entry shows the new words.
-  await entry.getByRole("link", { name: /^Edit entry/ }).click();
+  await full.getByRole("link", { name: /^Edit entry/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Edit journal entry" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByLabel("Title")).toHaveValue("Wired the first board");
   await expect(page.getByLabel("Hours", { exact: true })).toHaveValue("2");
@@ -114,20 +124,23 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+$/, { timeout: 15000 });
   await expect(page.getByTestId("journal-entry").getByRole("heading", { level: 3, name: "Wired the second board" })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByTestId("journal-entry").locator("em")).toHaveText("every");
+  await expect(page.getByTestId("journal-total")).toHaveText("1 entry, 2.5 hours logged");
+  await page.getByTestId("journal-entry").getByRole("link").click();
+  await expect(full.locator("em")).toHaveText("every", { timeout: 30000 });
 
   // The public page shows the same entry, with no owner buttons and no Ore.
-  await page.goto(page.url().replace("/dashboard/projects/", "/dashboard/explore/").split("?")[0]);
+  await page.goto(projectPage.replace("/dashboard/projects/", "/dashboard/explore/").split("?")[0]);
   const visitor = page.getByTestId("journal-entry");
   await expect(visitor).toHaveCount(1);
   await expect(visitor.getByRole("heading", { level: 3, name: "Wired the second board" })).toBeVisible();
   await expect(visitor.getByRole("button")).toHaveCount(0);
   await expect(page.locator(".pf-spp-facts")).toContainText("Not connected");
   await expect(page.locator(".pf-spp").getByText(/\bOre\b/)).toHaveCount(0);
-  await page.goto(page.url().replace("/dashboard/explore/", "/dashboard/projects/"));
+  await page.goto(projectPage);
+  await entry.getByRole("link").click();
 
-  // Delete: the confirm modal is accepted.
-  await entry.getByRole("button", { name: /^Delete entry/ }).click();
+  // Delete: the confirm modal is accepted, and the page goes back to the project.
+  await full.getByRole("button", { name: /^Delete entry/ }).click();
   await page.getByRole("dialog", { name: "Delete entry" }).getByRole("button", { name: "Delete it" }).click();
   await expect(page.getByTestId("journal-entry")).toHaveCount(0, { timeout: 15000 });
   await expect(page.getByTestId("journal-total")).toHaveText("0 entries, 0 hours logged");
@@ -165,13 +178,11 @@ test("a new project has an empty journal with a write-first link and no entry co
     await openProjectTab(page, "journal");
     await expect(page.getByRole("heading", { level: 2, name: "Journal" })).toBeVisible();
     await expect(page.getByTestId("journal-total")).toHaveText("0 entries, 0 hours logged");
-    await expect(page.getByText("No journal entries yet.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Write the first entry" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "+ Log a session" })).toBeVisible();
     await expect(page.getByRole("link", { name: "New journal entry" }).first()).toBeVisible();
     await expect(page.getByTestId("journal-entry")).toHaveCount(0);
-    // The timeline still ends at the project start, and the ship checklist says what is missing.
-    await expect(page.getByTestId("journal-entry-started")).toBeVisible();
-    await expect(page.getByTestId("project-requirements-summary")).toBeVisible();
+    // Ship says how much is missing.
+    await expect(page.locator("#ship").getByRole("link", { name: /^Ship · \d+ left$/ })).toBeVisible();
     // With no entry there is nothing to edit or delete, and no locked note on a draft.
     await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(0);
@@ -201,15 +212,12 @@ test("several entries add up, show newest first and each keep their owner contro
     await expect(page.getByTestId("journal-total")).toHaveText("3 entries, 6 hours logged");
     for (const [index, entry] of added.entries()) {
       await expect(entries.getByRole("heading", { level: 3, name: entry.title })).toBeVisible();
-      await expect(entries.nth(index)).toContainText("added to the journal");
+      await expect(entries.nth(index)).toContainText(" H");
     }
-    // Newest first: the last entry written is the first card, and the start marker stays at the end of the timeline.
+    // Newest first: the last entry written is the first card.
     await expect(entries.first().getByRole("heading", { level: 3 })).toHaveText(added[added.length - 1].title);
-    await expect(page.locator(".pf-spp-items > li").last()).toHaveAttribute("data-testid", "journal-entry-started");
-    // Every entry has its own Edit and Delete; the empty state is gone.
-    await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(added.length);
-    await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(added.length);
-    await expect(page.getByText("No journal entries yet.")).toHaveCount(0);
+    // Every card leads to its own page.
+    await expect(entries.getByRole("link")).toHaveCount(added.length);
 
     // The public page mirrors all the entries but has no owner buttons and no Ore.
     await page.goto(`/dashboard/explore/${id}`);
@@ -284,8 +292,7 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await expect(page.getByTestId("journal-entry")).toHaveCount(1);
     await expect(page.getByTestId("journal-total")).toHaveText("1 entry, 1 hour logged");
     await expect(page.getByRole("link", { name: "New journal entry" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(1);
-    await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(1);
+    await expectEntryControls(page, 1);
 
     await openShipPage(page);
     const review = page.getByRole("button", { name: "Review submission" });
@@ -307,8 +314,7 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await expect(page.getByTestId("journal-entry")).toHaveCount(1);
     await expect(page.getByTestId("journal-total")).toHaveText("1 entry, 1 hour logged");
     await expect(page.getByRole("link", { name: "New journal entry" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(0);
+    await expectEntryControls(page, 0);
 
     // Taking it back while nobody has picked it up reopens the same controls on the same entry.
     await openShipPage(page);
@@ -318,8 +324,7 @@ test("shipping locks the draft journal controls and taking it back opens them ag
     await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "draft", { timeout: 15000 });
     await openProjectTab(page, "journal");
     await expect(page.getByRole("link", { name: "New journal entry" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(1);
-    await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(1);
+    await expectEntryControls(page, 1);
   } finally {
     await deleteOwnProject(page, id, name);
   }

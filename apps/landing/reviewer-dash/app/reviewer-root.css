@@ -240,6 +240,29 @@ body :where(.reviewer-root) :is(h1, h2, h3, p) {
   border-radius: calc(22px + var(--s-1));
 }
 
+/* A phone gets one row that scrolls sideways. The More list is then a sheet at the foot of the screen, outside the scrolling strip
+   that would cut it off. */
+@media (max-width: 639.98px) {
+  .hc-tabs.hc-tabs-wrap.rv-review-tabs {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    border-radius: var(--r-pill);
+  }
+  .hc-tabs.rv-review-tabs .hc-tab,
+  .hc-tabs.rv-review-tabs .rv-more {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .rv-review-tabs .hc-select-menu.rv-more-menu {
+    position: fixed;
+    top: auto;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    left: 16px;
+  }
+}
+
 /* The More button and its list of links (ReviewTabs.tsx). */
 .rv-more {
   position: relative;

@@ -1,7 +1,8 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
-import { listProjects, collaboratorsByProject } from "@/reviewer-dash/lib/db";
-import { builderNameFor, canReadReviewEvidence, redactBuilderUser } from "@/reviewer-dash/lib/reviewAccess";
+import { collaboratorsByProject } from "@/reviewer-dash/lib/db";
+import { pageProjects } from "@/reviewer-dash/lib/projectPage";
+import { builderNameFor, redactBuilderUser } from "@/reviewer-dash/lib/reviewAccess";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { BeaconBadge, TrackBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
 import type { Track } from "@/lib/platform/progress";
@@ -41,28 +42,11 @@ export default async function ProjectsPage({
   const isAdmin = can(access, "owner");
   const { q, view, page, ok, error, status = "", track = "" } = await searchParams;
   const archived = view === "archived";
-  // Legal names are for owners/final reviewers only (lib/reviewAccess.ts),
-  // stripped here before anything renders.
-  const readable = (
-    await listProjects(q, {
-      archived,
-      includeArchived: !archived && isAdmin,
-      // Every match, so the count and the last page are true; the page is cut below.
-      limit: Number.POSITIVE_INFINITY,
-    })
-  )
-    // Added for the role model (R roles): the list shows what the detail page would open (the viewer's queue).
-    .filter((p) => canReadReviewEvidence(access, p))
-    .map((p) => ({ ...p, users: redactBuilderUser(access, p.users) }));
-  // The menus offer only what the list holds.
-  const statuses = [...new Set(readable.map((p) => p.status))].sort();
-  const tracks = [...new Set(readable.flatMap((p) => (p.track ? [p.track] : [])))].sort();
-  const projects = readable.filter((p) => (!status || p.status === status) && (!track || p.track === track));
-  const total = projects.length;
-  const pages = Math.max(1, Math.ceil(total / PER));
-  const cur = Math.min(Math.max(parseInt(page ?? "1", 10) || 1, 1), pages);
-  const start = (cur - 1) * PER;
-  const visible = projects.slice(start, start + PER);
+  // Added for the role model (R roles): the list shows what the detail page would open (the viewer's queue).
+  const found = await pageProjects(access, { q, archived, includeArchived: !archived && isAdmin, status, track, page, per: PER });
+  const { statuses, tracks, total, page: cur, pages: totalPages, skip: start } = found;
+  // Legal names are for owners/final reviewers only (lib/reviewAccess.ts), stripped here before anything renders.
+  const visible = found.rows.map((p) => ({ ...p, users: redactBuilderUser(access, p.users) }));
   const qp = (n: number) => {
     const params = new URLSearchParams();
     if (archived) params.set("view", "archived");
@@ -187,7 +171,7 @@ export default async function ProjectsPage({
               </tr>
             );
           })}
-          {projects.length === 0 && (
+          {total === 0 && (
             <EmptyRow colSpan={headers.length} title="No projects found" icon="search">
               Try a different search.
             </EmptyRow>
@@ -200,7 +184,7 @@ export default async function ProjectsPage({
           Showing {start + 1} to {Math.min(start + PER, total)} of {total}
         </p>
       )}
-      <Pagination page={cur} totalPages={pages} hrefFor={qp} />
+      <Pagination page={cur} totalPages={totalPages} hrefFor={qp} />
     </div>
   );
 }

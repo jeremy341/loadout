@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
 import { listReviewAudits, type ReviewAuditRow } from "@/reviewer-dash/lib/db";
+import { pageReviewAudits } from "@/reviewer-dash/lib/auditPage";
 import { Badge, Card, CardHeader, EmptyRow, FilterBar, Muted, Table, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
 import { AuditBuilder, AuditProject, AuditReviewer } from "../AuditCells";
 import { QueuePagination } from "../QueuePagination";
 import { ReviewLogViews } from "../ReviewLogViews";
 import { checkStatus, formatDuration, hoursLine, noteToBuilder, verdictBadge } from "../audit-view";
 import { showsChecks } from "@/reviewer-dash/lib/reviewStats";
-import { paginate, queryValue, type Query } from "../queue-view";
+import { pageOf, paginate, queryValue, type Query } from "../queue-view";
 import { reviewerPlayerIds } from "../reviewerLinks";
 
 export const metadata = { title: "Review log" };
@@ -42,17 +43,32 @@ function LogRow({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> })
   );
 }
 
+// Without a search the database reads one page. A search matches names that are worked out from several tables, so it reads the lot.
+async function logPage(q: string, params: Query, realNames: boolean) {
+  if (!q) {
+    let pagination = pageOf(0, params);
+    const read = await pageReviewAudits({
+      range: (total) => {
+        pagination = pageOf(total, params);
+        return { skip: pagination.start ? pagination.start - 1 : 0, take: pagination.size };
+      },
+    });
+    return { pagination: { ...pagination, rows: read.rows }, found: read.total };
+  }
+  const wanted = q.toLowerCase();
+  const audits = await listReviewAudits(Infinity, undefined, { realNames });
+  const matching = audits.filter((audit) => [audit.reviewer, audit.project_name, audit.player_name, `#${audit.project_id}`].some((text) => text?.toLowerCase().includes(wanted)));
+  return { pagination: paginate(matching, params), found: matching.length };
+}
+
 export default async function ReviewerLogPage({ searchParams }: { searchParams: Promise<Query> }) {
   const access = await requirePage("reviewer");
   await requireGuidelinesAck(access);
   if (!access.isOwner) redirect("/review");
 
-  const audits = await listReviewAudits(Infinity, undefined, { realNames: canSeeBuilderPII(access) });
   const params = await searchParams;
   const q = (queryValue(params.q) ?? "").trim();
-  const wanted = q.toLowerCase();
-  const found = wanted ? audits.filter((audit) => [audit.reviewer, audit.project_name, audit.player_name, `#${audit.project_id}`].some((text) => text?.toLowerCase().includes(wanted))) : audits;
-  const pagination = paginate(found, params);
+  const { pagination, found } = await logPage(q, params, canSeeBuilderPII(access));
   const ids = await reviewerPlayerIds(pagination.rows.map((audit) => audit.reviewer));
 
   return (
@@ -63,11 +79,11 @@ export default async function ReviewerLogPage({ searchParams }: { searchParams: 
       </p>
       <FilterBar q={q} placeholder="Search by reviewer, project or builder" />
       <Card padding="flush">
-        <CardHeader title="Verdicts" icon="history" count={found.length} />
+        <CardHeader title="Verdicts" icon="history" count={found} />
         <div className="stk">
           <Table headers={["Verdict", "Reviewer", "Project", "Checks", "When"]}>
             {pagination.rows.map((row) => <LogRow key={row.id} row={row} ids={ids} />)}
-            {found.length === 0 && <EmptyRow colSpan={5} title={q ? "No verdict matches" : "No verdicts yet"} icon="history" />}
+            {found === 0 && <EmptyRow colSpan={5} title={q ? "No verdict matches" : "No verdicts yet"} icon="history" />}
           </Table>
         </div>
       </Card>

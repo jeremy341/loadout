@@ -36,7 +36,7 @@ type ReviewerRow = BudgetData["reviewers"][number];
 
 function ReviewerTable({ rows, label }: { rows: ReviewerRow[]; label: string }) {
   return (
-    <div className="stk">
+    <div className="stk bud-reviewers">
       <div className="hc-table-wrap" role="region" aria-label={label} tabIndex={0}>
         <table className="hc-table">
           <thead><tr>{["Reviewer", "Still owed", "Paid", "Earned"].map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
@@ -132,6 +132,11 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
       <div className="ps-two">
       <Card className="bud-fund min-w-0">
         <CardHeader title="Expected funding" action={<span className="hc-caption">Estimate, not cash received</span>} />
+        {/* Folded on a phone only; a wide screen always shows it (budget.css). */}
+        <details className="hc-details bud-fold">
+          <summary>Funding detail</summary>
+        </details>
+        <div className="bud-extra">
         <p className="bud-say">
           {hoursText(funding.hours)} approved {funding.hours === 1 ? "hour" : "hours"} × {formatUsd(UNIFIED_FUNDING_CENTS_PER_HOUR)}, once shipped to Unified.
         </p>
@@ -143,6 +148,7 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
             { name: "Past order items", value: funding.pastOrderCents, color: "var(--ps-hardware)", note: "Before discounts, not actual spend." },
           ].map((bar) => ({ ...bar, label: formatUsd(bar.value), tip: { title: bar.name, value: formatUsd(bar.value), note: bar.note } }))}
         />
+        </div>
         <dl className="bud-result">
           <dt>Estimated left<span>Funding less both costs. Not a balance.</span></dt>
           <dd>{formatUsd(funding.leftCents)}</dd>
@@ -156,8 +162,8 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
             { label: "Cash in the bank", cents: ledger?.balanceCents ?? null },
             { label: "Money in", cents: ledger?.incomingCents ?? null },
             { label: "Money out", cents: ledger?.outgoingCents ?? null },
-          ].map((item) => (
-            <div key={item.label}>
+          ].map((item, index) => (
+            <div key={item.label} className={index > 0 ? "bud-extra" : undefined}>
               <dt>{item.label}</dt>
               <dd className={item.cents === null ? "bud-none" : undefined}>{item.cents === null ? missing : formatUsd(item.cents)}</dd>
             </div>
@@ -168,6 +174,10 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
             <dd className="bud-how">{ledger && remaining === null ? "The ledger does not match the balance, or is old" : "Cash less what we may still pay"}</dd>
           </div>
         </dl>
+        <details className="hc-details bud-fold">
+          <summary>Cash detail</summary>
+        </details>
+        <div className="bud-extra">
         <h3 className="bud-subhead">Where cash has gone</h3>
         {!ledger ? (
           <p className="hc-muted ps-empty">{missing}.</p>
@@ -185,6 +195,7 @@ export function BudgetView({ data, cash, children }: { data: BudgetData; cash: C
             }))}
           />
         )}
+        </div>
       </Card>
       </div>
 

@@ -41,7 +41,7 @@ test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
     await expect(page).toHaveTitle(/LOADOUT Review/);
-    for (const name of [/^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
+    for (const name of [/^My desk/, /^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
     const more = page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "More" });
@@ -95,13 +95,12 @@ test.describe("the queue", () => {
     const type = menu.getByRole("group", { name: "Project type" });
     await menu.locator("> summary").click();
     const expected = Number((await type.locator("label", { hasText: "Games" }).textContent())!.replace(/\D/g, ""));
+    // A single choice applies as it is picked.
     await type.getByRole("radio", { name: /^Games/ }).check();
-    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=games/);
     await expect(page.locator(SHIP_LINKS)).toHaveCount(expected);
     await menu.locator("> summary").click();
     await type.getByRole("radio", { name: /^All types/ }).check();
-    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=all/);
   });
 });

@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 export type FilterOption = { key: string; label: string };
 
 // One filter on the order list: a button on the search row that opens its choices. Only one is open at a time (the shared name).
-// Nothing changes until Apply, so several choices are made in one go. It works without JavaScript; Clear and Escape need it.
+// A single choice applies as it is picked. Several choices wait for Apply, so they are made in one go. A single choice keeps an Apply
+// that shows on keyboard focus: arrow keys move through radios without applying. It works without JavaScript; Clear and Escape need it.
 export function FilterMenu({ label, summary, multiple = false, children }: { label: string; summary: string; multiple?: boolean; children: ReactNode }) {
   return (
     <details
@@ -23,7 +24,7 @@ export function FilterMenu({ label, summary, multiple = false, children }: { lab
       <fieldset className="fd-menu-panel">
         <legend className="sr-only">{label}</legend>
         {children}
-        <div className="fd-menu-actions">
+        <div className={multiple ? "fd-menu-actions" : "fd-menu-actions fd-apply-focus"}>
           <button type="submit" className="hc-btn" data-variant="primary" data-size="sm">Apply</button>
           {multiple ? (
             <button
@@ -43,9 +44,24 @@ export function FilterMenu({ label, summary, multiple = false, children }: { lab
 }
 
 export function FilterOptions({ name, options, selected, multiple = false }: { name: string; options: readonly FilterOption[]; selected: readonly string[]; multiple?: boolean }) {
+  // True while an arrow key is down: it picks the next radio on the way past, which is not yet a choice.
+  const arrowing = useRef(false);
+  const pick = multiple
+    ? {}
+    : {
+        onKeyDown: (event: { key: string }) => {
+          arrowing.current = event.key.startsWith("Arrow");
+        },
+        onKeyUp: () => {
+          arrowing.current = false;
+        },
+        onChange: (event: { currentTarget: HTMLInputElement }) => {
+          if (!arrowing.current) event.currentTarget.form?.requestSubmit();
+        },
+      };
   return options.map((option) => (
     <label key={option.key} className="hc-check fd-menu-option">
-      <input type={multiple ? "checkbox" : "radio"} name={name} value={option.key} defaultChecked={selected.includes(option.key)} />
+      <input type={multiple ? "checkbox" : "radio"} name={name} value={option.key} defaultChecked={selected.includes(option.key)} {...pick} />
       {option.label}
     </label>
   ));

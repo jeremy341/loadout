@@ -214,3 +214,23 @@ export const markGrantsSent = guardedAction("fulfilment.mark_grants_sent", "owne
   const skipped = result.skipped ? ` ${result.skipped} skipped: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}.` : "";
   return { status: "saved", message: `Marked ${result.sent} as sent.${skipped}` };
 });
+
+// ---- Claiming several from the list ----
+
+// Each ticked order goes through the single claim above, so the role check, the own-order rule and the audit rows are the same.
+export const claimDeskOrders = guardedAction("fulfilment.claim_many", "fulfiller", async (_access, _prev: FormState, formData: FormData): Promise<FormState> => {
+  const picked = [...new Set(formData.getAll("pick").map(String))].slice(0, 100);
+  if (picked.length === 0) return { status: "error", message: "Tick the orders to claim first." };
+  let claimed = 0;
+  const refused: string[] = [];
+  for (const pick of picked) {
+    const [kind, order = ""] = pick.split(":");
+    const one = new FormData();
+    one.set("order", order);
+    const outcome = await (kind === "custom" ? claimCustomDeskOrder : claimDeskOrder)({ status: "idle" }, one);
+    if (outcome.status === "saved") claimed += 1;
+    else if (outcome.status === "error") refused.push(`${kind === "custom" ? "Custom order" : order}: ${outcome.message}`);
+  }
+  const done = `Claimed ${claimed} ${claimed === 1 ? "order" : "orders"}.`;
+  return refused.length === 0 ? { status: "saved", message: done } : { status: "error", message: `${done} Not claimed: ${refused.join(" ")}` };
+});

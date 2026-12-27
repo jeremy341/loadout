@@ -19,7 +19,7 @@
 //
 // Builder redaction: this payload is reviewer-only. Owner fields are id, displayName and birthday (the age flag); no email and no
 // slack id. A builder sees only their own reviewNote and reviewReason through the builder pages and api-v1 (privacy.ts).
-import type { Prisma } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { db } from "./db";
 import { shelvedOf } from "./project-shelf";
 import { REVIEW_AUDIT_PREFIX } from "./audit";
@@ -331,6 +331,31 @@ export async function pendingOreFor(projectId: string): Promise<number> {
 
 export type ShipAudit = { id: string; projectId: string; actorId: string; action: string; reason: string; after: Record<string, unknown>; createdAt: Date };
 
+// One page of the verdict history, newest first, and how many rows there are in all. A row's verdict is `after.verdict`, or what
+// `actionVerdicts` says for its action; only rows with a verdict in `verdicts` and a project that still exists are counted, so the
+// total matches the rows the desk can show. `actorIds` keeps it to those people.
+export async function pageShipAuditRows(filter: {
+  actions: readonly string[];
+  actionVerdicts: Readonly<Record<string, string>>;
+  verdicts: readonly string[];
+  actorIds?: readonly string[];
+  range: (total: number) => { skip: number; take: number };
+}): Promise<{ rows: ShipAudit[]; total: number }> {
+  const byAction = Prisma.join(Object.entries(filter.actionVerdicts).map(([action, verdict]) => Prisma.sql`WHEN ${action} THEN ${verdict}`), " ");
+  const actor = filter.actorIds ? Prisma.sql`AND a."actorId" IN (${Prisma.join([...filter.actorIds])})` : Prisma.empty;
+  const from = Prisma.sql`FROM "AuditEvent" a JOIN "Project" p ON p."id" = a."targetId"
+    WHERE a."targetType" = 'project' AND a."action" IN (${Prisma.join([...filter.actions])})
+    AND (CASE a."action" ${byAction} ELSE a."after"->>'verdict' END) IN (${Prisma.join([...filter.verdicts])}) ${actor}`;
+  const [{ total }] = await db().$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${from}`;
+  const { skip, take } = filter.range(total);
+  if (take <= 0) return { rows: [], total };
+  const ids = await db().$queryRaw<{ id: string }[]>`SELECT a."id" ${from} ORDER BY a."createdAt" DESC, a."id" DESC LIMIT ${take} OFFSET ${skip}`;
+  const rows = await db().auditEvent.findMany({ where: { id: { in: ids.map((row) => row.id) } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  return { rows: rows.map(toShipAudit), total };
+}
+
+const toShipAudit = (row: Prisma.AuditEventGetPayload<object>): ShipAudit => ({ id: row.id, projectId: row.targetId, actorId: row.actorId, action: row.action, reason: row.reason, after: (row.after as Record<string, unknown> | null) ?? {}, createdAt: row.createdAt });
+
 // The history rows. `actions` narrows to the rows that are wanted (verdicts, notes): claims and five-minute heartbeats are
 // "review." rows too and would otherwise crowd the real history out of any limit. No limit unless one is asked for.
 export async function listShipAudits(filter: { projectId?: string; actions?: readonly string[]; limit?: number } = {}): Promise<ShipAudit[]> {
@@ -343,7 +368,7 @@ export async function listShipAudits(filter: { projectId?: string; actions?: rea
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     ...(filter.limit ? { take: filter.limit } : {}),
   });
-  return rows.map((row) => ({ id: row.id, projectId: row.targetId, actorId: row.actorId, action: row.action, reason: row.reason, after: (row.after as Record<string, unknown> | null) ?? {}, createdAt: row.createdAt }));
+  return rows.map(toShipAudit);
 }
 
 // Who and what an audit row is about, for any project: an unshipped one is a draft again and no longer on the desk.

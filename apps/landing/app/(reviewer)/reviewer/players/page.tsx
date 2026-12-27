@@ -110,9 +110,9 @@ export default async function PlayersPage({
 
         <div>
           <Card padding="flush">
-            {/* On a phone the Projects and Joined columns drop out, so Builder, Violations and Status fit without sideways scrolling. */}
-            <div className="max-sm:[&_td:nth-child(3)]:hidden max-sm:[&_td:nth-child(6)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(6)]:hidden">
-            <Table headers={[<SelectAllBox key="all" />, "Builder", "Projects", "Violations", "Status", "Joined"]}>
+            {/* On a phone the Projects and Joined columns drop out, so Builder and Violations fit without sideways scrolling. */}
+            <div className="max-sm:[&_td:nth-child(3)]:hidden max-sm:[&_td:nth-child(5)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(5)]:hidden">
+            <Table headers={[<SelectAllBox key="all" />, "Builder", "Projects", "Violations", "Joined"]}>
               {players.map((p) => (
                 <tr key={p.id}>
                   <td className="w-8">
@@ -123,6 +123,7 @@ export default async function PlayersPage({
                       <TextLink href={`/players/${p.id}`} className="font-bold">
                         {p.display_name || "Unknown"}
                       </TextLink>
+                      {p.activeBan ? <Badge tone="danger">Banned</Badge> : null}
                       {mixed && !p.live && <Badge outline>Sample</Badge>}
                     </div>
                     {!p.live && (
@@ -135,7 +136,6 @@ export default async function PlayersPage({
                   <td className="tabular-nums">
                     {p.violationCount > 0 ? <Badge>{p.violationCount}</Badge> : <Muted>0</Muted>}
                   </td>
-                  <td>{p.activeBan ? <Badge tone="danger">Banned</Badge> : null}</td>
                   <td>
                     <Muted>
                       <Mono>{formatDate(p.created_at)}</Mono>
@@ -144,7 +144,7 @@ export default async function PlayersPage({
                 </tr>
               ))}
               {players.length === 0 && (
-                <EmptyRow colSpan={6} title="No builders found" icon="search">
+                <EmptyRow colSpan={5} title="No builders found" icon="search">
                   {bannedOnly ? "Untick Banned only to see everyone." : "Try a different handle."}
                 </EmptyRow>
               )}

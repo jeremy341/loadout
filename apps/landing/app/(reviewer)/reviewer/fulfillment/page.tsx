@@ -22,6 +22,7 @@ import { FilterFold, FilterMenu, FilterOptions } from "./FilterPanel";
 import { StageBadge } from "./parts";
 import { claimCustomDeskOrder, claimDeskOrder } from "./actions";
 import { DeskForm } from "./DeskForm";
+import { ClaimMany } from "./ClaimMany";
 import { RememberDesk } from "./DeskMemory";
 import "./desk.css";
 
@@ -82,6 +83,19 @@ function ClaimButton({ row }: { row: DeskRow }) {
   );
 }
 
+const CLAIM_MANY_FORM = "fd-claim-many";
+
+// The tick box that puts a row into "Claim ticked orders".
+function ClaimTick({ row, offer }: { row: DeskRow; offer: boolean }) {
+  if (!offer || !claimable(row)) return null;
+  const value = row.kind === "shop" ? `shop:${row.label}` : `custom:${row.ref.slice(3)}`;
+  return (
+    <label className="fd-tick fd-pick">
+      <input type="checkbox" name="pick" value={value} form={CLAIM_MANY_FORM} aria-label={`Tick ${row.label} to claim`} />
+    </label>
+  );
+}
+
 // Days since anything happened; a finished order is waiting for nobody.
 function Idle({ row }: { row: DeskRow }) {
   if (row.stage === "delivered" || row.stage === "cancelled") return <span className="hc-muted">—</span>;
@@ -117,6 +131,8 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
     filters.fulfiller ? rosterName(filters.fulfiller) : Promise.resolve(null),
   ]);
   const { rows } = found;
+  // Ticking is offered once there is more than one order to take.
+  const offerMany = rows.filter(claimable).length > 1;
   const title = filters.mine ? "My queue" : "Fulfilment";
 
   return (
@@ -173,6 +189,8 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
         ) : null}
       </section>
 
+      <ClaimMany id={CLAIM_MANY_FORM} offer={offerMany} />
+
       {rows.length === 0 ? (
         <EmptyState title={emptyTitle(filters)} icon="package">
           {filters.q || filters.mine || filters.flagged || filters.fulfiller || filters.type !== "all" || stagePreset(filters.stages) !== "open" ? (
@@ -208,7 +226,16 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                     <td><StageCell row={row} /></td>
                     <td>{row.country ?? <span className="hc-muted">Not given</span>}</td>
                     <td><Money row={row} /></td>
-                    <td>{claimable(row) ? <ClaimButton row={row} /> : <Claimer row={row} />}</td>
+                    <td>
+                      {claimable(row) ? (
+                        <span className="fd-claim-cell">
+                          <ClaimTick row={row} offer={offerMany} />
+                          <ClaimButton row={row} />
+                        </span>
+                      ) : (
+                        <Claimer row={row} />
+                      )}
+                    </td>
                     <td className="tabular-nums">{formatDate(row.placedAt)}</td>
                     <td><Idle row={row} /></td>
                   </tr>
@@ -227,7 +254,10 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
                 <p className="hc-caption">
                   {row.country ?? "Country not given"} · <Money row={row} /> · <Claimer row={row} /> · <Idle row={row} />
                 </p>
-                <ClaimButton row={row} />
+                <span className="fd-claim-cell">
+                  <ClaimTick row={row} offer={offerMany} />
+                  <ClaimButton row={row} />
+                </span>
               </li>
             ))}
           </ol>

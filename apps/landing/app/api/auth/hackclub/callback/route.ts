@@ -1,19 +1,28 @@
 import { NextResponse } from "next/server";
-import { databaseConfigured } from "@/lib/platform/db";
+import { databaseConfigured, db } from "@/lib/platform/db";
 import { bindIdentity, consumeAttempt, exchangeCode, fetchIdentity } from "@/lib/platform/hca-actions";
 import { sealShipTo } from "@/lib/platform/ship-to";
 import {
   hcaAddressOn,
-  hcaConfig,
+  hcaConfigFor,
+  REVIEW_LOGIN_PATH,
   NONCE_COOKIE,
   PKCE_COOKIE,
   SIGN_IN_ERROR_MESSAGES,
   signInErrorPath,
   type SignInError,
 } from "@/lib/platform/hca";
-import { createSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/platform/session";
+import { createSession, ownerEmails, secondPassEmails, SESSION_COOKIE, sessionCookieOptions } from "@/lib/platform/session";
+import { resolvePersonAccess } from "@/lib/reviewer/access";
+import { isReviewHost } from "@/lib/reviewer/host";
 
 export const dynamic = "force-dynamic";
+
+async function isStaff(personId: string): Promise<boolean> {
+  const person = await db().person.findUnique({ where: { id: personId }, select: { id: true, email: true, roles: { select: { role: true } } } });
+  if (!person) return false;
+  return resolvePersonAccess({ id: person.id, email: person.email, roles: person.roles.map((g) => g.role) }, ownerEmails(), secondPassEmails()) !== null;
+}
 
 function cookieFrom(request: Request, wanted: string): string | null {
   const header = request.headers.get("cookie") ?? "";
@@ -48,7 +57,7 @@ function callbackOrigin(request: Request, redirectUri: string | undefined): stri
     ?? new URL(request.url).origin;
 }
 
-function errorResponse(origin: string | null, code: SignInError): Response {
+function errorResponse(origin: string | null, code: SignInError, review: boolean): Response {
   if (!origin) {
     const response = new NextResponse(SIGN_IN_ERROR_MESSAGES.not_configured, {
       status: 503,
@@ -58,15 +67,15 @@ function errorResponse(origin: string | null, code: SignInError): Response {
     response.cookies.delete({ name: PKCE_COOKIE, path: "/api/auth/hackclub/callback" });
     return response;
   }
-  const response = NextResponse.redirect(new URL(signInErrorPath(code), origin), 303);
+  const response = NextResponse.redirect(new URL(review ? `${REVIEW_LOGIN_PATH}?error=${code}` : signInErrorPath(code), origin), 303);
   response.cookies.delete({ name: NONCE_COOKIE, path: "/api/auth/hackclub" });
   response.cookies.delete({ name: PKCE_COOKIE, path: "/api/auth/hackclub/callback" });
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
 
-async function completeCallback(request: Request, config: NonNullable<ReturnType<typeof hcaConfig>>, origin: string | null) {
-  const fail = (code: SignInError) => errorResponse(origin, code);
+async function completeCallback(request: Request, config: NonNullable<ReturnType<typeof hcaConfigFor>>, origin: string | null, review: boolean) {
+  const fail = (code: SignInError) => errorResponse(origin, code, review);
   const params = new URL(request.url).searchParams;
   const attempt = await consumeAttempt(params.get("state"), cookieFrom(request, NONCE_COOKIE));
   if (!attempt.ok) return fail(attempt.error);
@@ -83,12 +92,16 @@ async function completeCallback(request: Request, config: NonNullable<ReturnType
   if ("error" in fetched) return fail(fetched.error);
   const bound = await bindIdentity(fetched.identity);
   if ("error" in bound) return fail(bound.error);
+  // As Pixl's dashboard: only the staff team gets a session on the review site.
+  if (review && !(await isStaff(bound.personId))) return fail("not_staff");
 
   // The address is sealed onto the session only when the scope is on; sealShipTo stores nothing without LOADOUT_PII_KEY.
   const shipTo = hcaAddressOn() ? sealShipTo(fetched.identity.shipTo) : null;
   const { token: sessionToken, expires } = await createSession(bound.personId, new Date(), shipTo);
-  const response = NextResponse.redirect(new URL("/dashboard", origin ?? config.redirectUri), 303);
-  response.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions(expires));
+  const response = NextResponse.redirect(new URL(review ? "/" : "/dashboard", origin ?? config.redirectUri), 303);
+  // The review cookie never carries a Domain, so it stays on the review host.
+  const cookieEnv = review ? { ...process.env, SESSION_COOKIE_DOMAIN: "" } : process.env;
+  response.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions(expires, cookieEnv));
   response.cookies.delete({ name: NONCE_COOKIE, path: "/api/auth/hackclub" });
   response.cookies.delete({ name: PKCE_COOKIE, path: "/api/auth/hackclub/callback" });
   response.headers.set("Cache-Control", "no-store");
@@ -98,15 +111,16 @@ async function completeCallback(request: Request, config: NonNullable<ReturnType
 // Finishes a Hack Club Auth sign-in: checks the state and the browser nonce, trades the code for a token, reads the identity,
 // binds it to one Person and opens a session. Every failure goes back to the sign-in page with a short code.
 export async function GET(request: Request) {
-  const config = hcaConfig();
+  const review = isReviewHost(request.headers.get("host"));
+  const config = hcaConfigFor(review);
   // A registered redirect or configured public site chooses the failure origin; production never trusts the request host.
   const origin = callbackOrigin(request, config?.redirectUri);
-  if (!config) return errorResponse(origin, "not_configured");
-  if (!databaseConfigured()) return errorResponse(origin, "not_configured");
+  if (!config) return errorResponse(origin, "not_configured", review);
+  if (!databaseConfigured()) return errorResponse(origin, "not_configured", review);
   try {
-    return await completeCallback(request, config, origin);
+    return await completeCallback(request, config, origin, review);
   } catch {
     console.error("hca sign-in callback failed");
-    return errorResponse(origin, "server_error");
+    return errorResponse(origin, "server_error", review);
   }
 }

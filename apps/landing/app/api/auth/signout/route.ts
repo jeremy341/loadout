@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SIGN_IN_PATH } from "@/lib/platform/hca";
+import { REVIEW_LOGIN_PATH, reviewHcaConfig, SIGN_IN_PATH } from "@/lib/platform/hca";
 import { endImpersonation } from "@/lib/platform/impersonation";
 import { publicUrl } from "@/lib/platform/public-origin";
 import { sameOrigin } from "@/lib/platform/same-origin";
+import { isReviewHost } from "@/lib/reviewer/host";
 import {
   destroySession,
   IMPERSONATION_COOKIE,
@@ -43,7 +44,9 @@ export async function POST(request: Request) {
       // Clear the cookie either way; an orphaned row expires on its own.
     }
   }
-  const response = NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
+  // Signing out of the review site lands on its own sign-in page.
+  const review = isReviewHost(request.headers.get("host")) ? reviewHcaConfig() : null;
+  const response = NextResponse.redirect(review ? new URL(REVIEW_LOGIN_PATH, review.redirectUri) : publicUrl(request, SIGN_IN_PATH), 303);
   response.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(new Date(0)));
   // The host picks the same cookie Domain the impersonation was set with, or a Domain-scoped cookie would survive.
   response.cookies.set(IMPERSONATION_COOKIE, "", impersonationCookieOptions(new Date(0), process.env, request.headers.get("host")));

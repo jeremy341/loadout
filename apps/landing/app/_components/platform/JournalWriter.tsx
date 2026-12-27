@@ -27,6 +27,7 @@ import {
 import type { WriterData } from "@/lib/platform/journal-writer-data";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { journalTextLength, journalTextNeeded } from "@/lib/platform/journal";
+import { journalLockedText } from "@/lib/platform/project-status";
 import { JournalEntryCard } from "./JournalEntryCard";
 import { PfModal } from "./PfModal";
 import "./journal-writer.css";
@@ -279,7 +280,7 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
       {!data.open ? (
         <Panel title="Journal locked" className="pf-jw-state-panel">
           <p className="pf-journal-locked" role="note">
-            This project is submitted, so its journal is locked. It opens again if a reviewer asks for changes.
+            {journalLockedText(data.project.rejected)}
           </p>
         </Panel>
       ) : (

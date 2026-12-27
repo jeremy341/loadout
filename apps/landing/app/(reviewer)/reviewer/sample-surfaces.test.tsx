@@ -46,7 +46,6 @@ beforeEach(() => {
 
 const sampleOnlyPages = [
   ["pay", async () => (await import("./review/pay/page")).default()],
-  ["erasure", async () => (await import("./review/erasure/page")).default()],
   ["ideas", async () => (await import("./ideas/page")).default({ searchParams: Promise.resolve({}) })],
 ] as const;
 

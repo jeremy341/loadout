@@ -64,6 +64,11 @@ export function Grid({ className, title, sections }: { className: string; title?
   );
 }
 
+/** The key to the markers on the time charts, shown when the range has any. */
+export function MarkerNote({ shown }: { shown: boolean }) {
+  return shown ? <p className="hc-caption ps-note">Chart markers: E event, N news. They coincided with that period; they do not show a cause.</p> : null;
+}
+
 /** What the grids left out, in a line each. */
 export function Missing({ sections }: { sections: Section[] }) {
   const left = sections.filter((section) => section.empty);

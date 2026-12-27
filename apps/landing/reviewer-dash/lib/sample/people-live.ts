@@ -6,6 +6,7 @@
 // Nothing here writes. With no database configured, account lookups are empty so sample builders keep working. Read failures propagate
 // instead of making a broken database look like an empty list or a missing account. A real person's projects are the ships the review
 // desk holds (lib/real.ts); the builder page and list read the projects themselves (builderProjects), drafts included.
+import { birthdayOf } from "@/lib/platform/birthday";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import type { ProjectRow, UserRow } from "../db";
 
@@ -31,6 +32,7 @@ export type AccountRecord = {
   slackId: string | null;
   createdAt: Date;
   birthday: Date | null;
+  sealedBirthday?: string | null;
 };
 
 // The desk's builder row for an account. Personal details a final reviewer is shielded from (legal name, address) are not read at all.
@@ -49,7 +51,7 @@ export function accountToUserRow(account: AccountRecord): UserRow {
     slack_id: account.slackId,
     pixels: 0,
     created_at: account.createdAt.toISOString(),
-    birthday: account.birthday ? account.birthday.toISOString().slice(0, 10) : null,
+    birthday: birthdayOf(account)?.toISOString().slice(0, 10) ?? null,
     address_line1: "",
     address_line2: "",
     address_city: "",
@@ -59,7 +61,7 @@ export function accountToUserRow(account: AccountRecord): UserRow {
   };
 }
 
-const SELECT = { id: true, displayName: true, email: true, handle: true, slackId: true, createdAt: true, birthday: true } as const;
+const SELECT = { id: true, displayName: true, email: true, handle: true, slackId: true, createdAt: true, birthday: true, sealedBirthday: true } as const;
 
 // The account an address segment names, or null when the key is invalid or no account exists.
 export async function liveAccount(raw: string): Promise<UserRow | null> {
@@ -72,15 +74,18 @@ export async function liveAccount(raw: string): Promise<UserRow | null> {
 const matching = (needle: string) =>
   needle ? { OR: [{ displayName: { contains: needle, mode: "insensitive" as const } }, { handle: { contains: needle, mode: "insensitive" as const } }] } : undefined;
 
-export async function countLiveAccounts(needle: string): Promise<number> {
-  return databaseConfigured() ? db().person.count({ where: matching(needle) }) : 0;
+// `ids`, when given, keeps only those accounts (the list's "Banned only").
+const among = (needle: string, ids?: readonly string[]) => (ids ? { ...matching(needle), id: { in: [...ids] } } : matching(needle));
+
+export async function countLiveAccounts(needle: string, ids?: readonly string[]): Promise<number> {
+  return databaseConfigured() ? db().person.count({ where: among(needle, ids) }) : 0;
 }
 
 // Accounts for the list, newest first, narrowed by the search words when there are any.
-export async function listLiveAccounts(needle: string, range: { skip?: number; take?: number } = {}): Promise<UserRow[]> {
+export async function listLiveAccounts(needle: string, range: { skip?: number; take?: number; ids?: readonly string[] } = {}): Promise<UserRow[]> {
   if (!databaseConfigured()) return [];
   const rows = await db().person.findMany({
-    where: matching(needle),
+    where: among(needle, range.ids),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: range.skip ?? 0,
     take: range.take ?? LIVE_PLAYER_LIMIT,
@@ -89,8 +94,8 @@ export async function listLiveAccounts(needle: string, range: { skip?: number; t
   return rows.map(accountToUserRow);
 }
 
-// The display name only (the MCP search), with % and _ read as themselves.
-const named = (needle: string) => ({ displayName: { contains: needle.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const } });
+// The handle only (the MCP search: a display name is a legal name until changed), with % and _ read as themselves.
+const named = (needle: string) => ({ handle: { contains: needle.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const } });
 
 export async function countAccountsByName(needle: string): Promise<number> {
   return databaseConfigured() ? db().person.count({ where: named(needle) }) : 0;

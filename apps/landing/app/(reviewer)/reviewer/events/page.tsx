@@ -65,7 +65,7 @@ export default async function EventsPage({
       <PageHeader
         title="Events"
         count={found.total}
-        description="Events builders see on the platform. Only Show and Tell is planned, so that is the only type. All times are UTC. An event gives no Ore or Track XP."
+        description="Times are UTC. Events give no Ore or Track XP."
       />
       <Flash error={error} ok={created ? "Event created." : ok} />
 

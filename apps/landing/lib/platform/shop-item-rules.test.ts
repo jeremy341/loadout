@@ -94,3 +94,8 @@ describe("grant records", () => {
     expect(grantCsv([record], "all")).toContain('"\'=HYPERLINK(1)"');
   });
 });
+
+test("an item cannot be priced 0 Ore, typed or uploaded", () => {
+  expect(checkItem({ name: "Free thing", kind: "Other", baseOre: 0 })).toEqual({ ok: false, message: "Enter a price in whole Ore, from 1 to 100,000." });
+  expect(parseShopCsv("name,price\nFree thing,0").ok).toBe(false);
+});

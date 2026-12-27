@@ -10,7 +10,7 @@ export default function DeskNotFound() {
         <h1 className="hc-title">Page not found</h1>
         <p className="hc-page-desc">There is nothing at this address, or your role cannot open it.</p>
       </div>
-      <ButtonLink href="/review">Go to the review queue</ButtonLink>
+      <ButtonLink href="/">Back to my desk</ButtonLink>
     </div>
   );
 }

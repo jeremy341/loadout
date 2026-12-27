@@ -223,6 +223,7 @@ const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
   formSubmissions: ARRAY(OBJECT({ formKey: STRING, answers: { type: "object", additionalProperties: STRING }, status: { type: "string", enum: ["pending", "accepted", "rejected"] }, submittedAt: DATE_TIME, formName: STRING })),
   pollVotes: ARRAY(OBJECT({ pollId: STRING, question: STRING, options: ARRAY(STRING), option: STRING, votedAt: DATE_TIME })),
   eventRsvps: ARRAY(OBJECT({ title: STRING, startsAt: DATE_TIME, createdAt: DATE_TIME })),
+  airtableSubmissions: ARRAY(OBJECT({ projectId: STRING, minutes: INTEGER, sentAt: DATE_TIME })),
   projectComments: ARRAY(OBJECT({ projectId: STRING, title: STRING, body: STRING, createdAt: DATE_TIME })),
   ideaVotes: ARRAY(OBJECT({ ideaTitle: STRING, value: INTEGER, votedAt: DATE_TIME })),
   ideaApplications: ARRAY(OBJECT({ ideaTitle: STRING, message: STRING, status: STRING, createdAt: DATE_TIME })),

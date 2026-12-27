@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
+import { parseBirthday } from "./birthday";
 
 // Hack Club Auth sign-in, the pure parts: configuration, the authorize URL, state checks, identity parsing and the rules
 // for binding an identity to a Person. Network calls and database writes live in hca-actions.ts.
 export const HCA_BASE_URL = "https://auth.hackclub.com";
 // The scopes the Hack Club Auth app page allows today. HCA rejects the whole sign-in when a requested scope is not ticked there, so
 // only ticked scopes are requested. The Slack id gives the profile picture and verification_status gives the verified state.
-// Eligibility depends only on verification_status (lib/platform/eligibility.ts); the app does not request or read a birthday.
+// Eligibility depends only on verification_status (lib/platform/eligibility.ts). A birthday is asked for only with the setting below.
 export const HCA_SCOPES = "openid profile slack_id verification_status";
 // The shipping address scope. Off by default: HQ must tick it on the HCA app page first, or HCA refuses every sign-in. With
 // LOADOUT_HCA_ADDRESS=on it is added to whatever scopes are configured, and the primary address is read for the fulfilment desk
@@ -16,10 +17,19 @@ export function hcaAddressOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.LOADOUT_HCA_ADDRESS?.trim().toLowerCase() === "on";
 }
 
-function withAddressScope(scopes: string, env: NodeJS.ProcessEnv): string {
-  if (!hcaAddressOn(env)) return scopes;
+// The birth date scope, as Pixl asks it ("birthdate", answered in the `birthday` field). Off by default for the same reason. With
+// LOADOUT_HCA_BIRTHDATE=on it is read and stored sealed (lib/platform/birthday.ts).
+export const HCA_BIRTHDATE_SCOPE = "birthdate";
+
+export function hcaBirthdateOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.LOADOUT_HCA_BIRTHDATE?.trim().toLowerCase() === "on";
+}
+
+function withOptionalScopes(scopes: string, env: NodeJS.ProcessEnv): string {
+  const wanted = [...(hcaBirthdateOn(env) ? [HCA_BIRTHDATE_SCOPE] : []), ...(hcaAddressOn(env) ? [HCA_ADDRESS_SCOPE] : [])];
+  if (wanted.length === 0) return scopes;
   const names = scopes.split(" ");
-  return names.includes(HCA_ADDRESS_SCOPE) ? scopes : [...names, HCA_ADDRESS_SCOPE].join(" ");
+  return [...names, ...wanted.filter((scope) => !names.includes(scope))].join(" ");
 }
 export const DEFAULT_REDIRECT_URI = "http://localhost:3010/api/auth/hackclub/callback";
 export const LOGIN_ATTEMPT_MINUTES = 10;
@@ -52,7 +62,7 @@ function parseUrl(value: string | undefined): URL | null {
 function isCallbackUrl(url: URL, production: boolean): boolean {
   if (url.pathname !== CALLBACK_PATH || url.search || url.hash || url.username || url.password) return false;
   if (url.protocol === "https:") return true;
-  return !production && url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  return !production && url.protocol === "http:" && ["localhost", "127.0.0.1", "review.localhost"].includes(url.hostname);
 }
 
 function isScopeList(value: string): boolean {
@@ -91,9 +101,9 @@ export function validateHcaEnvironment(env: NodeJS.ProcessEnv = process.env): Hc
 // Space separated scope names from HCA_SCOPES, or the default. Anything outside [a-z_ ] is dropped so a stray character cannot reach the URL.
 export function hcaScopes(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.HCA_SCOPES?.trim();
-  if (!raw) return withAddressScope(HCA_SCOPES, env);
+  if (!raw) return withOptionalScopes(HCA_SCOPES, env);
   const names = raw.split(/[\s,]+/).filter((name) => /^[a-z_]+$/.test(name));
-  return withAddressScope(names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES, env);
+  return withOptionalScopes(names.includes("openid") && names.length > 0 ? names.join(" ") : HCA_SCOPES, env);
 }
 
 // Missing or invalid production settings keep sign-in unavailable. Development may use the local callback for preview work.
@@ -116,6 +126,25 @@ export function hcaConfig(env: NodeJS.ProcessEnv = process.env): HcaConfig | nul
     scopes: hcaScopes(env),
     pkceEnabled: env.HCA_PKCE_ENABLED?.trim().toLowerCase() === "true",
   };
+}
+
+// The review site signs staff in by itself, as Pixl's dashboard does: its own callback address on its own host, and a cookie that
+// stays on that host. HCA_REVIEW_REDIRECT_URI has to be added to the same app on Hack Club Auth.
+export const REVIEW_LOGIN_PATH = "/login";
+
+export function reviewHcaConfig(env: NodeJS.ProcessEnv = process.env): HcaConfig | null {
+  const config = hcaConfig(env);
+  if (!config) return null;
+  const production = env.NODE_ENV === "production";
+  const redirectUri = env.HCA_REVIEW_REDIRECT_URI?.trim() ?? "";
+  const redirect = parseUrl(redirectUri);
+  if (!redirect || !isCallbackUrl(redirect, production)) return null;
+  return { ...config, redirectUri };
+}
+
+// Which sign-in a request on this host runs, and where its errors land.
+export function hcaConfigFor(review: boolean, env: NodeJS.ProcessEnv = process.env): HcaConfig | null {
+  return review ? reviewHcaConfig(env) : hcaConfig(env);
 }
 
 export function sha256(value: string): string {
@@ -165,6 +194,7 @@ export type SignInError =
   | "identity_conflict"
   | "owner_email_unverified"
   | "account_closed"
+  | "not_staff"
   | "gate_failed"
   | "sponsor_failed"
   | "server_error";
@@ -180,6 +210,7 @@ export const SIGN_IN_ERROR_MESSAGES: Record<SignInError, string> = {
   identity_conflict: "That Hack Club Auth account does not match the account on this email. Ask the team for help.",
   owner_email_unverified: "This address is an owner address, and Hack Club Auth has not verified it. Ask the team for help.",
   account_closed: "This account cannot sign in. Contact the team.",
+  not_staff: "That Hack Club account is not on the LOADOUT staff team. If it should be, ask an owner.",
   gate_failed: "That access password was not right. Ask an admin for the shared password and try again.",
   sponsor_failed: "That sponsor password was not right. Check it and try again.",
   server_error: "Something went wrong on our side. Try again in a moment.",
@@ -212,6 +243,10 @@ export type HcaIdentity = {
   id: string;
   email: string | null;
   displayName: string;
+  // Kept only sealed (legal-name.ts). Never logged.
+  legalName?: { first: string; last: string } | null;
+  // "YYYY-MM-DD", only when the birthdate scope was granted. Kept only sealed. Never logged.
+  birthday?: string;
   verificationStatus: string | null;
   slackId: string | null;
   // The primary shipping address, only when the address scope was granted and HCA returned one. Never logged.
@@ -251,11 +286,16 @@ export function parseIdentity(body: unknown): HcaIdentity | null {
   const id = text(raw.id, 200);
   if (!id) return null;
   const email = text(raw.primary_email, 320)?.toLowerCase() ?? null;
-  const name = [text(raw.first_name, 100), text(raw.last_name, 100)].filter(Boolean).join(" ");
+  const first = text(raw.first_name, 100) ?? "";
+  const last = text(raw.last_name, 100) ?? "";
+  const name = [first, last].filter(Boolean).join(" ");
   const shipTo = parseShipTo(raw.addresses, name);
+  const birthday = parseBirthday(raw.birthday);
   return {
     id,
     email: email && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null,
+    legalName: name ? { first, last } : null,
+    ...(birthday ? { birthday } : {}),
     displayName: name || `Builder ${id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
     verificationStatus: text(raw.verification_status, 60),
     slackId: parseSlackId(raw.slack_id),

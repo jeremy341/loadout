@@ -81,22 +81,21 @@ A live YSWS needs these. This is a list of what is missing, not a claim that any
 
 | Service | Variables | The owner supplies | Still to build |
 | --- | --- | --- | --- |
-| Airtable YSWS Project Submission | `LOADOUT_AIRTABLE_SYNC` (off), `LOADOUT_AIRTABLE_TOKEN`, `LOADOUT_AIRTABLE_BASE_ID`, `LOADOUT_AIRTABLE_TABLE_ID` | A base and table for LOADOUT, the confirmed column names, and a token limited to that base (`data.records:read`, `data.records:write`, `schema.bases:read`) | The client and the send action |
+| Airtable YSWS Project Submission | `LOADOUT_AIRTABLE_SYNC` (off), `LOADOUT_AIRTABLE_UNIFIED_TOKEN`, `LOADOUT_AIRTABLE_BASE_ID`, `LOADOUT_AIRTABLE_TABLE_ID` | A base and table for LOADOUT, the confirmed column names, and a token limited to that base (`data.records:read`, `data.records:write`, `schema.bases:read`) | Nothing: final approval and the staff project page send. Run it against the real table once |
 | Unified Database | None | LOADOUT registered as a YSWS programme, and who forwards records from the Airtable base | Nothing in this app, if forwarding stays inside Airtable |
 | Airbridge | `LOADOUT_AIRBRIDGE_URL` | The confirmed address and what may be looked up | The client |
-| HCB | `LOADOUT_HCB_ORG_SLUG` | The LOADOUT organisation on HCB, and how grants are recorded | The ledger link and grant import |
+| HCB | `LOADOUT_HCB_ORG` | The LOADOUT organisation on HCB, and how grants are recorded | The ledger link and grant import |
 | Object storage | `LOADOUT_S3_*` (reserved) | A bucket and keys, before uploads are public. Until then `LOADOUT_UPLOADS` writes to `LOADOUT_UPLOAD_DIR` | The storage adapter |
 | Email | `LOADOUT_RESEND_API_KEY`, `LOADOUT_EMAIL_FROM` (reserved) | A verified sender domain | Sending |
 
 ### Before anything is sent to Airtable
 
-The field mapping (`lib/platform/integrations/airtable-record.ts`) is provisional and nothing calls it. These are decisions and code, not values:
+`lib/platform/airtable-submit.ts` sends one record per person on final approval, and only while `LOADOUT_AIRTABLE_SYNC` is `on`.
 
-- [ ] Confirm every column name against the real table.
-- [ ] Decide how legal names, birthday and address are obtained and consented to. LOADOUT cannot fill those columns today, nor a screenshot address or Hackatime date ranges.
-- [ ] Store the Airtable record id for each project and person (needs a migration), so a re-send updates and does not duplicate.
-- [ ] Have account erasure delete those records, and record it in the [erasure inventory](erasure-inventory.md).
-- [ ] State the data sharing in the public privacy page before the first record leaves the app.
+- [ ] Confirm every column name against the real table (the mapping in `lib/platform/integrations/airtable-record.ts` is provisional).
+- [ ] Set `LOADOUT_PII_KEY`, then tick `birthdate` and `address` on the Hack Club Auth app and set `LOADOUT_HCA_BIRTHDATE=on` and `LOADOUT_HCA_ADDRESS=on`. A column stays empty for anyone who has not signed in since.
+- [ ] Before `LOADOUT_HCA_BIRTHDATE=on`, change the public Docs that say LOADOUT doesn't ask for a birthday (start, eligibility, FAQ).
+- [ ] Settle the draft data sharing text in the public privacy page before the first record leaves the app.
 
 ## Verify a deployment
 
@@ -128,7 +127,7 @@ Do not delete the Vercel project, rewrite shared Git history, remove secrets or 
 - The deploy script runs the configuration checks and `prisma migrate deploy` before it moves the release pointers or changes the process manager. A configuration or migration failure leaves the running release untouched.
 - Candidate readiness runs before promotion.
 - If the promoted process fails readiness, the script restores the previous release pointer. **This binary rollback does not reverse database schema changes or data writes.** The previous binary works only while the applied migrations stay backward compatible.
-- The deploy script does not create database backups or restore a database.
+- Before migrating, the deploy script runs `pg_dump` into `$APP_ROOT/shared/backups` (owner-only, the newest 7 kept, and any older than 30 days deleted; pruning runs only when a new dump is written, so on a host that is not redeployed an old dump stays). A `pg_dump` that fails stops the deploy; a host without `pg_dump` gets a warning and no backup. These dumps sit on the same host, do not include uploads, can still hold data erased since they were taken, and are not restored by any script.
 
 Before a change that touches the schema, confirm three things: the migration can run with the previous binary (use expand and contract changes when old and new binaries may run against the same schema), a current encrypted database backup and point-in-time window exist, and the uploads and keys needed to read them are recoverable. A database-only backup does not restore uploaded files or keys. The operator runbook for the host is kept outside this repository.
 

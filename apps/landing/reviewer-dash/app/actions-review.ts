@@ -225,7 +225,7 @@ export async function skipGuidelines(): Promise<void> {
     meta: { version: GUIDELINES_VERSION },
   });
   // Pixl DMs its owners about a skip, so it never goes unnoticed.
-  await guidelinesSkipped({ personId: access.session.personId, displayName: access.session.name }, ownerEmails(), new Date());
+  await guidelinesSkipped({ personId: access.session.personId }, ownerEmails(), new Date());
   (await cookies()).set(GUIDELINES_SKIP_COOKIE, guidelinesSkipValue(), guidelinesSkipCookieOptions());
   redirect("/review");
 }

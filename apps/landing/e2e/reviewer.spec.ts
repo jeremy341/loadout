@@ -40,8 +40,8 @@ const hrefs = (page: Page) => page.locator(SHIP_LINKS).evaluateAll((links) => li
 test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
-    await expect(page).toHaveTitle(/LOADOUT Review/);
-    for (const name of [/^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
+    await expect(page).toHaveTitle(/LOADOUT Dashboard/);
+    for (const name of [/^My desk/, /^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
     const more = page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "More" });
@@ -50,7 +50,7 @@ test.describe("the queue", () => {
       if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
       await expect(page.getByRole("link", { name: "Stats" })).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 20000 });
-    for (const name of ["Stats", "Reviewer log", "Audit notes", "Guidelines"]) {
+    for (const name of ["Stats", "Review log", "Guidelines"]) {
       await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
     }
     await page.keyboard.press("Escape");
@@ -95,13 +95,12 @@ test.describe("the queue", () => {
     const type = menu.getByRole("group", { name: "Project type" });
     await menu.locator("> summary").click();
     const expected = Number((await type.locator("label", { hasText: "Games" }).textContent())!.replace(/\D/g, ""));
+    // A single choice applies as it is picked.
     await type.getByRole("radio", { name: /^Games/ }).check();
-    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=games/);
     await expect(page.locator(SHIP_LINKS)).toHaveCount(expected);
     await menu.locator("> summary").click();
     await type.getByRole("radio", { name: /^All types/ }).check();
-    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=all/);
   });
 });
@@ -307,8 +306,8 @@ test("a ban proposed on a builder page waits on Bans > Proposed with Withdraw an
 test("an address that does not exist stays inside the desk for staff", async ({ page }) => {
   await page.goto("/nothing/here");
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to the review queue" })).toHaveAttribute("href", "/review");
-  await expect(page.getByRole("link", { name: "LOADOUT Review" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to my desk" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "LOADOUT Dashboard" })).toBeVisible();
 });
 
 test.describe("shop and fulfilment", () => {
@@ -400,4 +399,28 @@ test.describe("a 390 px screen", () => {
       expect(over).toBeLessThanOrEqual(0);
     });
   }
+});
+
+test.describe("leaving a ship", () => {
+  test("leaving for the queue inside the Undo window still sends the verdict", async ({ page }) => {
+    await startReviewing(page);
+    await page.getByLabel("Technical features").fill("A register VM with an assembler, a disassembler and a fuzzer that checks the interpreter never panics.");
+    await page.getByLabel(/Why lower the hours/).fill("Six of the 43 hours show in commits and journals; the rest is not evidenced.");
+    await page.getByLabel("Additional notes").fill("Originality, depth, execution and documentation checked on the repo; the hours stand.");
+    await page.getByLabel("Note to the builder").fill("Nice work on the assembler. Keep it up!");
+    await page.getByLabel("Note to the builder").press("Control+Enter");
+    await expect(page.getByText("Sending your verdict in 5s")).toBeVisible();
+    const failed: number[] = [];
+    let actions = 0;
+    page.on("response", (response) => {
+      if (!response.request().headers()["next-action"]) return;
+      actions += 1;
+      if (response.status() >= 400) failed.push(response.status());
+    });
+    await page.getByRole("link", { name: "Review queue" }).first().click();
+    await expect(page.getByText(/Ship #2043\./)).toBeVisible();
+    await expect(page.getByText(/Couldn't send your verdict/)).toHaveCount(0);
+    expect(actions).toBeGreaterThan(0);
+    expect(failed).toEqual([]);
+  });
 });

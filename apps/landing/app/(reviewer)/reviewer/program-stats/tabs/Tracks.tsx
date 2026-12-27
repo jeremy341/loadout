@@ -1,9 +1,11 @@
+import { loadChartMarks } from "@/lib/platform/program-markers";
 import { loadTrackStats, MIN_GROUP, type TrackFigures } from "@/lib/platform/program-track-stats";
 import type { StatRange } from "@/lib/platform/program-stats";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, MetricColumns, TrendChart, type Metric, type Tip } from "../charts";
+import { chartMarkers } from "../charts/markers";
 import { beforeWords, dayLabel, plural, shareOf, trackColor, versus } from "../charts/tips";
-import { Grid, Missing, NoData, type Section } from "./Blank";
+import { Grid, MarkerNote, Missing, NoData, type Section } from "./Blank";
 
 const METRICS: { key: keyof TrackFigures; label: string; unit: string; adds: boolean }[] = [
   { key: "ships", label: "Ships", unit: "", adds: true },
@@ -17,7 +19,8 @@ const METRICS: { key: keyof TrackFigures; label: string; unit: string; adds: boo
 
 export default async function Tracks({ range }: { range: StatRange }) {
   const { days } = range;
-  const stats = await loadTrackStats(days, range.end);
+  const [stats, marks] = await Promise.all([loadTrackStats(days, range.end), loadChartMarks(range.from, range.to, range.clock)]);
+  const markers = chartMarkers(stats.trend.buckets, marks);
   const before = beforeWords(days);
   const metrics: Metric[] = METRICS.map(({ key, label, unit, adds }) => {
     const total = stats.tracks.reduce((sum, row) => sum + (row.values?.[key] ?? 0), 0);
@@ -85,7 +88,7 @@ export default async function Tracks({ range }: { range: StatRange }) {
       card: (
         <Card>
           <CardHeader title="Ships over time" />
-          <TrendChart key={`${range.from}:${range.to}`} caption="Ships over time by track" labels={buckets.map((b) => dayLabel(b.from))} tips={trendTips} series={lines} height={196} />
+          <TrendChart key={`${range.from}:${range.to}`} caption="Ships over time by track" markers={markers} labels={buckets.map((b) => dayLabel(b.from))} tips={trendTips} series={lines} height={196} />
         </Card>
       ),
     },
@@ -198,6 +201,7 @@ export default async function Tracks({ range }: { range: StatRange }) {
     <>
       <Grid className="ps-two" sections={top} />
       <Grid className="ps-three" sections={bottom} />
+      <MarkerNote shown={markers.length > 0 && shipTotal > 0} />
       <Missing sections={[...top, ...bottom]} />
     </>
   );

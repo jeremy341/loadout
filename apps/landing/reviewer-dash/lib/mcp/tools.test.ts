@@ -100,9 +100,12 @@ type Calls = { propose: unknown[]; lift: unknown[]; claimed: Set<string> };
 
 const found = <T,>(rows: T[], total = rows.length) => ({ rows, total });
 
+const HANDLES: Record<string, string> = { "p-builder": "kestrel", "p-banned": "heron", "p-a": "otter", "p-rev": "otter", "p-other": "heron", "p-team": "Tamsin" };
+
 function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], lift: [], claimed: new Set() }): McpSources {
   return {
     now: () => NOW,
+    handles: async (ids) => new Map(ids.flatMap((id) => (HANDLES[id] ? [[id, HANDLES[id]!] as const] : []))),
     overview: async () => ({ source: "live", stats: { players: 3, projects: 2 } }),
     shippedQueue: async () => [queueRow(), queueRow({ id: 100002, name: "Other", claimedBy: "someone" })],
     laterStages: async () => ({ secondPass: 4, proposedBans: 1 }),
@@ -140,7 +143,7 @@ function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], l
       { msg_ts: "1794759095.100006", description: "Help please", title: "Stuck", status: "open", opened_by_slack_id: "U01234567AB", claimed_by_slack_id: null, closed_by_slack_id: null, closed_at: null, permalink: null, ticket_number: 7 },
     ]),
     deskOrders: async () => found([
-      { ref: "lo-1101", kind: "shop", label: "lo-1101", item: "Soldering iron", stage: null, stageLabel: "Waiting", country: "DE", totalOre: 120, budgetCents: 2500, claimerName: null, claimedByViewer: false, flagged: false, placedAt: new Date("2026-12-19T00:00:00Z"), lastAt: new Date("2026-12-19T00:00:00Z") },
+      { ref: "lo-1101", kind: "shop", label: "lo-1101", item: "Soldering iron", stage: null, stageLabel: "Waiting", country: "DE", totalOre: 120, budgetCents: 2500, claimerName: null, claimerId: null, claimedByViewer: false, flagged: false, placedAt: new Date("2026-12-19T00:00:00Z"), lastAt: new Date("2026-12-19T00:00:00Z") },
     ]),
     players: async () => found([
       { ...(SECRETS as object), id: "p-builder", display_name: "kestrel", created_at: "2026-11-01T00:00:00Z", live: true, projectCount: 1, violationCount: 0, activeBan: false } as never,
@@ -156,9 +159,9 @@ function sources(over: Partial<McpSources> = {}, calls: Calls = { propose: [], l
       { at: new Date(NOW), actorId: "p-owner", action: "guard.mcp.loadout_whoami", targetType: "Guard", targetId: "", reason: "result=ok" },
       { at: new Date(NOW), actorId: "p-owner", action: "moderation.ban", targetType: "person", targetId: "p-builder", reason: "free text with jane@example.com" },
     ]),
-    team: async () => [{ name: "Tamsin", owner: false, roles: ["reviewer"] }],
+    team: async () => [{ id: "p-team", owner: false, roles: ["reviewer"] }],
     activeTokens: async () => [],
-    person: async (id) => (id === "p-builder" ? { id, displayName: "kestrel", activeBans: 0 } : id === "p-banned" ? { id, displayName: "heron", activeBans: 1 } : null),
+    person: async (id) => (id === "p-builder" ? { id, activeBans: 0 } : id === "p-banned" ? { id, activeBans: 1 } : null),
     confirmSecret: () => SECRET,
     claimConfirm: async ({ tag }) => {
       if (calls.claimed.has(tag)) return false;
@@ -195,13 +198,13 @@ describe("visibility per role", () => {
   // Events and community goals are what every builder sees, so any staff role gets them.
   const ANY_STAFF = ["community_goal_progress", "events_active", "events_upcoming", "loadout_whoami"];
   const FULFILMENT = [
-    "flagged_orders", "order_cost_check", "order_detail", "order_unfulfillments", "orders_open_by_country", "orders_queue",
+    "flagged_orders", "order_claim", "order_cost_check", "order_release", "order_detail", "order_unfulfillments", "orders_open_by_country", "orders_queue",
     "shop_catalog", "shop_discounts", "shop_item_sources", "shop_stock", "stuck_orders", "supplier_link_check",
   ];
   const all = (...more: string[]) => [...ANY_STAFF, ...more].sort();
 
   test("a helper sees the ticket tools and nothing about projects or builders", () => {
-    expect(names(helper()).sort()).toEqual(all("ticket_search", "ticket_stats", "tickets_open"));
+    expect(names(helper()).sort()).toEqual(all("help_desk_health", "ticket_close", "ticket_reply", "ticket_search", "ticket_stats", "tickets_open"));
   });
 
   test("a reviewer sees the review tools and nothing owner-only", () => {
@@ -233,9 +236,10 @@ describe("visibility per role", () => {
     expect(names(testAccess("p-lead", ["fulfilment_lead"])).sort()).toEqual(names(fulfiller()).sort());
   });
 
-  test("every write tool is owner-only, except a ban proposal (moderators too), and says it changes data", () => {
+  test("every write tool is owner-only, except the steps the same role takes on the site, and says it changes data", () => {
+    const onSite: Record<string, string> = { ban_propose: "moderator", order_claim: "fulfiller", order_release: "fulfiller", ticket_reply: "helper", ticket_close: "helper" };
     for (const t of TOOLS.filter((t) => t.write)) {
-      expect(t.requirement).toBe(t.name === "ban_propose" ? "moderator" : "owner");
+      expect(t.requirement).toBe((onSite[t.name] ?? "owner") as typeof t.requirement);
       expect(t.description.startsWith("CHANGES DATA.")).toBe(true);
     }
   });
@@ -511,5 +515,42 @@ describe("write tools need the confirm step", () => {
   test("a non-owner cannot reach a write tool even through the wrapper", async () => {
     const { handlers } = serverFor(reviewer(), sources());
     expect(handlers.has("ban_propose")).toBe(false);
+  });
+});
+
+describe("legal names", () => {
+  // A display name starts as the legal name (lib/platform/hca.ts), so every row here carries one wherever a tool could pick it up.
+  const LEGAL = "Zelda Legalname";
+  const named = () =>
+    sources({
+      handles: async () => new Map(),
+      shippedQueue: async () => [queueRow({ users: { id: "p-builder", display_name: LEGAL, slack_id: null } })],
+      project: async () => ({ project: { ...project(), users: { display_name: LEGAL } }, journals: [journal] }),
+      statsAudits: async () => [{ reviewer: `${LEGAL} (p-rev)`, project_id: 1, verdict: "approved", approved_hours: 1, total_seconds: 1, created_at: "2026-12-20T00:00:00Z" }] as never,
+      deskOrders: async () => found([{ ref: "lo-1", kind: "shop", label: "lo-1", item: "Iron", stageLabel: "Sourcing", totalOre: 1, budgetCents: 1, claimerName: LEGAL, claimerId: "p-team", claimedByViewer: false, flagged: false, placedAt: new Date(NOW) } as never]),
+      players: async () => found([{ id: "p-builder", display_name: LEGAL, created_at: "2026-11-01T00:00:00Z", live: true, projectCount: 1, violationCount: 0, activeBan: false } as never]),
+      reports: async () => found([{ id: 1, reporter_id: "p-a", target_id: "p-builder", reason: "x", rule: "Other", subject: "Project: x", status: "open", created_at: "2026-12-18T00:00:00Z", reporter_name: LEGAL, target_name: LEGAL } as never]),
+      bans: async () => found([{ id: 1, user_id: "p-builder", reason: "Spam", users: { id: "p-builder", display_name: LEGAL, real_name: LEGAL } } as never]),
+    });
+
+  test("no tool result carries a display name, and a builder with no handle is named by id", async () => {
+    const access = testAccess("p-owner", ["reviewer"], { owner: true });
+    const session = { ...access, session: { ...access.session, name: LEGAL } };
+    const calls: [string, Record<string, unknown>][] = [
+      ["loadout_whoami", {}],
+      ["review_queue_list", {}],
+      ["review_project_evidence", { id: 100001 }],
+      ["review_stats", {}],
+      ["orders_queue", {}],
+      ["player_find", { query: "zel" }],
+      ["reports_open", {}],
+      ["bans_active", {}],
+      ["owner_team", {}],
+      ["ban_propose", { builderId: "p-builder", reason: "Copied work" }],
+      ["ban_lift", { builderId: "p-banned", reason: "Appeal accepted" }],
+    ];
+    for (const [name, args] of calls) expect(JSON.stringify(await run(name, session, args, named()))).not.toContain("Legalname");
+    const bans = await run("bans_active", session, {}, named());
+    expect((bans.bans as { builder: string }[])[0]!.builder).toBe("a builder (p-builder)");
   });
 });

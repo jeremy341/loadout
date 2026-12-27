@@ -18,7 +18,7 @@ function AddItemCard({ kinds }: { kinds: string[] }) {
           <ItemFields kinds={kinds} listId="sp-kinds-new" />
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Base price (Ore)">
-              <Input name="price" type="number" min={0} step={1} required />
+              <Input name="price" type="number" min={1} step={1} required />
             </Field>
             <Field label="Units left" hint="Blank uses the usual number.">
               <Input name="stock" type="number" min={0} max={STOCK_MAX} step={1} />

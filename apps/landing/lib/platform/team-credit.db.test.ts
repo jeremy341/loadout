@@ -564,7 +564,8 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
       expect(await held(x, first.id)).toBe(50);
       expect(await held(y, first.id)).toBe(50);
     }
-  });
+    // Four rounds of real database work: about 3 seconds on a quiet runner, over the default 5 on a busy one.
+  }, 20_000);
 
   test("track progress and requisition hours go to whoever did the work", async () => {
     const { owner, mate } = await approvedTeam(300, 3000);

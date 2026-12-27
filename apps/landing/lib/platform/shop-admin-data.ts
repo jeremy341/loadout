@@ -85,6 +85,7 @@ export async function setShopItemShown(id: string, shown: boolean, actorId: stri
     const row = await tx.shopItem.findUnique({ where: { id }, select: { name: true, active: true, baseOre: true, deletedAt: true, reservedForId: true } });
     if (!row || row.deletedAt) return { ok: false as const, message: "That item is not in the shop." };
     if (row.active === shown) return { ok: true as const };
+    if (shown && row.baseOre === 0) return { ok: false as const, message: "Give the item a price above 0 before showing it." };
     await tx.shopItem.update({ where: { id }, data: { active: shown } });
     await recordAudit(tx, { actorId, action: shown ? "shop.item.shown" : "shop.item.hidden", targetType: "shop_item", targetId: id, reason: shown ? "An owner showed the item in the shop." : "An owner hid the item from the shop.", before: { active: row.active }, after: { active: shown, name: row.name } });
     if (!silent && isPublic(id, row)) changed = { name: row.name, baseOre: row.baseOre };
@@ -134,7 +135,7 @@ function cleanLink(raw: string): string | null {
 export type Pricing = { baseOre: number; priceSourceUrl: string; altSourceUrl: string };
 
 export async function setShopItemPricing(id: string, input: { baseOre: number; source: string; altSource: string }, actorId: string, now: Date = new Date(), silent = false, was?: Pricing): Promise<Result> {
-  if (!wholeUpTo(input.baseOre, PRICE_MAX)) return { ok: false, message: `Enter a price in whole Ore, from 0 to ${PRICE_MAX.toLocaleString("en-GB")}.` };
+  if (!wholeUpTo(input.baseOre, PRICE_MAX)) return { ok: false, message: `Enter a price in whole Ore, from 1 to ${PRICE_MAX.toLocaleString("en-GB")}.` };
   const source = cleanLink(input.source);
   const altSource = cleanLink(input.altSource);
   if (source === null || altSource === null) return { ok: false, message: `Enter each link as a full web address, under ${LINK_MAX} characters.` };
@@ -146,7 +147,7 @@ export async function setShopItemPricing(id: string, input: { baseOre: number; s
     if (was && (row.baseOre !== was.baseOre || row.priceSourceUrl !== was.priceSourceUrl || row.altSourceUrl !== was.altSourceUrl)) {
       return { ok: false as const, message: `The price or a link changed while this page was open (the price is now ${row.baseOre} Ore), so nothing was saved. Reload the page and save again.` };
     }
-    if (row.reservedForId && input.baseOre === 0) return { ok: false as const, message: "A personal item needs a price above 0." };
+    if (input.baseOre === 0) return { ok: false as const, message: row.reservedForId ? "A personal item needs a price above 0." : "An item needs a price above 0." };
     const priced = row.baseOre !== input.baseOre;
     await tx.shopItem.update({
       where: { id },
@@ -230,7 +231,6 @@ export async function createShopItem(input: RawItem, actorId: string, options: C
   let reservedForId: string | null = null;
   if (options.forHandle !== undefined) {
     if (!handle) return { ok: false, message: "Name the builder the item is for, by handle." };
-    if (value.baseOre === 0) return { ok: false, message: "A personal item needs a price above 0." };
     const person = await db().person.findFirst({ where: { handle: { equals: handle, mode: "insensitive" }, bannedAt: null }, select: { id: true } });
     if (!person) return { ok: false, message: `No builder has the handle ${handle}.` };
     reservedForId = person.id;
@@ -284,7 +284,7 @@ async function editInTx(tx: Prisma.TransactionClient, id: string, input: ItemInp
 export async function editShopItem(id: string, input: RawItem, actorId: string, silent = false, now: Date = new Date()): Promise<Result> {
   // An edit that names no price leaves it alone, so a page loaded before a price change cannot put the old price back.
   const keepPrice = input.baseOre === undefined;
-  const checked = checkItem(keepPrice ? { ...input, baseOre: 0 } : input);
+  const checked = checkItem(keepPrice ? { ...input, baseOre: 1 } : input);
   if (!checked.ok) return checked;
   const result = await db().$transaction((tx) => editInTx(tx, id, checked.value, actorId, now, keepPrice));
   if (!result.ok) return result;

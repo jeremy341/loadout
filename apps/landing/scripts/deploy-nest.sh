@@ -4,7 +4,9 @@ set -euo pipefail
 # Pin PM2 and Bun to the invoking user's environment. A non-interactive SSH
 # shell does not read the login profile, so these paths are set explicitly.
 export PM2_HOME="${PM2_HOME:-$HOME/.pm2}"
-export PATH="/root/.bun/bin:/opt/node24/bin:$PATH"
+# LOADOUT_TOOL_PATH is for the deploy test, which sets it empty so its stand-in tools are the ones found. A host leaves it unset.
+TOOL_PATH="${LOADOUT_TOOL_PATH-/root/.bun/bin:/opt/node24/bin}"
+export PATH="${TOOL_PATH:+$TOOL_PATH:}$PATH"
 
 # Verified before anything changes: the PM2 state check and the health check need these, and a missing one must not
 # look like a failed release.
@@ -113,6 +115,11 @@ require_release_config() {
 }
 require_release_config
 
+# Settings that leave something off without stopping the site are named, never fatal (scripts/container-env.mjs envWarnings).
+if [ -f "$APP_DIR/scripts/release-warnings.mjs" ]; then
+  node "$APP_DIR/scripts/release-warnings.mjs" || echo "Warning: could not check the optional settings"
+fi
+
 # The precheck is opt-in on Nest. Robert and Fraudy remain disabled unless their own service settings are supplied.
 export LOADOUT_PRECHECK="${LOADOUT_PRECHECK:-off}"
 
@@ -155,6 +162,12 @@ start_and_verify() {
   echo "Expected PM2 to run from $dir, it runs from '${got:-nothing}', or the health check failed"
   return 1
 }
+
+# Back the database up before anything changes it (scripts/backup-database.mjs); a rollback does not reverse migrations.
+if ! node "$APP_DIR/scripts/backup-database.mjs" "$APP_ROOT/shared/backups" "$RELEASE_SHA"; then
+  echo "No migration was run; the current release and PM2 process remain unchanged"
+  exit 1
+fi
 
 # Use the Prisma CLI pinned in the candidate release. A failed migration stops the deploy before promotion or PM2 changes.
 (
@@ -223,6 +236,7 @@ PATH=$node_dir:/usr/local/bin:/usr/bin:/bin
 25,55 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh fraud-robert-sync $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 47 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh review-assignments $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 34 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh auto-tidy $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
+52 * * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh airbridge-sync $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 35 4 * * * root bash $CURRENT_LINK/apps/landing/scripts/run-cron-job.sh erasure $SHARED_ENV >>/var/log/loadout-cron.log 2>&1
 EOF
   if ! install -m 644 "$tmp" "$cron_file"; then

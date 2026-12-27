@@ -52,8 +52,13 @@ export function MassActionButton({
   pendingLabel?: string;
 }) {
   const [count, setCount] = useState(0);
+  const [verb, setVerb] = useState("");
   useEffect(() => {
-    const sync = () => setCount(checkedCount());
+    const sync = () => {
+      setCount(checkedCount());
+      const picked = document.querySelector<HTMLSelectElement>('select[name="massAction"]');
+      setVerb(picked?.value ? (picked.selectedOptions[0]?.text ?? "") : "");
+    };
     sync();
     document.addEventListener("change", sync);
     document.addEventListener(SYNC_EVENT, sync);
@@ -69,9 +74,9 @@ export function MassActionButton({
         pendingLabel={pendingLabel}
         className={buttonClass(variant, "md")}
         disabled={count === 0}
-        confirm={`Apply this action to ${count} selected ${plural}?`}
+        confirm={`${verb || "Apply this action to"}: ${count} selected ${plural}?`}
       >
-        {count === 0 ? "Apply to selected" : `Apply to ${count} selected`}
+        {count === 0 ? "Apply to selected" : `${verb || "Apply to"}: ${count} selected`}
       </SubmitButton>
       <span role="status" aria-live="polite" className="sr-only">
         {count} {plural} selected

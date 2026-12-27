@@ -177,6 +177,37 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back", () =
     expect(await stored(ship.id)).toMatchObject({ status: "submitted", rejectedAt: null, rejectReason: null, rejectBy: null, isUpdate: false });
   });
 
+  test("rejecting a waiting ship opens it for fixing, and restoring an untouched one puts it back where it was", async () => {
+    const ship = await project(await person("opens"), { status: "second-pass", firstPassMinutes: 60 });
+    viewer = owner();
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "1" }))).status).toBe("saved");
+    expect(await stored(ship.id)).toMatchObject({ status: "needs-changes", firstPassMinutes: 60, reviewNote: REASON });
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "0" }))).status).toBe("saved");
+    expect(await stored(ship.id)).toMatchObject({ status: "second-pass", rejectedAt: null, reviewNote: null });
+  });
+
+  test("restoring a rejected ship the builder has changed sends it to a new first pass", async () => {
+    const ship = await project(await person("changed"), { status: "second-pass", firstPassMinutes: 60 });
+    viewer = owner();
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "1" }))).status).toBe("saved");
+    await db().project.update({ where: { id: ship.id }, data: { description: "Rewritten after the rejection." } });
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "0" }))).status).toBe("saved");
+    expect(await stored(ship.id)).toMatchObject({ status: "submitted", firstPassMinutes: null });
+  });
+
+  test("restoring after the journal changed drops the old decisions, and a deleted entry counts as a change", async () => {
+    const builder = await person("decided");
+    const ship = await project(builder, { status: "second-pass", firstPassMinutes: 60 }, [{ authorId: builder, minutes: 120 }, { authorId: builder, minutes: 60 }]);
+    await db().journalEntry.updateMany({ where: { projectId: ship.id }, data: { reviewAction: "approve-all" } });
+    viewer = owner();
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "1" }))).status).toBe("saved");
+    const gone = await db().journalEntry.findFirstOrThrow({ where: { projectId: ship.id } });
+    await db().journalEntry.delete({ where: { id: gone.id } });
+    expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "0" }))).status).toBe("saved");
+    expect(await stored(ship.id)).toMatchObject({ status: "submitted", firstPassMinutes: null });
+    expect((await db().journalEntry.findMany({ where: { projectId: ship.id } })).map((entry) => entry.reviewAction)).toEqual([null]);
+  });
+
   test("rejecting a ship that passed its first pass and shipping it again does not leave its pending Ore behind", async () => {
     builderId = await person("pending");
     const ship = await project(builderId);
@@ -194,7 +225,7 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back", () =
     const data = new FormData();
     data.set("projectId", ship.id);
     data.set("attested", "on");
-    data.set("changeNote", "Fixed what the rejection said and added the missing part of the work.");
+    data.set("changeNote", "Fixed what the rejection said, added the missing part of the work and checked the build and the demo again.");
     expect(await submitShip(IDLE, data)).toMatchObject({ status: "saved" });
     expect(await pending()).toBe(0);
 

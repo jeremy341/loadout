@@ -140,3 +140,25 @@ describe("security headers", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 });
+
+describe("the review site's own sign-in", () => {
+  test("is not behind the participants' password, and sends a signed-out visitor to /login", () => {
+    const saved = { ...process.env };
+    Object.assign(process.env, {
+      HCA_CLIENT_ID: "test-client",
+      HCA_CLIENT_SECRET: "test-secret",
+      HCA_REVIEW_REDIRECT_URI: "http://review.localhost:3001/api/auth/hackclub/callback",
+      LOADOUT_LOCAL_TEST_ACCOUNTS: "false",
+    });
+    try {
+      withGate(() => {
+        const response = run("http://review.localhost:3011/review", "review.localhost:3011");
+        expect(response.headers.get("location")).toBe("http://review.localhost:3001/login");
+        // The main site keeps its password.
+        expect(run("http://localhost:3011/dashboard").headers.get("location")).toContain("/dashboard/sign-in");
+      });
+    } finally {
+      process.env = saved;
+    }
+  });
+});

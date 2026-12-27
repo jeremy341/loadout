@@ -64,12 +64,11 @@ test("pagination preserves filters and a new size starts from page one", async (
   await expect(page).toHaveURL(/kind=software.*sort=newest.*size=15.*page=2/, navigationTimeout);
   await expect(page.getByText(/^Showing 16 to \d+ of \d+$/)).toBeVisible();
   await page.getByLabel("Rows per page").selectOption("50");
-  await page.getByRole("button", { name: "Set size" }).click();
   await expect(page).toHaveURL(/kind=software.*sort=newest.*size=50$/, navigationTimeout);
   await expect(page.getByText(/^Showing 1 to \d+ of \d+$/)).toBeVisible();
 
   await page.goto("/review/audit");
-  await expect(page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "Audit notes" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "Review log" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByText(/^Showing \d+ to \d+ of \d+$/)).toBeVisible();
 });
 
@@ -122,12 +121,12 @@ test("queue integrity labels and filtering follow the existing integrity grant",
   await expect(page.getByText("Integrity flag", { exact: true })).toHaveCount(0);
 });
 
-test("the five owner tools share a settings strip and keep their original URLs", async ({ context, page }) => {
+test("the two review tools share a settings strip and keep their original URLs", async ({ context, page }) => {
   await actAs(context, "owner");
   await page.goto("/review/macros");
   const nav = page.getByRole("navigation", { name: "Review settings" });
-  await expect(nav.getByRole("link")).toHaveCount(5);
-  for (const [label, path] of [["Review fields", "fields"], ["Pay and perks", "pay"], ["Age exceptions", "age-exceptions"], ["Erasure", "erasure"], ["Macros", "macros"]]) {
+  await expect(nav.getByRole("link")).toHaveCount(2);
+  for (const [label, path] of [["Review fields", "fields"], ["Macros", "macros"]]) {
     const link = nav.getByRole("link", { name: label, exact: true });
     await link.click();
     await expect(page).toHaveURL(REVIEW_BASE + "/review/" + path, navigationTimeout);

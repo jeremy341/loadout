@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SIGN_IN_PATH } from "@/lib/platform/hca";
+import { REVIEW_LOGIN_PATH, reviewHcaConfig, SIGN_IN_PATH } from "@/lib/platform/hca";
+import { SESSION_COOKIE } from "@/lib/platform/session-cookie";
 import { isSharedJournalPath } from "@/lib/platform/journal-share";
 import { publicOrigin } from "@/lib/platform/public-origin";
 import { hasPlatformUnlockCookie, PLATFORM_GATE_COOKIE, platformGateEnabled } from "@/lib/platform/platform-gate";
@@ -52,6 +53,8 @@ export function proxy(request: NextRequest) {
   if (
     platformGateEnabled() &&
     !isGateExempt(pathname, review) &&
+    // With its own sign-in, only staff get a session on the review site, so the participants' shared password is not asked there.
+    !(review && reviewHcaConfig()) &&
     !hasPlatformUnlockCookie(request.cookies.get(PLATFORM_GATE_COOKIE)?.value)
   ) {
     // Built from the public origin: behind the proxy, nextUrl can carry the bind address (localhost) instead of the host.
@@ -87,6 +90,20 @@ export function proxy(request: NextRequest) {
       redirect.headers.set("X-Robots-Tag", "noindex, nofollow");
       return markPrivate(redirect);
     }
+    // The review site's own sign-in page sits outside the staff layout.
+    if (pathname === REVIEW_LOGIN_PATH) {
+      const target = request.nextUrl.clone();
+      target.pathname = "/review-login";
+      const response = NextResponse.rewrite(target);
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return markPrivate(response);
+    }
+    // With the review sign-in set up, a visitor with no session is sent to it, as Pixl does. Local test accounts need no session.
+    const config = reviewHcaConfig();
+    if (config && !(process.env.LOADOUT_LOCAL_TEST_ACCOUNTS === "true" && process.env.NODE_ENV !== "production") && !request.cookies.get(SESSION_COOKIE)?.value) {
+      return markPrivate(NextResponse.redirect(new URL(REVIEW_LOGIN_PATH, config.redirectUri), 307));
+    }
+
     const target = request.nextUrl.clone();
     target.pathname = reviewerRoute(pathname);
     const response = NextResponse.rewrite(target);

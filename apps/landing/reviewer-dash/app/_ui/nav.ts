@@ -44,7 +44,8 @@ function hub(item: NavItem, tabs: NavItem[]): NavItem {
 
 // Role-filtered nav. Each page still re-checks with requirePage(); this only decides what's worth showing, and every entry uses the
 // gate its page already has (lib/reviewer/route-matrix.ts lists them, and nav.test.ts checks the two agree).
-export function buildNav(access: AdminAccess): NavModel {
+// `showNTell` and `customRequests` hide tabs that have nothing to work on yet; their pages still open by address.
+export function buildNav(access: AdminAccess, { showNTell = true, customRequests = true }: { showNTell?: boolean; customRequests?: boolean } = {}): NavModel {
   const owner = access.isOwner;
   const reviewer = owner || access.isReviewer;
   // One Moderation hub: in the owner's Programme group, and in a moderator's bar.
@@ -60,11 +61,13 @@ export function buildNav(access: AdminAccess): NavModel {
     [!reviewer && access.canFraudReview, { href: "/review/fraud-reviews", label: "Fraud reviews", glyph: "view" }],
     [reviewer, { href: "/projects", label: "Projects", glyph: "rep" }],
     [owner || access.isHelper, { href: "/tickets", label: "Tickets", glyph: "support" }],
+    // A daily queue, so it has its own link.
+    [owner, { href: "/forms", label: "Forms", glyph: "list" }],
     // The shop and the fulfiller roster are owners' tabs of Fulfilment; a fulfiller (and a fulfilment lead, whose extra steps are on
     // the desk itself) has the desk alone, so no tab strip.
     [owner || access.isFulfiller, hub({ href: "/fulfillment", label: "Fulfilment", glyph: "package" }, pick([
       [true, { href: "/fulfillment", label: "Orders", glyph: "package" }],
-      [owner, { href: "/fulfillment/custom", label: "Custom requests", glyph: "search" }],
+      [owner && customRequests, { href: "/fulfillment/custom", label: "Custom requests", glyph: "search" }],
       [owner, { href: "/fulfillment/grants", label: "Grants", glyph: "payment" }],
       [owner, { href: "/shop", label: "Shop", glyph: "bag" }],
       [owner, { href: "/fulfillers", label: "Fulfillers", glyph: "person" }],
@@ -80,10 +83,14 @@ export function buildNav(access: AdminAccess): NavModel {
       label: "People",
       glyph: "people-3",
       items: pick([
-        [owner, { href: "/players", label: "Builders", glyph: "people-3" }],
-        [owner, { href: "/reviewers", label: "Reviewers", glyph: "checkmark" }],
-        [owner, { href: "/admins", label: "Team & roles", glyph: "person" }],
-        [owner, { href: "/notify", label: "Notify", glyph: "notification" }],
+        [owner, hub({ href: "/players", label: "Builders", glyph: "people-3" }, [
+          { href: "/players", label: "Builders", glyph: "people-3" },
+          { href: "/review/age-exceptions", label: "Age exceptions", glyph: "important" },
+        ])],
+        [owner, hub({ href: "/admins", label: "Team & roles", glyph: "person" }, [
+          { href: "/admins", label: "Team & roles", glyph: "person" },
+          { href: "/reviewers", label: "Reviewers", glyph: "checkmark" },
+        ])],
       ]),
     },
     {
@@ -94,34 +101,25 @@ export function buildNav(access: AdminAccess): NavModel {
         // Ideas are moderated (remove and restore), so owners see them with the other moderation queues (owner decision, 21 Dec 2026).
         // A moderator's hub stays Reports, Violations and Bans: Ideas is an owner page.
         [owner, hub(moderation, [...(moderation.tabs ?? []), { href: "/ideas", label: "Ideas", glyph: "idea" }])],
-        [owner, hub({ href: "/events", label: "Community", glyph: "explore" }, [
-          { href: "/events", label: "Events", glyph: "explore" },
-          { href: "/show-n-tell", label: "Show & Tell", glyph: "photo" },
-          { href: "/community-goals", label: "Community goals", glyph: "rep" },
-          { href: "/forms", label: "Forms", glyph: "list" },
-          { href: "/news", label: "News", glyph: "post" },
-          { href: "/referrals", label: "Referrals", glyph: "member-add" },
+        [owner, hub({ href: "/events", label: "Community", glyph: "explore" }, pick([
+          [true, { href: "/events", label: "Events", glyph: "explore" }],
+          [showNTell, { href: "/show-n-tell", label: "Show & Tell", glyph: "photo" }],
+          [true, { href: "/community-goals", label: "Community goals", glyph: "rep" }],
+          [true, { href: "/news", label: "News", glyph: "post" }],
+          [true, { href: "/notify", label: "Notify", glyph: "notification" }],
+        ]))],
+        [owner, hub({ href: "/budget", label: "Money", glyph: "payment" }, [
+          { href: "/budget", label: "Budget", glyph: "payment" },
+          { href: "/ore", label: "Ore", glyph: "purse-fill" },
+          { href: "/review/pay", label: "Reviewer pay", glyph: "payment" },
         ])],
-        [owner, { href: "/operations", label: "Operations", glyph: "clock" }],
-        [owner, { href: "/budget", label: "Budget", glyph: "payment" }],
-        [owner, { href: "/ore", label: "Ore", glyph: "purse-fill" }],
-        [owner, { href: "/program-stats", label: "Program stats", glyph: "analytics" }],
+        // Referrals is opened from the Builders tab of Program stats.
+        [owner, { href: "/program-stats", label: "Program stats", glyph: "analytics", also: ["/referrals"] }],
         [owner, { ...hub({ href: "/review/macros", label: "Review settings", glyph: "settings" }, [
           { href: "/review/macros", label: "Review macros", glyph: "docs" },
           { href: "/review/fields", label: "Review fields", glyph: "checkbox" },
-          { href: "/review/pay", label: "Pay and perks", glyph: "payment" },
-          { href: "/review/erasure", label: "Erasure", glyph: "delete" },
-          { href: "/review/age-exceptions", label: "Age exceptions", glyph: "important" },
         ]), ownTabStrip: true }],
       ]),
-    },
-    // Pixl's Account group. Every staff role may mint an MCP token for itself (what it can do still follows the role); the other roles
-    // reach the page from Settings, because only owners have groups.
-    {
-      id: "account",
-      label: "Account",
-      glyph: "person",
-      items: pick([[owner, { href: "/mcp", label: "MCP access", glyph: "code" }]]),
     },
   ];
 
@@ -193,6 +191,7 @@ export function hubTabsFor(pathname: string, nav: NavModel): { hub: NavItem; tab
 // nav.test.ts checks this list against the page matrix, so a new page under /review cannot be mistaken for a ship.
 export const REVIEW_PAGES = [
   "reviewed",
+  "my-desk",
   "stats",
   "ending-score",
   "guidelines",
@@ -204,7 +203,6 @@ export const REVIEW_PAGES = [
   "macros",
   "fields",
   "pay",
-  "erasure",
   "age-exceptions",
 ] as const;
 

@@ -30,7 +30,7 @@ function PriceForm({ item }: { item: StaffCatalogueItem }) {
       <input type="hidden" name="was_alt" value={item.altSourceUrl} />
       <div className="hc-align-fields grid gap-3 sm:grid-cols-[9rem_1fr_1fr]">
         <Field label="Base price (Ore)" hint={`About $${(item.baseOre * config.economy.oreValueUsd).toFixed(2)} budget`}>
-          <Input name="price" type="number" min={0} max={PRICE_MAX} step={1} defaultValue={item.baseOre} required />
+          <Input name="price" type="number" min={1} max={PRICE_MAX} step={1} defaultValue={item.baseOre} required />
         </Field>
         <Field label="Price source link">
           <Input name="source" type="url" maxLength={LINK_MAX} defaultValue={item.priceSourceUrl} placeholder="https://..." />

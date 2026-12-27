@@ -35,9 +35,14 @@ export function newestUnfinished<T extends { status: string }>(projects: readonl
   return projects.find((project) => phaseOf(project.status) === "open") ?? projects.find((project) => phaseOf(project.status) === "waiting") ?? null;
 }
 
-export function nextStepFor(project: { id: string; status: string }, blocker: ShipBlocker | null): NextStep {
+export function nextStepFor(project: { id: string; status: string; rejectedAt?: Date | null }, blocker: ShipBlocker | null): NextStep {
   const base = `/dashboard/projects/${project.id}`;
   const status = parseStatus(project.status);
+  // A rejected project keeps the status it had, so that status' line would say it is still in review.
+  if (project.rejectedAt && !journalOpen(project.status)) {
+    return { text: "This project was rejected. You can ship it again.", label: "See where it stands", href: projectTabHref(base, "ship") };
+  }
+  if (project.rejectedAt) return { text: "This project was rejected. Fix it, then ship it again.", label: "Review and ship", href: `${base}/ship` };
   if (!journalOpen(project.status)) {
     return { text: status ? STATUS[status].line : "Check where it stands.", label: "See where it stands", href: projectTabHref(base, "ship") };
   }

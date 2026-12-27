@@ -15,6 +15,12 @@ model Person {
   id                    String                  @id @default(cuid())
   email                 String                  @unique
   displayName           String
+  // Sealed legal name from Hack Club Auth (lib/platform/legal-name.ts). displayName is the builder's own to change.
+  legalName             String?
+  // Sealed with LOADOUT_PII_KEY (lib/platform/birthday.ts, ship-to.ts), read from Hack Club Auth at sign-in only while its setting
+  // is on. birthday below is the older plain column: nothing writes it, and the next sign-in seals and clears what it holds.
+  sealedBirthday        String?
+  sealedAddress         String?
   // Staff-only reason for a ban. Never shown to the banned person.
   bannedAt              DateTime?
   banReason             String?
@@ -1431,8 +1437,10 @@ model ProgramOperation {
   createdAt DateTime  @default(now())
 }
 
+// One row per Airtable submission record (lib/platform/airbridge.ts).
 model AirbridgePreviewCheck {
-  projectNumber Int       @id
+  recordId      String    @id
+  projectNumber Int
   unifiedId     String
   program       String
   repository    String?
@@ -1547,4 +1555,20 @@ model TeamMacro {
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// The row each person has in the YSWS submission table in Airtable (lib/platform/airtable-submit.ts). No relation on purpose: the
+// row id has to outlive a deleted project, so erasing the person can still delete their Airtable rows.
+model AirtableSubmission {
+  projectId String
+  personId  String
+  // The project's approved minutes before this ship: 0 for a first ship, so a re-send updates and an update ship adds a row.
+  cycle     Int
+  recordId  String
+  // This person's newly approved minutes, as last sent.
+  minutes   Int
+  sentAt    DateTime
+
+  @@id([projectId, personId, cycle])
+  @@index([personId])
 }

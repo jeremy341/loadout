@@ -11,6 +11,7 @@
 //   DonutChart     { caption, slices: {name, value, color, tip}[], total: number, unit: string }   share, with a legend
 //   MetricColumns  { metrics: {key, label, unit, columns: {name, color, current|null, previous|null, tip}[]}[] }   paired columns
 //                  (previous faint) with a measure switch; current null reads "Hidden"
+//                  markers?: {at, label, tip}[] on TrendChart labels periods (at = index) with what coincided with them
 //
 // Colours: var(--ps-tools | --ps-systems | --ps-compute | --ps-hardware | --ps-signups | --ps-other). Words for tips: ./tips.ts.
 
@@ -156,7 +157,25 @@ function ticksFor(peak: number): number[] {
 export type Series = { name: string; color: string; values: number[] };
 
 // Lines, or stacked areas, over time. One hit column per point, so the reader never has to find a 2px line.
-export function TrendChart({ caption, labels, series, tips, stacked = false, filled = false, height = 150 }: { caption: string; labels: string[]; series: Series[]; tips: Tip[]; stacked?: boolean; filled?: boolean; height?: number }) {
+export type Marker = { at: number; label: string; tip: Tip };
+
+// A row of small labels under the plot, one per marked period, with its own tab stop.
+function Markers({ markers, x, width }: { markers: Marker[]; x: (i: number) => number; width: number }) {
+  const marks = useMarks(markers.length);
+  const hit = marks.active;
+  return (
+    <div className="ps-markers" onPointerLeave={marks.clear}>
+      {markers.map((marker, i) => (
+        <span key={marker.at} {...marks.mark(i, marker.tip)} className="ps-marker" style={{ left: x(marker.at) }}>
+          {marker.label}
+        </span>
+      ))}
+      {hit !== null && <TipBox tip={markers[hit]!.tip} at={x(markers[hit]!.at) / width} />}
+    </div>
+  );
+}
+
+export function TrendChart({ caption, labels, series, tips, stacked = false, filled = false, height = 150, markers = [] }: { caption: string; labels: string[]; series: Series[]; tips: Tip[]; stacked?: boolean; filled?: boolean; height?: number; markers?: Marker[] }) {
   const { ref, width } = useWidth();
   const marks = useMarks(labels.length);
   const highlight = useHighlight();
@@ -200,6 +219,9 @@ export function TrendChart({ caption, labels, series, tips, stacked = false, fil
               {!single && <path d={line<[number, number]>().x((_, i) => x(i)).y((d) => y(d[1])).curve(curveMonotoneX)(spans[k]!) ?? ""} stroke={s.color} className="ps-stroke" />}
             </g>
           ))}
+          {markers.map((marker) => (
+            <line key={marker.at} aria-hidden="true" x1={x(marker.at)} x2={x(marker.at)} y1={6} y2={height - 6} className="ps-markline" />
+          ))}
           {hit !== null && !single && (
             <g aria-hidden="true">
               <line x1={x(hit)} x2={x(hit)} y1={6} y2={height - 6} className="ps-cross" />
@@ -212,12 +234,14 @@ export function TrendChart({ caption, labels, series, tips, stacked = false, fil
         </svg>
         {hit !== null && <TipBox tip={tips[hit]!} at={x(hit) / width} />}
       </div>
+      {markers.length > 0 && <Markers markers={markers} x={x} width={width} />}
       <p className="ps-axis" data-single={single || undefined} aria-hidden="true">
         <span>{labels[0]}</span>
         {labels.length > 2 && <span>{labels[Math.floor((labels.length - 1) / 2)]}</span>}
         {!single && <span>{labels.at(-1)}</span>}
       </p>
       <Fallback caption={caption} tips={tips} />
+      {markers.length > 0 && <Fallback caption={`${caption}: coincided with`} tips={markers.map((m) => ({ ...m.tip, title: `${labels[m.at]}: ${m.tip.title}` }))} />}
     </div>
   );
 }

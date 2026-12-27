@@ -121,7 +121,7 @@ export function ReviewTable({
                 The overlay is scoped to this <td> because position:relative on
                 a <tr> isn't a reliable containing block across browsers. */}
             <td className="relative" data-col="project">
-              {!lock && <Link href={href} prefetch={false} aria-label={p.name} className="absolute inset-0 z-10" />}
+              {!lock && <Link data-list-row href={href} prefetch={false} aria-label={p.name} className="absolute inset-0 z-10" />}
               <div className="flex min-w-0 items-center gap-3">
                 {isAllowedImageSrc(p.image_url) ? (
                   <img

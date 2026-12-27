@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
+import { nextOpenTicket } from "@/reviewer-dash/lib/nextTicket";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, Input, Muted, Textarea } from "@/reviewer-dash/app/_ui/ui";
@@ -112,6 +113,17 @@ export function TicketsClient() {
     kind: "",
   });
   const [busy, setBusy] = useState(false);
+  // The thread opens at its newest message and follows new ones.
+  const threadBox = useRef<HTMLDivElement>(null);
+  // A new message does not pull someone who has scrolled up to read.
+  const shownThread = useRef<string | null>(null);
+  useEffect(() => {
+    const box = threadBox.current;
+    if (!box || thread === null) return;
+    const opened = shownThread.current !== expanded;
+    shownThread.current = expanded;
+    if (opened || box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight;
+  }, [expanded, thread]);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadTickets = useCallback(async () => {
@@ -247,7 +259,14 @@ export function TicketsClient() {
     loadThread(ts);
   }
 
-  async function resolve(ts: string) {
+  // Opens the ticket after a resolved one and puts the keyboard on its row, so j and k carry on from there.
+  function moveOn(next: Ticket, notice: string) {
+    toggle(next.msg_ts);
+    setRowStatus({ msg: notice, kind: "ok" });
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-ticket="${next.msg_ts}"]`)?.focus());
+  }
+
+  async function resolve(ts: string, next: Ticket | null = null) {
     setBusy(true);
     try {
       const res = await fetch(`/api/tickets/${ts}/resolve`, { method: "POST" });
@@ -256,7 +275,8 @@ export function TicketsClient() {
         const notice = typeof data.notice === "string" && data.notice ? data.notice : null;
         setRowStatus({ msg: notice ?? (data.alreadyClosed ? "Already resolved" : "Resolved"), kind: "ok" });
         // The thread first: it carries the ticket, which keeps the row and this message on screen once the list drops it.
-        await loadThread(ts, true);
+        if (next) moveOn(next, notice ?? "Resolved. This is the next open ticket.");
+        else await loadThread(ts, true);
         loadTickets();
         // The header count and the figures above are drawn on the server.
         router.refresh();
@@ -301,6 +321,7 @@ export function TicketsClient() {
   const shown = tickets ? (extra ? [extra, ...tickets] : tickets) : null;
   const missing = expanded !== null && threadIssue === "gone" && tickets !== null && !tickets.some((t) => t.msg_ts === expanded);
   const toFirstPage = () => showInAddress(null, "page");
+  const upNext = expanded && shown ? nextOpenTicket(shown, expanded) : null;
 
   return (
     <>
@@ -377,6 +398,8 @@ export function TicketsClient() {
               <li key={t.msg_ts} style={i > 0 ? { borderTop: "1px solid var(--border)" } : undefined}>
                 <button
                   type="button"
+                  data-list-row
+                  data-ticket={t.msg_ts}
                   onClick={() => toggle(t.msg_ts)}
                   aria-expanded={open}
                   className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left focus-visible:-outline-offset-2"
@@ -408,10 +431,15 @@ export function TicketsClient() {
                           Resolve from here
                         </Button>
                       )}
+                      {t.status === "open" && upNext && (
+                        <Button size="sm" icon="checkmark" onClick={() => resolve(t.msg_ts, upNext)} disabled={busy}>
+                          Resolve and next
+                        </Button>
+                      )}
                     </div>
 
                     <Card sunken padding="compact">
-                      <div className="flex max-h-72 flex-col gap-3 overflow-y-auto">
+                      <div ref={threadBox} className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto">
                         {thread === null ? (
                           <Muted className="text-xs"><span role="status">Loading thread...</span></Muted>
                         ) : threadIssue === "gone" ? (
@@ -450,7 +478,13 @@ export function TicketsClient() {
                             setDraft(e.target.value);
                             sessionStorage.setItem(draftKey(t.msg_ts), e.target.value);
                           }}
-                          placeholder="Reply in the thread as you"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !busy && draft.trim()) {
+                              e.preventDefault();
+                              sendReply(t.msg_ts);
+                            }
+                          }}
+                          placeholder="Reply in the thread as you (Ctrl+Enter sends)"
                           aria-label="Reply in the thread"
                           rows={2}
                         />

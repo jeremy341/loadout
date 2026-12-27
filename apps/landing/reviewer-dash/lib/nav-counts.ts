@@ -23,7 +23,7 @@ async function navCounts(access: AdminAccess, readers?: WaitingReaders): Promise
     }
   }
   const parts: Record<string, string[]> = {};
-  for (const item of await waitingItems(access, readers)) {
+  for (const item of await waitingItems(access, readers, true)) {
     if (item.count === 0) continue;
     counts[item.navHref] = (counts[item.navHref] ?? 0) + item.count;
     (parts[item.navHref] ??= []).push(item.text);

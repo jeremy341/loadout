@@ -95,7 +95,6 @@ describe("the sample shop in a production preview", () => {
     const writes = [
       () => shop.addShopItem(fields({ name: "Preview item", price: "10" })),
       () => shop.updateShopItem(fields({ id: item, name: "Renamed", price: "10" })),
-      () => shop.updateShopItemDetails(fields({ id: item, price: "10" })),
       () => shop.toggleShopItem(fields({ id: item, active: "0" })),
       () => shop.deleteShopItem(fields({ id: item })),
     ];

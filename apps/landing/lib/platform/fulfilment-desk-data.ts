@@ -43,6 +43,7 @@ export type DeskRow = {
   totalOre: number | null;
   budgetCents: number | null;
   claimerName: string | null;
+  claimerId: string | null;
   claimedByViewer: boolean;
   // Who sent a shipped or delivered shop order: its claim closed when it left.
   handledByName?: string | null;
@@ -193,6 +194,7 @@ async function shopRows(ids: string[], viewer: DeskViewer): Promise<Map<string, 
       totalOre: row.totalOre,
       budgetCents: budgetCents(budgetOreOf(row.lines, row.totalOre)),
       claimerName: claim ? claim.fulfiller.person.displayName : null,
+      claimerId: claim?.fulfillerId ?? null,
       claimedByViewer: claim?.fulfillerId === viewer.personId,
       handledByName: row.shippedById ? (senders.get(row.shippedById) ?? null) : null,
       flagged: isFlaggedFromEvents(row.events),
@@ -231,6 +233,7 @@ async function customRows(ids: string[], viewer: DeskViewer): Promise<Map<string
       totalOre: ore,
       budgetCents: budgetOre === null ? null : budgetCents(budgetOre),
       claimerName: row.claimedById ? (names.get(row.claimedById) ?? null) : null,
+      claimerId: row.claimedById ?? null,
       claimedByViewer: row.claimedById === viewer.personId,
       flagged: false,
       placedAt: row.createdAt,

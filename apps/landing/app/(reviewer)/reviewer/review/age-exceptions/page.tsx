@@ -1,10 +1,9 @@
-import { ReviewSettingsHeader } from "../ReviewSettingsHeader";
 import { QueuePagination } from "../(tabs)/QueuePagination";
 import { paginate, type Query } from "../(tabs)/queue-view";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { listAgeExceptions } from "@/lib/platform/records-data";
 import { MAX_JUSTIFICATION, MIN_JUSTIFICATION } from "@/lib/reviewer/desk/records-age";
-import { ActionButton, Card, CardHeader, Details, EmptyState, Field, Flash, Input, Mono, Table, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Card, CardHeader, Details, EmptyState, Field, Flash, Input, Mono, PageHeader, Table, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { addAgeException, deleteAgeException } from "./actions";
 import { DeskForm } from "../../fulfillment/DeskForm";
 import "../../fulfillment/desk.css";
@@ -20,14 +19,14 @@ export default async function ReviewAgeExceptionsPage({ searchParams }: { search
   const removed = query.removed === "1";
   return (
     <div className="flex flex-col gap-6">
-      <ReviewSettingsHeader active="age-exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." />
+      <PageHeader title="Age exceptions" description="Builders kept in the program outside ages 13 to 18, and why. Every exception needs a reason." />
       {removed && (
         <div role="status">
           <Flash ok="Age exception removed." />
         </div>
       )}
       <Card padding="flush">
-        <CardHeader title="Age exceptions" icon="important" count={exceptions.length} />
+        <CardHeader title="Exceptions" icon="important" count={exceptions.length} />
         {exceptions.length === 0 ? (
           <EmptyState title="No age exceptions" icon="checkmark" />
         ) : (

@@ -1,11 +1,15 @@
+import { loadChartMarks } from "@/lib/platform/program-markers";
 import { loadRequisitionStats, loadShopExtraStats, LOW_STOCK, STUCK_DAYS } from "@/lib/platform/program-people-stats";
 import type { StatRange } from "@/lib/platform/program-stats";
+import { loadWishlistStats } from "@/lib/platform/program-wishlist-stats";
 import { loadTrackStats, MIN_GROUP, type Group } from "@/lib/platform/program-track-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart } from "../charts";
+import { chartMarkers } from "../charts/markers";
 import { beforeWords, dayLabel, plural, shareOf, trackColor, versus, windowWords } from "../charts/tips";
-import { Grid, Missing, NoData, type Section } from "./Blank";
+import { Grid, MarkerNote, Missing, NoData, type Section } from "./Blank";
+import { wishlistSection } from "./Wishlist";
 
 const PURPLE = "var(--ps-signups)";
 const HUES = ["var(--ps-tools)", "var(--ps-systems)", "var(--ps-compute)", "var(--ps-hardware)", PURPLE, "var(--ps-other)"];
@@ -48,7 +52,9 @@ const ordered = (rows: readonly Group[]): Ranked[] => rows.map((row) => ({ name:
 
 export default async function Shop({ range }: { range: StatRange }) {
   const { days, end, clock } = range;
-  const [shop, groups, req] = await Promise.all([loadShopExtraStats(days, end, clock), loadTrackStats(days, end), loadRequisitionStats(days, end)]);
+  const [shop, groups, req, wishlist, marks] = await Promise.all([loadShopExtraStats(days, end, clock), loadTrackStats(days, end), loadRequisitionStats(days, end), loadWishlistStats(clock), loadChartMarks(range.from, range.to, range.clock)]);
+  const markers = chartMarkers(shop.series, marks);
+  const demand = wishlistSection(wishlist);
   const before = beforeWords(days);
   const key = `${range.from}:${range.to}`;
   // What is held is counted at the end of the window, which is now unless the range ended earlier.
@@ -103,7 +109,7 @@ export default async function Shop({ range }: { range: StatRange }) {
           caption="Stuck orders by status"
           bars={[
             { name: "Placed", count: shop.stuck.placed },
-            { name: "Packed", count: shop.stuck.packed },
+            { name: "Ordered", count: shop.stuck.packed },
           ].map((s) => ({ name: s.name, value: s.count, color: "var(--ps-systems)", tip: { title: s.name, value: plural(s.count, "order"), share: shareOf(s.count, stuck, "stuck orders") } }))}
         />
       </Card>
@@ -144,7 +150,7 @@ export default async function Shop({ range }: { range: StatRange }) {
             </StatTiles>
           </>
         )}
-        <Grid className="ps-three" sections={[usedCard, stuckCard, lowCard].filter((section) => !section.empty)} />
+        <Grid className="ps-three" sections={[usedCard, stuckCard, lowCard, demand].filter((section) => !section.empty)} />
       </>
     );
   }
@@ -160,6 +166,7 @@ export default async function Shop({ range }: { range: StatRange }) {
             <TrendChart
               key={key}
               caption="Orders over time"
+              markers={markers}
               labels={labels}
               filled
               height={136}
@@ -179,6 +186,7 @@ export default async function Shop({ range }: { range: StatRange }) {
           <TrendChart
             key={key}
             caption="Ore given, spent and outstanding over time"
+            markers={markers}
             labels={labels}
             height={136}
             series={[
@@ -240,6 +248,7 @@ export default async function Shop({ range }: { range: StatRange }) {
           <TrendChart
             key={key}
             caption="Requisitions used over time"
+            markers={chartMarkers(req.series, marks)}
             labels={req.series.map((p) => day(p.from))}
             filled
             height={136}
@@ -285,6 +294,7 @@ export default async function Shop({ range }: { range: StatRange }) {
       </StatTiles>
 
       <Grid className="ps-two" sections={top} />
+      <Grid className="ps-two" sections={[demand]} />
       <Grid className="ps-four" sections={ranked} />
       <Grid className="ps-four" title="What each track orders" sections={tracks} />
 
@@ -298,7 +308,8 @@ export default async function Shop({ range }: { range: StatRange }) {
       <Grid className="ps-four" sections={requisitions} />
 
       <Grid className="ps-three" title="Fulfilment" sections={fulfilment} />
-      <Missing sections={[...top, ...ranked, ...tracks, ...requisitions, ...fulfilment]} />
+      <MarkerNote shown={markers.length > 0 && (shop.orders > 0 || oreMoved || req.uses > 0)} />
+      <Missing sections={[...top, demand, ...ranked, ...tracks, ...requisitions, ...fulfilment]} />
     </>
   );
 }

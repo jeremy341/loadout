@@ -17,8 +17,9 @@
 import { CLAIM_MAX_MINUTES } from "@/lib/platform/review-rules";
 import { cache } from "react";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
-import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, loadDeskJournals, type DeskListShip, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
+import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, loadDeskJournals, pageShipAuditRows, type DeskListShip, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
 import { db } from "@/lib/platform/db";
+import { isReviewVerdict } from "./reviewStats";
 import { PAYOUT_REMOVED_ACTION } from "@/lib/platform/payout-removal";
 import { withoutRemovedPasses } from "./endingScore";
 import { answersFromAudit } from "@/lib/platform/review-fields";
@@ -381,6 +382,23 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
 
 // Every verdict on every ship, newest first.
 export const loadAudits = cache(async () => auditRowsFrom(await listShipAudits({ actions: HISTORY_ACTIONS })));
+
+// One page of the verdicts, read from the database a page at a time. `reviewsOnly` leaves out unships, reverts and other moves
+// that are nobody's review.
+export async function pageAudits(filter: {
+  actorIds?: readonly string[];
+  reviewsOnly?: boolean;
+  range: (total: number) => { skip: number; take: number };
+}): Promise<{ audits: ReviewAuditRow[]; total: number }> {
+  const { rows, total } = await pageShipAuditRows({
+    actions: HISTORY_ACTIONS,
+    actionVerdicts: ACTION_VERDICT,
+    verdicts: [...VERDICTS].filter((verdict) => !filter.reviewsOnly || isReviewVerdict(verdict)),
+    actorIds: filter.actorIds,
+    range: filter.range,
+  });
+  return { audits: (await auditRowsFrom(rows)).audits, total };
+}
 
 // One project's verdicts and notes.
 export const loadProjectAudits = cache(async (seq: number): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> => {

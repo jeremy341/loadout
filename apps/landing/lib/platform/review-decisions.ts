@@ -26,7 +26,7 @@ export const kindOfTrack = (track: string | null | undefined): DeskKind => (trac
 
 // selfReview: the actor holds an unexpired owner grant (lib/platform/self-review.ts). It lifts the self-review refusal for the first
 // pass only; the second pass and everything after it still refuse anyone on the ship.
-export type ReviewActor = { id: string; isOwner: boolean; isReviewer: boolean; canSecondPass: boolean; reviewQueues: ReviewQueueScope; selfReview?: boolean };
+export type ReviewActor = { id: string; isOwner: boolean; isReviewer: boolean; canSecondPass: boolean; reviewQueues: ReviewQueueScope; selfReview?: boolean; canOpenFullQueue?: boolean };
 export const SELF_REVIEW_STATUSES = ["submitted", "in-review"] as const;
 
 export type ShipFacts = {
@@ -97,10 +97,10 @@ function claimOf(ship: ShipFacts, actor: ReviewActor, now: Date) {
   return claimState({ reviewerId: ship.claimedBy, claimedAt: ship.claimedAt, lastHeartbeatAt: ship.claimHeartbeatAt, now, viewerId: actor.id });
 }
 
-// The first pass is closed to everyone but the reviewer who asked for changes while their 72 hour window runs. Owners are never
-// locked out (Pixl reviewAssignment.ts lockedForViewer).
+// The first pass is closed to everyone but the reviewer who asked for changes while their 72 hour window runs. Owners and full queue
+// reviewers are never locked out (Pixl passes canOpenFullQueue to firstPassAccess, on the page and in the actions).
 function assignmentLocked(actor: ReviewActor, ship: ShipFacts, now: Date): boolean {
-  if (!ship.assignedTo || ship.assignedTo === actor.id || actor.isOwner) return false;
+  if (!ship.assignedTo || ship.assignedTo === actor.id || actor.isOwner || actor.canOpenFullQueue) return false;
   return !assignmentWindow({ reshippedAt: ship.reshippedAt, now }).backToQueue;
 }
 

@@ -18,7 +18,7 @@ function hostLabel(result: CommitResult): string {
 function tokenEnv(result: CommitResult): string {
   if (result.provider === "gitlab") return "GITLAB_TOKEN";
   if (result.provider === "forgejo") return "FORGEJO_TOKEN";
-  return "GITHUB_TOKEN";
+  return "LOADOUT_GITHUB_TOKEN";
 }
 
 function fmtGap(s: number): string {

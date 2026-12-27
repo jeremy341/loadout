@@ -6,6 +6,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/platform/actions";
 import { checkReason } from "@/lib/platform/audit";
+import { allowBannedSend } from "@/lib/platform/banned-buyer";
 import { databaseConfigured } from "@/lib/platform/db";
 import { declineCustomOrder, issueCustomOrderQuote, requestCustomOrderChanges } from "@/lib/platform/custom-orders-data";
 import * as custom from "@/lib/platform/custom-fulfilment-data";
@@ -88,6 +89,15 @@ export const approveDeskBudget = guardedAction("fulfilment.approve_budget", "ful
 export const cancelDeskOrder = guardedAction("fulfilment.cancel", "owner", async (access, _prev: FormState, formData: FormData) => {
   if (!confirmed(formData)) return { status: "error", message: "Tick the box to confirm the cancellation first." } satisfies FormState;
   return transition(formData, (orderId) => orders.cancelOrderAsStaff(orderId, as(access), field(formData, "expectedStatus"), formData.get("reason")), "Cancelled and refunded. The buyer can read your reason. The address was deleted.");
+});
+
+// A banned buyer's order stays blocked until an owner allows that one order (lib/platform/banned-buyer.ts).
+export const allowDeskBannedSend = guardedAction("fulfilment.allow_banned_send", "owner", async (access, _prev: FormState, formData: FormData) => {
+  if (!confirmed(formData)) return { status: "error", message: "Tick the box to confirm first." } satisfies FormState;
+  if (field(formData, "kind") === "custom") {
+    return customStep(formData, (id) => allowBannedSend("custom", id, as(access), formData.get("reason")), "Allowed. This order can be bought and sent.");
+  }
+  return transition(formData, (orderId) => allowBannedSend("shop", orderId, as(access), formData.get("reason")), "Allowed. This order can be bought and sent.");
 });
 
 // ---- Releasing, undoing and sending without a parcel ----
@@ -213,4 +223,24 @@ export const markGrantsSent = guardedAction("fulfilment.mark_grants_sent", "owne
   const more = result.reasons.length - shown.length;
   const skipped = result.skipped ? ` ${result.skipped} skipped: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}.` : "";
   return { status: "saved", message: `Marked ${result.sent} as sent.${skipped}` };
+});
+
+// ---- Claiming several from the list ----
+
+// Each ticked order goes through the single claim above, so the role check, the own-order rule and the audit rows are the same.
+export const claimDeskOrders = guardedAction("fulfilment.claim_many", "fulfiller", async (_access, _prev: FormState, formData: FormData): Promise<FormState> => {
+  const picked = [...new Set(formData.getAll("pick").map(String))].slice(0, 100);
+  if (picked.length === 0) return { status: "error", message: "Tick the orders to claim first." };
+  let claimed = 0;
+  const refused: string[] = [];
+  for (const pick of picked) {
+    const [kind, order = ""] = pick.split(":");
+    const one = new FormData();
+    one.set("order", order);
+    const outcome = await (kind === "custom" ? claimCustomDeskOrder : claimDeskOrder)({ status: "idle" }, one);
+    if (outcome.status === "saved") claimed += 1;
+    else if (outcome.status === "error") refused.push(`${kind === "custom" ? "Custom order" : order}: ${outcome.message}`);
+  }
+  const done = `Claimed ${claimed} ${claimed === 1 ? "order" : "orders"}.`;
+  return refused.length === 0 ? { status: "saved", message: done } : { status: "error", message: `${done} Not claimed: ${refused.join(" ")}` };
 });

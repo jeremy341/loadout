@@ -4,14 +4,17 @@ import { databaseConfigured } from "@/lib/platform/db";
 import { startAttempt } from "@/lib/platform/hca-actions";
 import {
   buildAuthorizeUrl,
-  hcaConfig,
+  hcaConfigFor,
+  REVIEW_LOGIN_PATH,
   newRandom,
   NONCE_COOKIE,
   PKCE_COOKIE,
   pkceChallenge,
   SIGN_IN_PATH,
   signInErrorPath,
+  type SignInError,
 } from "@/lib/platform/hca";
+import { isReviewHost } from "@/lib/reviewer/host";
 import { publicUrl } from "@/lib/platform/public-origin";
 import { hasPlatformUnlock } from "@/lib/platform/platform-gate";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
@@ -27,15 +30,18 @@ const SHARED_PER_MINUTE = { limit: 200, windowMs: 60_000 } as const;
 // which says sign-in is not set up.
 export async function GET(request: Request) {
   // A direct call to this route must not skip the shared-password step shown on the sign-in page.
-  if (!(await hasPlatformUnlock())) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
-  const config = hcaConfig();
-  if (!config) return NextResponse.redirect(publicUrl(request, signInErrorPath("not_configured")), 303);
-  if (!databaseConfigured()) return NextResponse.redirect(publicUrl(request, signInErrorPath("not_configured")), 303);
+  const review = isReviewHost(request.headers.get("host"));
+  const config = hcaConfigFor(review);
+  if (!(review && config) && !(await hasPlatformUnlock())) return NextResponse.redirect(publicUrl(request, SIGN_IN_PATH), 303);
+  // The review site has its own sign-in page, on its own address.
+  const failed = (code: SignInError) =>
+    review ? new URL(`${REVIEW_LOGIN_PATH}?error=${code}`, config?.redirectUri ?? request.url) : publicUrl(request, signInErrorPath(code));
+  if (!config || !databaseConfigured()) return NextResponse.redirect(failed("not_configured"), 303);
   try {
     const ip = clientIp(request);
     const limit = await checkLimit({ key: `hca-start:${ip}:minute`, ...(ip === UNKNOWN_IP ? SHARED_PER_MINUTE : START_PER_MINUTE) });
     if (!limit.ok) {
-      return NextResponse.redirect(publicUrl(request, signInErrorPath("throttled")), {
+      return NextResponse.redirect(failed("throttled"), {
         status: 303,
         headers: { ...rateLimitHeaders(limit), "Cache-Control": "no-store" },
       });
@@ -64,6 +70,6 @@ export async function GET(request: Request) {
     return response;
   } catch {
     console.error("hca sign-in start failed");
-    return NextResponse.redirect(publicUrl(request, signInErrorPath("server_error")), 303);
+    return NextResponse.redirect(failed("server_error"), 303);
   }
 }

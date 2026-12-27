@@ -5,32 +5,42 @@ import HubTabs from "@/reviewer-dash/app/_ui/HubTabs";
 import { buildNav, hubTabsFor } from "@/reviewer-dash/app/_ui/nav";
 import { audit } from "@/reviewer-dash/lib/audit";
 import { Badge, Callout, Card, CardHeader, DescriptionList, Timeline, formatDate, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
+import { bannedBuyerState } from "@/lib/platform/banned-buyer";
 import { customOrdersEnabled } from "@/lib/platform/custom-orders";
+import { db } from "@/lib/platform/db";
 import { customOrderForStaff } from "@/lib/platform/custom-orders-data";
-import { addressState, budgetCents, CUSTOM_STATUS_LABEL, formatUsd, nextStep, parseDeskRef, supplierFromUrl } from "@/lib/platform/fulfilment-desk";
-import { customStage, deskShopOrder, rosterName, type DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
+import { addressState, budgetCents, CUSTOM_STATUS_LABEL, deskRefFor, formatUsd, nextStep, parseDeskFilters, parseDeskRef, supplierFromUrl } from "@/lib/platform/fulfilment-desk";
+import { customStage, deskShopOrder, listDeskRows, rosterName, type DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
 import { formatOre } from "@/lib/platform/ledger";
 import { USD_PER_TEN_ORE } from "@/lib/platform/review";
 import { customBudgetOre } from "@/lib/platform/custom-fulfilment-data";
 import { openShipTo, shipToLines } from "@/lib/platform/ship-to";
 import { canSeeBuyerDetails } from "@/lib/reviewer/access";
 import { CustomOrderDecisionForms } from "../CustomOrderDecisions";
+import { BannedBuyer } from "../BannedBuyer";
 import { CustomSteps } from "../CustomSteps";
 import { DeskFlash } from "../DeskForm";
 import { History, NextStepPanel, ShipToPanel, StageBadge, Steps } from "../parts";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
+import { DeskBackLink } from "../DeskMemory";
 import "../desk.css";
 
 export const dynamic = "force-dynamic";
 
-// The way back to the list. A viewer with Fulfilment's tab strip (an owner) has the Orders tab under the head for that, so the link
-// shows only to someone without it (a fulfiller, whose desk has no other tabs).
-function BackLink({ access }: { access: AdminAccess }) {
-  if (hubTabsFor("/fulfillment", buildNav(access))) return null;
+// The way back to the list, and on to the order that has waited longest for a claim. A viewer with Fulfilment's tab strip (an owner)
+// has the Orders tab under the head, so the way back shows only to someone without it (a fulfiller).
+async function BackLink({ access, current }: { access: AdminAccess; current: string }) {
+  const waiting = await listDeskRows(parseDeskFilters({ stage: "placed" }, access.isOwner), { personId: access.session.personId, isOwner: access.isOwner });
+  const next = waiting.rows.find((row) => row.ref !== current);
   return (
-    <Link href="/fulfillment" className="hc-link fd-back">
-      ← All orders
-    </Link>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {hubTabsFor("/fulfillment", buildNav(access)) ? <span /> : <DeskBackLink />}
+      {next ? (
+        <Link href={`/fulfillment/${next.ref}`} className="hc-link">
+          Next unclaimed order →
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
@@ -83,13 +93,15 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
     budget: formatUsd(Math.max(order.budgetCents, order.approvedCents ?? 0)),
     noParcel: order.noParcel,
   });
+  const finished = order.stage === "delivered" || order.stage === "cancelled";
+  const ban = finished ? null : await bannedBuyerState(db(), "shop", order.id, order.buyer.id);
   const profile = profileHref(order.buyer.handle, access.isOwner);
   const slack = order.canSeeBuyer && order.buyer.slackId ? `https://hackclub.slack.com/team/${encodeURIComponent(order.buyer.slackId)}` : null;
   const removedAs = order.stage === "delivered" || order.stage === "cancelled" ? order.stage : null;
 
   return (
     <div className="fd-page">
-      <BackLink access={access} />
+      <BackLink access={access} current={deskRefFor({ kind: "shop", number: order.number })} />
       <header className="fd-order-head">
         <h1 className="hc-title">{order.number}</h1>
         {order.flagged ? <Badge tone="danger" icon="important">Over budget</Badge> : null}
@@ -98,6 +110,7 @@ async function ShopOrderPage({ number, access }: { number: string; access: Admin
         <span className="hc-caption">Shop order · placed {formatDate(order.createdAt)}</span>
       </header>
       <HubTabs />
+      <BannedBuyer ban={ban} kind="shop" order={order.number} canAllow={access.isOwner && order.buyer.id !== viewer.personId} />
 
       <div className="fd-order">
         <aside className="fd-side" aria-label="Next step">
@@ -202,16 +215,19 @@ async function CustomOrderPage({ id, access }: { id: string; access: AdminAccess
   // Owners price, ask for changes or decline (the actions are owner-only), never on their own request.
   const mayDecide = access.isOwner && order.participant?.id !== access.session.personId;
   const short = order.id.slice(-6).toUpperCase();
+  const buyerId = order.participant?.id;
+  const ban = buyerId && stage && stage !== "delivered" && stage !== "cancelled" ? await bannedBuyerState(db(), "custom", order.id, buyerId) : null;
 
   return (
     <div className="fd-page">
-      <BackLink access={access} />
+      <BackLink access={access} current={`co-${order.id}`} />
       <header className="fd-order-head">
         <h1 className="hc-title">Custom {short}</h1>
         {stage ? <StageBadge stage={stage} /> : <Badge tone="info" outline>{CUSTOM_STATUS_LABEL[order.status] ?? "Unknown status"}</Badge>}
         <span className="hc-caption">Custom Order · submitted {formatDate(order.createdAt)}</span>
       </header>
       <HubTabs />
+      <BannedBuyer ban={ban} kind="custom" order={order.id} canAllow={access.isOwner && buyerId !== viewerId} />
 
       <div className="fd-order">
         <aside className="fd-side" aria-label="Decision">

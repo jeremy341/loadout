@@ -1,9 +1,11 @@
+import type { Mark } from "@/lib/platform/program-markers";
 import { MIN_GROUP, type ProgramStats, type StatRange } from "@/lib/platform/program-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
 import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, DonutChart, TrendChart, type Tip } from "./charts";
+import { chartMarkers } from "./charts/markers";
 import { beforeWords, dayLabel, plural, shareOf, trackColor, versus, windowWords } from "./charts/tips";
-import { Grid, Missing, NoData, type Section } from "./tabs/Blank";
+import { Grid, MarkerNote, Missing, NoData, type Section } from "./tabs/Blank";
 
 // The change against the window before. Says nothing when there is nothing to compare with.
 function Change({ by, days, unit = "" }: { by: number | null; days: number; unit?: string }) {
@@ -11,9 +13,10 @@ function Change({ by, days, unit = "" }: { by: number | null; days: number; unit
   return <span className="ps-change">{versus(by, beforeWords(days), unit)}</span>;
 }
 
-export function Overview({ stats, range }: { stats: ProgramStats; range: StatRange }) {
+export function Overview({ stats, range, marks }: { stats: ProgramStats; range: StatRange; marks: Mark[] }) {
   const { days, totals, changes, turnaround } = stats;
   const labels = stats.signups.map((row) => dayLabel(row.day));
+  const markers = chartMarkers(stats.signups.map((row) => ({ from: row.day, to: row.day })), marks);
   // The same day of the window before, for the tooltips.
   const then = (i: number) => dayLabel(new Date(Date.parse(`${stats.signups[i]!.day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10));
 
@@ -43,7 +46,7 @@ export function Overview({ stats, range }: { stats: ProgramStats; range: StatRan
         <Card>
           <CardHeader title="Signups" />
           <div className="ps-solo">
-            <TrendChart key={days} caption="Signups per day" labels={labels} tips={signupTips} filled height={136} series={[{ name: "Signups", color: "var(--ps-signups)", values: stats.signups.map((r) => r.count) }]} />
+            <TrendChart key={days} caption="Signups per day" markers={markers} labels={labels} tips={signupTips} filled height={136} series={[{ name: "Signups", color: "var(--ps-signups)", values: stats.signups.map((r) => r.count) }]} />
           </div>
         </Card>
       ),
@@ -54,7 +57,7 @@ export function Overview({ stats, range }: { stats: ProgramStats; range: StatRan
       card: (
         <Card>
           <CardHeader title="Ships" />
-          <TrendChart key={days} caption="Ships per day by track" labels={labels} tips={shipTips} stacked series={trackSeries} height={136} />
+          <TrendChart key={days} caption="Ships per day by track" markers={markers} labels={labels} tips={shipTips} stacked series={trackSeries} height={136} />
         </Card>
       ),
     },
@@ -192,6 +195,7 @@ export function Overview({ stats, range }: { stats: ProgramStats; range: StatRan
 
       <Grid className="ps-two" sections={top} />
       <Grid className="ps-three" sections={bottom} />
+      <MarkerNote shown={markers.length > 0 && (totals.signups > 0 || totals.ships > 0)} />
       <Missing sections={[...top, ...bottom]} />
     </>
   );

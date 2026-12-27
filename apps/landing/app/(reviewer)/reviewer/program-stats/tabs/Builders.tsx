@@ -1,12 +1,16 @@
+import { loadChartMarks } from "@/lib/platform/program-markers";
 import { loadBuilderStats } from "@/lib/platform/program-people-stats";
+import { loadStallStats } from "@/lib/platform/program-stall-stats";
 import type { StatRange } from "@/lib/platform/program-stats";
 import { MIN_GROUP } from "@/lib/platform/program-track-stats";
 import { StatTile, StatTiles } from "@/reviewer-dash/app/_components/StatTiles";
-import { Card, CardHeader } from "@/reviewer-dash/app/_ui/ui";
+import { Card, CardHeader, TextLink } from "@/reviewer-dash/app/_ui/ui";
 import { BarList, TrendChart, type Tip } from "../charts";
+import { chartMarkers } from "../charts/markers";
 import { beforeWords, dayLabel, plural, shareOf, versus } from "../charts/tips";
-import { Grid, Missing, NoData, type Section } from "./Blank";
+import { Grid, MarkerNote, Missing, NoData, type Section } from "./Blank";
 import { Heatmap } from "./Heatmap";
+import { stallSections, Stalls } from "./Stalls";
 
 const day = (date: Date) => dayLabel(date.toISOString().slice(0, 10));
 const span = ({ from, to }: { from: Date; to: Date }) => {
@@ -16,7 +20,9 @@ const span = ({ from, to }: { from: Date; to: Date }) => {
 
 export default async function Builders({ range }: { range: StatRange }) {
   const { days } = range;
-  const stats = await loadBuilderStats(days, range.end);
+  const [stats, marks, stalls] = await Promise.all([loadBuilderStats(days, range.end), loadChartMarks(range.from, range.to, range.clock), loadStallStats(range.clock)]);
+  const markers = chartMarkers(stats.series, marks);
+  const stalled = stallSections(stalls);
   const before = beforeWords(days);
   const change = (by: number | null) => versus(by, before);
   const first = stats.funnel[0]!.count;
@@ -76,6 +82,7 @@ export default async function Builders({ range }: { range: StatRange }) {
       <>
         <NoData range={range} tab="builders" line="Signups and activity appear once builders join and write." />
         <Grid className="ps-two" title="As it stands now" sections={[retentionCard, levelCard].filter((section) => !section.empty)} />
+        <Stalls sections={stalled} />
       </>
     );
   }
@@ -110,6 +117,7 @@ export default async function Builders({ range }: { range: StatRange }) {
           <TrendChart
             key={`${range.from}:${range.to}`}
             caption="Active builders over time, new and returning"
+            markers={markers}
             labels={stats.series.map((p) => day(p.from))}
             stacked
             height={158}
@@ -143,6 +151,7 @@ export default async function Builders({ range }: { range: StatRange }) {
               <TrendChart
                 key={`${range.from}:${range.to}`}
                 caption="Referrals made and counted over time"
+                markers={chartMarkers(stats.referrals!.series, marks)}
                 labels={stats.referrals!.series.map((p) => day(p.from))}
                 height={120}
                 series={[
@@ -171,9 +180,12 @@ export default async function Builders({ range }: { range: StatRange }) {
       </StatTiles>
 
       <Grid className="ps-two" sections={top} />
+      <Stalls sections={stalled} />
       <Grid className="ps-two" sections={middle} />
       <Grid className="ps-two" sections={referrals} />
-      <Missing sections={[...top, ...middle, ...referrals]} />
+      <p className="text-sm"><TextLink href="/referrals">All referrals</TextLink></p>
+      <MarkerNote shown={markers.length > 0 && (activeSum > 0 || referred > 0)} />
+      <Missing sections={[...top, ...stalled, ...middle, ...referrals]} />
     </>
   );
 }

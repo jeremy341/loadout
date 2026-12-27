@@ -68,6 +68,8 @@ describe.skipIf(!HAS_DB)("money and hand-over on the desk", () => {
     expect((await orders.shipOrder(id, fulfiller, { trackingNumber: "EX1" }, false)).ok).toBe(true);
     await Bun.sleep(5);
     expect((await orders.unfulfilOrder(id, owner, "The parcel never left the shop.")).ok).toBe(true);
+    // The item may already be with the buyer, so they cannot take the Ore back themselves.
+    expect(await orders.cancelOrder(id, buyer)).toMatchObject({ ok: false, code: "sent_before" });
 
     const { number } = await db().shopOrder.findUniqueOrThrow({ where: { id }, select: { number: true } });
     expect(await deskShopOrder(number, { personId: owner, isOwner: true })).toMatchObject({ paidCents: null, approvedCents: null });

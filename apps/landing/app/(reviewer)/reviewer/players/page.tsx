@@ -28,26 +28,31 @@ export const dynamic = "force-dynamic";
 export default async function PlayersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; done?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; banned?: string; done?: string; error?: string }>;
 }) {
   const access = await requirePage("owner");
-  const { q, page, done, error } = await searchParams;
-  const found = await pagePlayers(q, page);
+  const { q, page, banned, done, error } = await searchParams;
+  const bannedOnly = banned === "1";
+  const found = await pagePlayers(q, page, undefined, bannedOnly);
   const { rows: players, total, mixed } = found;
-  const qp = (n: number) => `/players?page=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+  const qp = (n: number) => `/players?page=${n}${q ? `&q=${encodeURIComponent(q)}` : ""}${bannedOnly ? "&banned=1" : ""}`;
 
   // Accounts and sample builders can share the list; a "Sample" badge keeps a fixture from passing for an account.
   const canWarn = access.isOwner;
   const canNotify = access.isOwner;
   const canBan = access.isOwner;
-  const defaultAction = canWarn ? "warn" : canNotify ? "notify" : "ban";
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <PageHeader title="Builders" count={total} description="Tick builders to warn, notify or propose a ban for several at once." />
         <Flash error={error} ok={done} />
-        <FilterBar q={q} placeholder="Search builders by name or handle" />
+        <FilterBar q={q} placeholder="Search builders by name or handle">
+          <label className="hc-check">
+            <input key={String(bannedOnly)} type="checkbox" name="banned" value="1" defaultChecked={bannedOnly} />
+            <span>Banned only</span>
+          </label>
+        </FilterBar>
       </div>
 
       <form action={massPlayerAction} className="group/mass flex flex-col gap-6">
@@ -59,7 +64,8 @@ export default async function PlayersPage({
             <CardHeader title="Mass action" icon="people-3" />
             <div className="hc-align-fields flex flex-wrap items-end gap-3">
               <Field label="Action" className="w-36">
-                <NativeSelect name="massAction" defaultValue={defaultAction}>
+                <NativeSelect name="massAction" defaultValue="" required>
+                  <option value="">Choose an action</option>
                   {canWarn && <option value="warn">Warn</option>}
                   {canNotify && <option value="notify">Notify</option>}
                   {canBan && <option value="ban">Propose ban</option>}
@@ -104,9 +110,9 @@ export default async function PlayersPage({
 
         <div>
           <Card padding="flush">
-            {/* On a phone the Projects and Joined columns drop out, so Builder, Violations and Status fit without sideways scrolling. */}
-            <div className="max-sm:[&_td:nth-child(3)]:hidden max-sm:[&_td:nth-child(6)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(6)]:hidden">
-            <Table headers={[<SelectAllBox key="all" />, "Builder", "Projects", "Violations", "Status", "Joined"]}>
+            {/* On a phone the Projects and Joined columns drop out, so Builder and Violations fit without sideways scrolling. */}
+            <div className="max-sm:[&_td:nth-child(3)]:hidden max-sm:[&_td:nth-child(5)]:hidden max-sm:[&_th:nth-child(3)]:hidden max-sm:[&_th:nth-child(5)]:hidden">
+            <Table headers={[<SelectAllBox key="all" />, "Builder", "Projects", "Violations", "Joined"]}>
               {players.map((p) => (
                 <tr key={p.id}>
                   <td className="w-8">
@@ -117,6 +123,7 @@ export default async function PlayersPage({
                       <TextLink href={`/players/${p.id}`} className="font-bold">
                         {p.display_name || "Unknown"}
                       </TextLink>
+                      {p.activeBan ? <Badge tone="danger">Banned</Badge> : null}
                       {mixed && !p.live && <Badge outline>Sample</Badge>}
                     </div>
                     {!p.live && (
@@ -129,7 +136,6 @@ export default async function PlayersPage({
                   <td className="tabular-nums">
                     {p.violationCount > 0 ? <Badge>{p.violationCount}</Badge> : <Muted>0</Muted>}
                   </td>
-                  <td>{p.activeBan ? <Badge tone="danger">Banned</Badge> : <Badge tone="success">OK</Badge>}</td>
                   <td>
                     <Muted>
                       <Mono>{formatDate(p.created_at)}</Mono>
@@ -138,8 +144,8 @@ export default async function PlayersPage({
                 </tr>
               ))}
               {players.length === 0 && (
-                <EmptyRow colSpan={6} title="No builders found" icon="search">
-                  Try a different handle.
+                <EmptyRow colSpan={5} title="No builders found" icon="search">
+                  {bannedOnly ? "Untick Banned only to see everyone." : "Try a different handle."}
                 </EmptyRow>
               )}
             </Table>

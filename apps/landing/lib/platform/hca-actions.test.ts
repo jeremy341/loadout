@@ -7,7 +7,7 @@ const testEnv: Record<string, string | undefined> = process.env;
 const T0 = new Date("2026-11-20T12:00:00.000Z");
 
 type AttemptRow = { state: string; nonceHash: string; expiresAt: Date };
-type PersonRow = { id: string; hcaId: string | null; bannedAt: Date | null };
+type PersonRow = { id: string; hcaId: string | null; bannedAt: Date | null; birthday?: Date | null };
 
 // In-memory stand-ins for the two tables these actions touch. The fake $queryRaw behaves like the database: it only returns a
 // LoginAttempt row when BOTH the state and the nonce in the DELETE match, and it only returns one row once.
@@ -297,10 +297,54 @@ describe("bindIdentity", () => {
   });
 
   test("does not write a birthday from the identity object", async () => {
-    const identityWithUnusedBirthday = { ...identity(), birthday: T0 } as HcaIdentity;
+    const identityWithUnusedBirthday = { ...identity(), birthday: "2010-05-05" };
     expect(await bindIdentity(identityWithUnusedBirthday, T0)).toEqual({ personId: "new-person" });
     expect(personWrites).toHaveLength(1);
     expect(personWrites[0]).not.toHaveProperty("birthday");
+    expect(personWrites[0]).not.toHaveProperty("sealedBirthday");
+  });
+
+  test("stores the birthday and address only sealed, and only while their settings are on", async () => {
+    const shipTo = { name: "Sam Lee", line1: "9 Lane", line2: null, city: "Oslo", region: null, postcode: "0150", country: "NO" };
+    const from = identity({ birthday: "2010-05-05", shipTo, hasAddress: true });
+    const saved = { key: testEnv.LOADOUT_PII_KEY, date: testEnv.LOADOUT_HCA_BIRTHDATE, address: testEnv.LOADOUT_HCA_ADDRESS };
+    try {
+      testEnv.LOADOUT_PII_KEY = "11".repeat(32);
+      testEnv.LOADOUT_HCA_BIRTHDATE = "";
+      testEnv.LOADOUT_HCA_ADDRESS = "";
+      await bindIdentity(from, T0);
+      testEnv.LOADOUT_HCA_BIRTHDATE = "on";
+      testEnv.LOADOUT_HCA_ADDRESS = "on";
+      await bindIdentity(from, T0);
+      testEnv.LOADOUT_PII_KEY = "";
+      await bindIdentity(from, T0);
+    } finally {
+      testEnv.LOADOUT_PII_KEY = saved.key;
+      testEnv.LOADOUT_HCA_BIRTHDATE = saved.date;
+      testEnv.LOADOUT_HCA_ADDRESS = saved.address;
+    }
+    const [off, on, noKey] = personWrites as Array<Record<string, unknown>>;
+    for (const write of [off, noKey]) {
+      expect(write).not.toHaveProperty("sealedBirthday");
+      expect(write).not.toHaveProperty("sealedAddress");
+    }
+    expect(String(on!.sealedBirthday)).toStartWith("enc:v1:");
+    expect(String(on!.sealedAddress)).toStartWith("enc:v1:");
+    expect(JSON.stringify(personWrites)).not.toContain("2010-05-05");
+    expect(JSON.stringify(personWrites)).not.toContain("9 Lane");
+  });
+
+  test("seals a plain birthday left from before and clears it", async () => {
+    const saved = testEnv.LOADOUT_PII_KEY;
+    try {
+      testEnv.LOADOUT_PII_KEY = "11".repeat(32);
+      personByHcaId = { id: "p2", hcaId: "hca-1", bannedAt: null, birthday: new Date("2009-03-04T00:00:00.000Z") } as PersonRow;
+      await bindIdentity(identity(), T0);
+    } finally {
+      testEnv.LOADOUT_PII_KEY = saved;
+    }
+    expect(personWrites[0]).toMatchObject({ birthday: null });
+    expect(String(personWrites[0]!.sealedBirthday)).toStartWith("enc:v1:");
   });
 });
 

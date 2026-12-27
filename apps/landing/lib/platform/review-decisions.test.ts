@@ -107,6 +107,12 @@ describe("mayClaim", () => {
     expect(mayClaim(reviewer, { ...reserved, reshippedAt: hoursAgo(72) }, NOW).ok).toBe(true);
     expect(mayClaim(reviewer, { ...reserved, reshippedAt: hoursAgo(71.9) }, NOW).ok).toBe(false);
   });
+  it("lets a full queue reviewer claim and judge a reserved ship, as the page lets them open it", () => {
+    const full = { ...reviewer, canOpenFullQueue: true };
+    const waiting = ship({ status: "submitted", assignedTo: "someone", reshippedAt: hoursAgo(10), claimedBy: null, claimedAt: null, claimHeartbeatAt: null });
+    expect(mayClaim(full, waiting, NOW).ok).toBe(true);
+    expect(mayGiveVerdict(full, ship({ assignedTo: "someone", reshippedAt: hoursAgo(5) }), "approve", NOW).ok).toBe(true);
+  });
   it("gives the second pass to an owner or a final reviewer only", () => {
     const second = ship({ status: "second-pass", claimedBy: null, claimedAt: null, claimHeartbeatAt: null });
     expect(mayClaim(reviewer, second, NOW).ok).toBe(false);

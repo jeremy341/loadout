@@ -17,6 +17,7 @@ import { runAutoTidy } from "./jobs/auto-tidy";
 import { runErasureJob } from "./jobs/erasure";
 import { runHackatimeSync } from "./jobs/hackatime-sync";
 import { runQueueHealth } from "./jobs/queue-health";
+import { syncAirbridge } from "../airbridge";
 import { runRateLimitCleanup } from "./jobs/rate-limit-cleanup";
 import { runReviewAssignments } from "./jobs/review-assignments";
 import { runSessionCleanup } from "./jobs/session-cleanup";
@@ -47,7 +48,8 @@ export type JobName =
   | "fraud-precheck"
   | "fraud-robert-sync"
   | "erasure"
-  | "auto-tidy";
+  | "auto-tidy"
+  | "airbridge-sync";
 
 function fraudSummary(result: PromiseSettledResult<unknown>): JobSummary {
   if (result.status === "rejected") return { status: "failed" };
@@ -111,6 +113,15 @@ export const JOBS: Readonly<Record<JobName, JobDefinition>> = Object.freeze({
   "auto-tidy": {
     description: "Releases idle order claims, lapses unanswered Custom Order quotes and closes ended community goals. Each can be undone.",
     run: (now) => runAutoTidy(now),
+  },
+  "airbridge-sync": {
+    description: "Reads what the Unified Database approved for each submitted record; off until Airbridge and Airtable are set up.",
+    run: async (now) => {
+      const result = await syncAirbridge({ now });
+      // Every read failing is an outage, so the run is recorded as failed and cron sees it.
+      if (!("disabled" in result) && result.checked > 0 && result.errors === result.checked) throw new Error("Airbridge sync read nothing");
+      return fraudSummary({ status: "fulfilled", value: result });
+    },
   },
 });
 

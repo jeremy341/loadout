@@ -5,6 +5,8 @@ import { shopItemById, type ShopItem, type TrackHours } from "./shop";
 import type { OrderDbLine, OrderTracking } from "./shop-rules";
 
 export type ViewOrder = Order & {
+  // A shipment was undone, so only staff may cancel it.
+  sentBefore?: true;
   totalOre?: number;
   cancelled?: boolean;
   // The day a cancelled order was cancelled (YYYY-MM-DD).

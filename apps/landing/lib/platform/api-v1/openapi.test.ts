@@ -95,7 +95,7 @@ describe("OpenAPI document", () => {
       "/api/v1/me/tracks": ["tracks"],
       "/api/v1/me/ledger": ["balance", "items", "nextCursor"],
       "/api/v1/me/activity": ["from", "to", "timezone", "days"],
-      "/api/v1/me/export": [
+      "/api/v1/me/export": ["airtableSubmissions",
         "profile", "projects", "journal", "hackatime", "hours", "ledger", "orders", "customOrders", "notifications",
         "notificationPreferences", "following", "followers", "blocks", "bookmarks", "kudos", "apiKeys", "mcpTokens", "reportsFiled", "collaborations",
         "collaboratorInvitations", "ideas", "referrals", "referralsReceived", "formSubmissions", "pollVotes", "eventRsvps",

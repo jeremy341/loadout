@@ -306,7 +306,7 @@ export function parseDeskFilters(params: Record<string, string | string[] | unde
   const fulfiller = one(params.fulfiller).trim();
   const sort = one(params.sort);
   return {
-    sort: (DESK_SORTS as readonly string[]).includes(sort) ? (sort as DeskSort) : "newest",
+    sort: (DESK_SORTS as readonly string[]).includes(sort) ? (sort as DeskSort) : "idle",
     stages: stagesAsked(asked),
     type,
     mine: one(params.mine) === "1",
@@ -341,7 +341,7 @@ export function deskHref(filters: DeskFilters, patch: Partial<DeskFilters> = {})
   if (next.flagged) params.set("flagged", "1");
   if (next.q) params.set("q", next.q);
   if (next.fulfiller) params.set("fulfiller", next.fulfiller);
-  if (next.sort !== "newest") params.set("sort", next.sort);
+  if (next.sort !== "idle") params.set("sort", next.sort);
   if (next.page > 1) params.set("page", String(next.page));
   const query = params.toString();
   return query ? `/fulfillment?${query}` : "/fulfillment";

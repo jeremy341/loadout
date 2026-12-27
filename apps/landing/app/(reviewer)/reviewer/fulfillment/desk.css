@@ -28,6 +28,7 @@
 .fd-menu-option { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 10px; border-radius: var(--r-control); cursor: pointer; }
 .fd-menu-option:hover { background: var(--surface-hover); }
 .fd-menu-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding: 8px 6px 2px; border-top: 1px solid var(--separator); }
+.fd-apply-focus:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .fd-menu-actions button.hc-link { padding: 0; border: 0; background: none; cursor: pointer; }
 /* The review queue puts the same menus inside a card: the button needs an edge to show, and the card must not clip the panel. */
 .hc-card .fd-menu > summary { box-shadow: inset 0 0 0 1px var(--border); }
@@ -51,6 +52,17 @@
 .fd-table .fd-money-sub { font-size: 12px; }
 .fd-ref { font-family: var(--font-monospace); font-weight: var(--w-medium); white-space: nowrap; }
 .fd-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* The reference link covers the table row as it does the phone row; the Claim button sits above it. */
+.fd-table tbody tr { position: relative; }
+.fd-table tbody tr:hover { background: var(--surface-active); }
+.fd-table .fd-ref::after { content: ""; position: absolute; inset: 0; }
+.fd-claim { position: relative; z-index: 1; display: inline-flex; }
+.fd-claim-cell { display: inline-flex; align-items: center; gap: 4px; }
+.fd-claim-cell:empty { display: none; }
+.fd-row .fd-claim-cell { align-self: flex-start; }
+.fd-pick { position: relative; z-index: 1; cursor: pointer; }
+.fd-claim-many { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fd-claim-many[hidden] { display: none; }
 .fd-rows {
   display: none;
   margin: 0;

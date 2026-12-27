@@ -8,11 +8,25 @@ status: draft
 
 Everything on this page is in **Settings**, under **Privacy and data**. LOADOUT hasn't opened to participants, so no real account has been deleted yet. The full privacy notice and retention periods are still being finalised, so this page covers what the controls do.
 
+## Your name {#name}
+
+Your name on LOADOUT starts as the one Hack Club Auth gives. You can change it in **Settings**, under **Account**. An encrypted copy of your Hack Club Auth name is kept apart from it, for the project record that Hack Club asks for. Your download includes it, and deleting your account removes it. This is a draft rule.
+
 ## Your mailing address {#address}
 
-Once the mailing address check is on, sign-in asks Hack Club Auth for your address. There's no address form on LOADOUT. For the ship check, your account keeps only a yes or no: whether Hack Club Auth had a complete address when you last signed in. Your download includes that answer, and deleting your account removes it.
+These are draft rules. Once the mailing address check is on, sign-in asks Hack Club Auth for your address. There's no address form on LOADOUT. For the ship check, your account keeps a yes or no: whether Hack Club Auth had a complete address when you last signed in. It also keeps an encrypted copy of the address, for the project record that Hack Club asks for.
 
 The team can also send parcels to that address. Then an encrypted copy is held while you're signed in, and on an order until it's delivered or cancelled. It is not switched on yet.
+
+## Your birth date {#birth-date}
+
+This is a draft rule, and it is not switched on yet. When it is, sign-in asks Hack Club Auth for your birth date. It is stored encrypted, used to check your age when your work is reviewed, and put on the project record.
+
+## Project records sent to Hack Club {#records}
+
+This is a draft rule, and it is not switched on yet. When a project is finally approved, LOADOUT sends one record for each person on it to a table in Airtable that the program's organisers check, and they forward it to Hack Club's shared program database. Your record holds your legal name, email, birth date and address where LOADOUT has them, your newly approved hours, the project's links and description, its team's handles, the reviewer's notes on the approval and links to your tracked work.
+
+Your download includes your legal name, birth date, address and when a record was sent. A download made with an [API key](/docs/api) leaves out the name, birth date and address. Deleting your account removes what LOADOUT holds and deletes your rows in that Airtable table. A record already forwarded to the shared database has to be removed there: ask the team.
 
 ## Public stats {#stats}
 
@@ -29,6 +43,8 @@ You can ask to delete your account at any time. Type your handle to confirm, or 
 1. **A waiting period starts.** It lasts 14 days. Settings shows the date your account will be deleted. Until then nothing is removed, and you can cancel.
 2. **Your API keys stop working straight away.** See [API keys](/docs/api).
 3. **On that date, deletion runs.** A scheduled job carries it out, and the team switches that job on. Until it's on, a request waits and nothing is removed. Deleted data can't be brought back.
+
+This is a draft rule: deleted data can stay for a while in database backups, where the copies taken before an update are limited to the newest 7, and each new one removes any older than 30 days.
 
 ### What is removed {#removed}
 

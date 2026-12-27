@@ -6,6 +6,7 @@
 //   alertShipSubmitted(projectId, move, now, env?)   title, track, builder and the desk link; one per project, round and day, so taking a
 //                                                    ship back and sending it again does not post twice
 //   alertReportFiled({ id, number, reason }, env?)   the category and the desk link only: no report text, target or reporter
+import { builderLabel } from "./builder-label";
 import { channelPostKind, postSafeText, type ChannelPostTopic } from "./bot/channel-posts";
 import { reviewDeskBase } from "./bot/outbox";
 import { enqueueChannelPost } from "./bot/outbox-data";
@@ -35,11 +36,11 @@ export async function alertShipSubmitted(projectId: string, move: string, now: D
   try {
     const project = await db().project.findUnique({
       where: { id: projectId },
-      select: { seq: true, title: true, track: true, isUpdate: true, resubmitCount: true, owner: { select: { displayName: true } } },
+      select: { seq: true, title: true, track: true, isUpdate: true, resubmitCount: true, owner: { select: { id: true, handle: true } } },
     });
     if (!project) return;
     const lead = move === "resubmit" ? "Shipped again" : project.isUpdate ? "Update shipped" : "New ship";
-    const text = `${lead}: ${postSafeText(project.title, 120)}\nTrack: ${postSafeText(project.track ?? "none", 40)}. Builder: ${postSafeText(project.owner.displayName, 60)}.`;
+    const text = `${lead}: ${postSafeText(project.title, 120)}\nTrack: ${postSafeText(project.track ?? "none", 40)}. Builder: ${postSafeText(builderLabel(project.owner.handle, project.owner.id), 60)}.`;
     const key = `${projectId}:${project.resubmitCount}:${now.toISOString().slice(0, 10)}`;
     await post("ship-alert", config.channelId, text, `/review/${project.seq}`, key, env);
   } catch {

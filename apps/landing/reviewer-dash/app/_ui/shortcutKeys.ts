@@ -8,6 +8,8 @@ export const GO: Record<string, { href: string; label: string }> = {
   r: { href: "/review", label: "Review" },
   p: { href: "/projects", label: "Projects" },
   b: { href: "/players", label: "Builders" },
+  f: { href: "/fulfillment", label: "Fulfilment" },
+  t: { href: "/tickets", label: "Tickets" },
 };
 
 export interface Chord {
@@ -20,6 +22,7 @@ export type ShortcutAction =
   | { type: "search" }
   | { type: "help" }
   | { type: "chord" }
+  | { type: "row"; step: 1 | -1 }
   | { type: "none" };
 
 const NONE: ShortcutAction = { type: "none" };
@@ -71,7 +74,14 @@ function singleKeyAction(key: string, shift: boolean): ShortcutAction {
   if (key === "/") return { type: "search" };
   if (key === "?") return { type: "help" };
   if (key === "g" && !shift) return { type: "chord" };
+  if (key === "j" && !shift) return { type: "row", step: 1 };
+  if (key === "k" && !shift) return { type: "row", step: -1 };
   return NONE;
+}
+
+/** The row j or k lands on. From outside the list (current is -1) both start at the top; the ends do not wrap. */
+export function nextRowIndex(current: number, step: 1 | -1, count: number): number {
+  return current < 0 ? 0 : Math.min(Math.max(current + step, 0), count - 1);
 }
 
 /** What a key press means, given whether a g chord is live. A live chord consumes the key whether or not it leads anywhere. */

@@ -1,5 +1,5 @@
-// The Airbridge preview's read (.ulpi/design/operations-airbridge.md). Server only. It reads what AirbridgePreviewCheck holds and the
-// placeholder adapter's "not connected" answer: there is no live client, no write and no network call.
+// The Airbridge page's read (.ulpi/design/operations-airbridge.md). Server only. It reads what AirbridgePreviewCheck holds, which
+// airbridge.ts writes, and whether that sync is set up. No write and no network call.
 import { db } from "./db";
 import { PLACEHOLDER_ADAPTERS } from "./integrations/placeholders";
 

@@ -98,14 +98,14 @@ function WaitingForYou({ items }: { items: WaitingItem[] }) {
     <Card padding="flush">
       <CardHeader title="Waiting for you" icon="notification" />
       {open.length === 0 ? (
-        <p className="hc-caption px-4 pb-4 text-sm">{items.length === 0 ? "The counts could not be read." : "No open reports, proposed bans, tickets or form submissions."}</p>
+        <p className="hc-caption px-4 pb-4 text-sm">{items.length === 0 ? "The counts could not be read." : "Nothing is waiting."}</p>
       ) : (
-        <ul>
+        <ul className="grid grid-cols-1 gap-2 px-4 pt-3 pb-4 sm:grid-cols-2 xl:grid-cols-3">
           {open.map((item) => (
-            <li key={item.key} className="hc-list-row px-4 py-3">
-              <TextLink href={item.href} className="font-bold">
+            <li key={item.key}>
+              <Link href={item.href} className="flex h-full min-h-11 items-center rounded-[var(--r-control)] bg-[var(--sunken)] px-3 py-2 text-sm font-bold hover:bg-[var(--surface-hover)]">
                 {item.text}
-              </TextLink>
+              </Link>
             </li>
           ))}
         </ul>

@@ -37,7 +37,7 @@ function Requests({ rows, label }: { rows: Awaited<ReturnType<typeof requests>>[
         <caption className="sr-only">{label}</caption>
         <thead>
           <tr>
-            {["Request", "Item", "Builder", "Country", "Status", "Asked", "Idle"].map((head) => <th key={head} scope="col">{head}</th>)}
+            {["Request", "Item", "Builder", "Country", "Status", "Asked", "Waiting"].map((head) => <th key={head} scope="col">{head}</th>)}
           </tr>
         </thead>
         <tbody>

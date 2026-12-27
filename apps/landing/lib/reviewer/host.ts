@@ -72,6 +72,9 @@ const MOVED: Record<string, string> = {
   "/custom-orders": "/fulfillment",
   // /review/hardware had a page that only redirected (21 Dec 2026).
   "/review/hardware": "/review?kind=hardware",
+  // The sample-only shop detail page and the Erasure preview were removed (27 Dec 2026).
+  "/shop-detail": "/shop",
+  "/review/erasure": "/review/macros",
 };
 
 // Two review pages were split into tabs of their own (24 Dec 2026). Which tab an old address means depends on its `view`.

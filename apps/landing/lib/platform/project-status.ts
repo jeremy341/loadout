@@ -53,6 +53,14 @@ export const STATUS: Record<ProjectStatus, StatusRow> = {
   banned: { label: "Banned", phase: "decided", step: null, line: "This project was banned. Ask support." },
 };
 
+// What a locked journal says. A rejection is a flag beside the status, so a rejected project is locked by whatever status the rejection
+// found it in, and the status' own wording ("submitted", "in review") would be wrong for it.
+export function journalLockedText(rejected: boolean): string {
+  return rejected
+    ? "This project was rejected, so its journal stays locked. You can ship it again from the Ship tab. The journal opens again if a reviewer asks for changes."
+    : "This project is submitted, so its journal is locked. It opens again if a reviewer asks for changes.";
+}
+
 export function canonicalStatus(status: string): string {
   return status.trim().toLowerCase().replace(/_/g, "-");
 }

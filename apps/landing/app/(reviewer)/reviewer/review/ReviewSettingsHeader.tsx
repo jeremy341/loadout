@@ -6,9 +6,6 @@ import { PageHeader } from "@/reviewer-dash/app/_ui/ui";
 const tools = [
   ["macros", "Macros"],
   ["fields", "Review fields"],
-  ["pay", "Pay and perks"],
-  ["erasure", "Erasure"],
-  ["age-exceptions", "Age exceptions"],
 ] as const;
 
 export function ReviewSettingsHeader({

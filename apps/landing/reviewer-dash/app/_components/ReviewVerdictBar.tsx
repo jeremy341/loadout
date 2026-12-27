@@ -142,7 +142,7 @@ export function ReviewVerdictBar({
     </div>
   );
   return (
-    <div className="rf-bar" role="group" aria-label="Verdict">
+    <div id="verdict" className="rf-bar" role="group" aria-label="Verdict">
       {error && !errorAway && problem(error)}
       {panel
         ? createPortal(

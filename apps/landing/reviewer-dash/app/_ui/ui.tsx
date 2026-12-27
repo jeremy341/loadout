@@ -64,9 +64,9 @@ export const STATUS_TONE: Record<string, Tone> = {
 
 export const STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
-  shipped: "In review",
+  shipped: "Awaiting review",
   fraud_review: "Fraud review",
-  second_review: "Final review",
+  second_review: "Spot check",
   approved: "Approved",
   needs_changes: "Needs changes",
   pending: "Pending",

@@ -220,10 +220,10 @@ test.describe("as a fulfiller", () => {
     }
   });
 
-  test("the list links to the Airbridge preview, which says it is not connected", async ({ page }) => {
+  test("the list links to Airbridge, which says it is not connected", async ({ page }) => {
     await page.goto("/fulfillment");
-    await page.getByRole("link", { name: "Airbridge preview" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Airbridge preview" })).toBeVisible();
+    await page.getByRole("link", { name: "Airbridge", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Airbridge" })).toBeVisible();
     await expect(page.getByText("Airbridge is not connected in this staging build", { exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: /sync|refresh|approve/i })).toHaveCount(0);
   });

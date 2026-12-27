@@ -36,7 +36,8 @@ export function checkItem(raw: RawItem): ItemCheck {
   if (!kind || kind.length > ITEM_KIND_MAX) return { ok: false, message: `Give the item a kind of up to ${ITEM_KIND_MAX} characters.` };
   if (blurb.length > ITEM_BLURB_MAX) return { ok: false, message: `Keep the description under ${ITEM_BLURB_MAX} characters.` };
   const baseOre = wholeNumber(raw.baseOre, ITEM_PRICE_MAX);
-  if (baseOre === null) return { ok: false, message: `Enter a price in whole Ore, from 0 to ${ITEM_PRICE_MAX.toLocaleString("en-GB")}.` };
+  // Nothing is free: an item at 0 Ore would be shown to builders and then refused at checkout (shop-rules.ts priceOrder).
+  if (baseOre === null || baseOre === 0) return { ok: false, message: `Enter a price in whole Ore, from 1 to ${ITEM_PRICE_MAX.toLocaleString("en-GB")}.` };
   const named = Array.isArray(raw.tracks) ? raw.tracks.map(text).filter(Boolean) : [];
   const tracks = TRACKS.filter((track) => named.some((value) => value.toLowerCase() === track.toLowerCase()));
   if (tracks.length !== new Set(named.map((value) => value.toLowerCase())).size) return { ok: false, message: `Tracks are ${TRACKS.join(", ")}.` };

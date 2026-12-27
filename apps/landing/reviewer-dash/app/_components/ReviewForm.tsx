@@ -16,13 +16,13 @@ import { aiAfter, creditAfter, cutReason, type Overlap } from "@/reviewer-dash/l
 import { BY_HAND, aiReasonByHand, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
-import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
+import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim } from "@/reviewer-dash/app/actions";
 import { redirectErrorMessage, redirectTarget } from "@/reviewer-dash/lib/redirectTarget";
 import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
 import { mayShowBan } from "@/reviewer-dash/lib/reviewGates";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
 import { staffName } from "@/reviewer-dash/lib/staffName";
-import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
+import { announceVerdict, leaveActions } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
@@ -915,7 +915,7 @@ export function ReviewForm({
           openedAt: mountedPathname.current ?? "",
           now: window.location.pathname,
           claim: claimedRef.current ? Promise.resolve(true) : (claimRequest.current ?? Promise.resolve(false)),
-          send: () => sendVerdictOnLeave(waiting),
+          send: () => leaveActions.sendVerdictOnLeave(waiting),
         })
           .catch((err: unknown) => ({ ok: false, shipId: projectId, message: actionErrorMessage(err, "send your verdict") }))
           .then((notice) => {
@@ -1275,9 +1275,9 @@ export function ReviewForm({
     </div>
   ) : null;
 
-  // A refused verdict that the form itself explains above the buttons or at its top, repeated for a reviewer on another tab.
+  // A refusal that can arrive while a reviewer is on another tab, repeated there. What the form itself still needs (stepError) stays on
+  // the Review tab, where the fields are.
   const awayError =
-    stepError ||
     submitError ||
     (claim.state === "refused" ? `Can't claim this ship. ${claim.message}` : "") ||
     (serverSave === "stale" ? "A new version of the dashboard was deployed. Reload, then submit again." : "");

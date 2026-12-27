@@ -1,7 +1,8 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
-import { listProjects, collaboratorsByProject } from "@/reviewer-dash/lib/db";
-import { builderNameFor, canReadReviewEvidence, redactBuilderUser } from "@/reviewer-dash/lib/reviewAccess";
+import { collaboratorsByProject } from "@/reviewer-dash/lib/db";
+import { pageProjects } from "@/reviewer-dash/lib/projectPage";
+import { builderNameFor, redactBuilderUser } from "@/reviewer-dash/lib/reviewAccess";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { BeaconBadge, TrackBadge } from "@/reviewer-dash/app/_components/ProjectBadges";
 import type { Track } from "@/lib/platform/progress";
@@ -15,9 +16,11 @@ import {
   Icon,
   Mono,
   Muted,
+  NativeSelect,
   PageHeader,
   Pagination,
   StatusBadge,
+  STATUS_LABEL,
   Table,
   TextLink,
   buttonClass,
@@ -31,36 +34,25 @@ const PER = 25;
 export default async function ProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; view?: string; page?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; view?: string; page?: string; ok?: string; error?: string; status?: string; track?: string }>;
 }) {
   const access = await requirePage("reviewer");
   // Admins see archived projects mixed into the main list; plain reviewers
   // only see active ones.
   const isAdmin = can(access, "owner");
-  const { q, view, page, ok, error } = await searchParams;
+  const { q, view, page, ok, error, status = "", track = "" } = await searchParams;
   const archived = view === "archived";
-  // Legal names are for owners/final reviewers only (lib/reviewAccess.ts),
-  // stripped here before anything renders.
-  const projects = (
-    await listProjects(q, {
-      archived,
-      includeArchived: !archived && isAdmin,
-      // Every match, so the count and the last page are true; the page is cut below.
-      limit: Number.POSITIVE_INFINITY,
-    })
-  )
-    // Added for the role model (R roles): the list shows what the detail page would open (the viewer's queue).
-    .filter((p) => canReadReviewEvidence(access, p))
-    .map((p) => ({ ...p, users: redactBuilderUser(access, p.users) }));
-  const total = projects.length;
-  const pages = Math.max(1, Math.ceil(total / PER));
-  const cur = Math.min(Math.max(parseInt(page ?? "1", 10) || 1, 1), pages);
-  const start = (cur - 1) * PER;
-  const visible = projects.slice(start, start + PER);
+  // Added for the role model (R roles): the list shows what the detail page would open (the viewer's queue).
+  const found = await pageProjects(access, { q, archived, includeArchived: !archived && isAdmin, status, track, page, per: PER });
+  const { statuses, tracks, total, page: cur, pages: totalPages, skip: start } = found;
+  // Legal names are for owners/final reviewers only (lib/reviewAccess.ts), stripped here before anything renders.
+  const visible = found.rows.map((p) => ({ ...p, users: redactBuilderUser(access, p.users) }));
   const qp = (n: number) => {
     const params = new URLSearchParams();
     if (archived) params.set("view", "archived");
     if (q) params.set("q", q);
+    if (status) params.set("status", status);
+    if (track) params.set("track", track);
     params.set("page", String(n));
     return `/projects?${params.toString()}`;
   };
@@ -100,6 +92,22 @@ export default async function ProjectsPage({
 
       <FilterBar q={q} placeholder="Search by name or project number">
         {archived && <input type="hidden" name="view" value="archived" />}
+        <NativeSelect name="status" aria-label="Status" defaultValue={status} className="w-auto">
+          <option value="">Any status</option>
+          {statuses.map((value) => (
+            <option key={value} value={value}>
+              {STATUS_LABEL[value] ?? value.replaceAll("_", " ").replaceAll("-", " ")}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect name="track" aria-label="Track" defaultValue={track} className="w-auto">
+          <option value="">Any track</option>
+          {tracks.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </NativeSelect>
       </FilterBar>
 
       <Card padding="flush">
@@ -163,7 +171,7 @@ export default async function ProjectsPage({
               </tr>
             );
           })}
-          {projects.length === 0 && (
+          {total === 0 && (
             <EmptyRow colSpan={headers.length} title="No projects found" icon="search">
               Try a different search.
             </EmptyRow>
@@ -176,7 +184,7 @@ export default async function ProjectsPage({
           Showing {start + 1} to {Math.min(start + PER, total)} of {total}
         </p>
       )}
-      <Pagination page={cur} totalPages={pages} hrefFor={qp} />
+      <Pagination page={cur} totalPages={totalPages} hrefFor={qp} />
     </div>
   );
 }

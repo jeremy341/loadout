@@ -15,6 +15,7 @@ describe("the job registry", () => {
       "fraud-precheck",
       "fraud-robert-sync",
       "auto-tidy",
+      "airbridge-sync",
     ]);
   });
 

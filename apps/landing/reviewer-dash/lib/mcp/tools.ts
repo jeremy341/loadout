@@ -27,8 +27,8 @@ import {
   standingHours,
   summarizeWindow,
 } from "../reviewStats";
-import { staffName } from "../staffName";
 import { describeRequirement, satisfies, type AdminAccess, type Requirement } from "../roles";
+import { builderLabel } from "@/lib/platform/builder-label";
 import { confirmTag, signConfirm, verifyConfirm } from "./confirm";
 import { finiteNumber, isoOrNull, safeHttp, safeText } from "./safe";
 import type { McpTokenRow } from "./tokens";
@@ -44,6 +44,7 @@ import { moreTools } from "./tools-more";
 //    review notes and AI review text are never returned; each response is built from an explicit allowlist. Owners get more tools, not
 //    more personal data. The one exception is player_slack_id in ./tools-more.ts, the only tool that returns a Slack id: owner only,
 //    one builder per call and audited.
+//    People are named by their handle (lib/platform/builder-label.ts), never by display name: that starts as the legal name.
 // 3. Builder-authored text is untrusted. Tool descriptions say so, and safeText() strips control and bidi characters before it leaves.
 //
 // Writes are rare, owner-only (ban_propose is also a moderator's, as the dashboard's ban form is) and explicit: a tool that changes
@@ -69,7 +70,6 @@ type Kind = "software" | "hardware";
 /** One builder as the owner tools may show them: no email, no legal name, no address. */
 export interface PlayerLite {
   id: string;
-  display_name: string;
   created_at: string;
   live: boolean;
   projectCount: number;
@@ -87,7 +87,7 @@ export interface AuditLite {
 }
 
 export interface TeamMember {
-  name: string;
+  id: string;
   owner: boolean;
   roles: string[];
 }
@@ -122,6 +122,8 @@ export interface CustomRequestLite {
 /** What the tools read and write. ./sources.ts is the live one; tests pass their own. */
 export interface McpSources {
   now(): number;
+  /** Person id to handle, for those who have one. Results name people by it. */
+  handles(ids: readonly string[]): Promise<Map<string, string>>;
   overview(): Promise<{ source: "live" | "sample" | "unavailable"; stats?: Record<string, number> }>;
   shippedQueue(viewer: string, kind?: Kind): Promise<ShippedProject[]>;
   laterStages(kind?: Kind): Promise<{ secondPass: number; proposedBans: number }>;
@@ -153,7 +155,7 @@ export interface McpSources {
   activeTokens(): Promise<McpTokenRow[]>;
   // Writes.
   /** A builder with an account (sample builders cannot be changed over MCP). null when there is no such person or no database. */
-  person(personId: string): Promise<{ id: string; displayName: string; activeBans: number } | null>;
+  person(personId: string): Promise<{ id: string; activeBans: number } | null>;
   confirmSecret(): string | null;
   /** Records a confirm token as used. false when it was used already. */
   claimConfirm(entry: { tag: string; actorId: string; action: string; targetId: string }): Promise<boolean>;
@@ -161,6 +163,12 @@ export interface McpSources {
   confirmsSince(actorId: string, action: string, since: Date): Promise<number>;
   proposeBan(input: { access: ReviewerAccess; actorId: string; subjectId: string; reason: string; days: number | null }): Promise<WriteResult<{ id: number }>>;
   liftBans(input: { access: ReviewerAccess; actorId: string; personId: string; reason: string }): Promise<WriteResult<{ lifted: number }>>;
+}
+
+// Result-safe names for these person ids.
+async function labeller(src: McpSources, ids: readonly (string | null | undefined)[]) {
+  const handles = await src.handles([...new Set(ids.filter((id): id is string => Boolean(id)))]);
+  return (id: string | null | undefined) => safeText(builderLabel(id ? handles.get(id) : null, id), 80);
 }
 
 const UNTRUSTED =
@@ -278,11 +286,11 @@ function reviewHours(access: AdminAccess, p: ProjectRow, journals: JournalRow[],
   };
 }
 
-function statsRow(rows: ReviewAuditRow[], standing: Map<ReviewAuditRow, number>, weekStart: number) {
+function statsRow(name: string, rows: ReviewAuditRow[], standing: Map<ReviewAuditRow, number>, weekStart: number) {
   const approved = rows.filter((r) => isApproval(r.verdict));
   const timed = rows.filter((r) => (r.total_seconds ?? 0) > 0);
   return {
-    name: safeText(staffName(rows[0]?.reviewer), 80),
+    name,
     reviews: rows.length,
     this_week: countReviewsSince(rows, weekStart),
     approved: approved.length,
@@ -385,8 +393,8 @@ export const TOOLS: McpToolDef[] = [
       "Roles are re-read on every call, so this reflects changes immediately.",
     requirement: "staff",
     input: noInput,
-    run: async (access) => ({
-      name: safeText(access.session.name, 80),
+    run: async (access, _args, src) => ({
+      name: (await labeller(src, [access.session.personId]))(access.session.personId),
       owner: access.isOwner,
       reviewer: access.isReviewer,
       final_reviewer: access.canSecondPass,
@@ -421,6 +429,8 @@ export const TOOLS: McpToolDef[] = [
         ...counted(total, rows.length),
         tickets: rows.map((r) => ({
           number: r.ticket_number === null ? null : finiteNumber(r.ticket_number),
+          // The message time, which ticket_reply and ticket_close take.
+          ticket_id: safeText(r.msg_ts, 40),
           title: safeText(r.title, 160),
           status: safeText(r.status, 16),
           opened_at: isoOrNull(new Date(parseFloat(String(r.msg_ts)) * 1000)),
@@ -462,7 +472,7 @@ export const TOOLS: McpToolDef[] = [
     name: "review_queue_list",
     title: "First-pass review queue",
     description:
-      "The first-pass ships you may open, longest wait first: id, title, kind, track, type, hours, journal entries, ship date, whether it is a re-ship, and the builder's display name. Ships reserved for another reviewer are left out, exactly as in the dashboard. " +
+      "The first-pass ships you may open, longest wait first: id, title, kind, track, type, hours, journal entries, ship date, whether it is a re-ship, and the builder's handle. Ships reserved for another reviewer are left out, exactly as in the dashboard. " +
       NO_PII +
       " " +
       UNTRUSTED,
@@ -479,8 +489,9 @@ export const TOOLS: McpToolDef[] = [
       // The same openable filter the queue page applies (canOpenFullQueue is passed in the owner slot there too).
       const open = openableQueueIds(rows, viewer, access.canOpenFullQueue, src.now());
       const openable = rows.filter((p) => open.has(Number(p.id)));
-      const projects = openable
-        .slice(0, args.limit ?? 15)
+      const shownRows = openable.slice(0, args.limit ?? 15);
+      const who = await labeller(src, shownRows.map((p) => p.user_id));
+      const projects = shownRows
         .map((p) => ({
           id: finiteNumber(p.id),
           name: safeText(p.name, 200),
@@ -493,7 +504,7 @@ export const TOOLS: McpToolDef[] = [
           journal_entries: finiteNumber(p.entries),
           shipped_at: isoOrNull(p.shipped_at),
           is_update: p.is_update === true,
-          author: safeText(p.users?.display_name, 80),
+          author: who(p.user_id),
           mine: p.own === true,
           held_by_other_reviewer: Boolean(p.claimedBy),
         }));
@@ -532,7 +543,7 @@ export const TOOLS: McpToolDef[] = [
           is_update: p.is_update === true,
           shipped_at: isoOrNull(p.shipped_at),
           created_at: isoOrNull(p.created_at),
-          author: safeText(p.users?.display_name, 80),
+          author: (await labeller(src, [p.user_id]))(p.user_id),
         },
         hours,
         ai_share,
@@ -635,9 +646,11 @@ export const TOOLS: McpToolDef[] = [
       }
       const standing = standingHours(audits);
       const earnings = access.isOwner ? await src.reviewerEarnings() : null;
+      // A verdict's label is "Name (staff id)": only the id is used.
+      const who = await labeller(src, [...byReviewer.keys()].map((label) => slackIdFromLabel(label)));
       const reviewers = [...byReviewer.entries()]
         .map(([label, rows]) => {
-          const { avg_seconds, ...row } = statsRow(rows, standing, weekStart);
+          const { avg_seconds, ...row } = statsRow(who(slackIdFromLabel(label)), rows, standing, weekStart);
           return earnings ? { ...row, avg_seconds, earned_ore: finiteNumber(earnings.get(label)) } : row;
         })
         .sort((a, b) => b.reviews - a.reviews);
@@ -659,7 +672,7 @@ export const TOOLS: McpToolDef[] = [
     name: "orders_queue",
     title: "Fulfilment queue",
     description:
-      "Orders on the fulfilment desk, newest first as the dashboard opens: order reference, kind (shop or custom), item, stage, destination country, Ore total, budget, who claimed it and whether it is flagged. No buyer identity or street address.",
+      "Orders on the fulfilment desk, longest waiting first as the dashboard opens: order reference, kind (shop or custom), item, stage, destination country, Ore total, budget, who claimed it and whether it is flagged. No buyer identity or street address.",
     requirement: "fulfiller",
     input: z.object({
       stage: z.string().trim().max(24).regex(/^[a-z_]+$/).optional().describe("A desk stage, open (default) or all"),
@@ -669,6 +682,7 @@ export const TOOLS: McpToolDef[] = [
       const found = await src.deskOrders(access, args.stage ?? "open");
       if (found === null) throw new McpToolError("The fulfilment desk has no database here, so there are no orders to show.");
       const rows = found.rows.slice(0, args.limit ?? 25);
+      const who = await labeller(src, rows.map((r) => r.claimerId));
       return {
         ...counted(found.total, rows.length),
         orders: rows.map((r) => ({
@@ -680,7 +694,7 @@ export const TOOLS: McpToolDef[] = [
           country: r.country ? safeText(r.country, 60) : null,
           total_ore: r.totalOre === null ? null : finiteNumber(r.totalOre),
           budget_usd: r.budgetCents === null ? null : finiteNumber(r.budgetCents) / 100,
-          claimed_by: r.claimerName ? safeText(r.claimerName, 80) : null,
+          claimed_by: r.claimerId ? who(r.claimerId) : null,
           claimed_by_me: r.claimedByViewer,
           flagged: r.flagged,
           placed_at: isoOrNull(r.placedAt),
@@ -763,7 +777,7 @@ export const TOOLS: McpToolDef[] = [
     name: "player_find",
     title: "Find a builder",
     description:
-      "Builders whose display name contains the text, newest first: id (for ban_propose and ban_lift), display name, joined date, project and violation counts, and whether a ban is active. live is false for development sample builders, which MCP changes cannot reach. " +
+      "Builders whose handle contains the text, newest first: id (for ban_propose and ban_lift), handle, joined date, project and violation counts, and whether a ban is active. live is false for development sample builders, which MCP changes cannot reach. " +
       NO_PII +
       " " +
       COUNT_NOTE +
@@ -771,16 +785,17 @@ export const TOOLS: McpToolDef[] = [
       UNTRUSTED,
     requirement: "owner",
     input: z.object({
-      query: z.string().trim().min(2).max(60).describe("Part of a display name"),
+      query: z.string().trim().min(2).max(60).describe("Part of a handle"),
       limit: z.number().int().min(1).max(25).optional().describe("1-25, default 10"),
     }),
     run: async (_a, args, src) => {
       const { rows, total } = await src.players(args.query, args.limit ?? 10);
+      const who = await labeller(src, rows.map((u) => u.id));
       return {
         ...counted(total, rows.length),
         builders: rows.map((u) => ({
           id: safeText(u.id, 40),
-          display_name: safeText(u.display_name, 80),
+          handle: who(u.id),
           joined_at: isoOrNull(u.created_at),
           live: u.live,
           projects: finiteNumber(u.projectCount),
@@ -795,7 +810,7 @@ export const TOOLS: McpToolDef[] = [
     name: "reports_open",
     title: "Reports",
     description:
-      "Reports from builders, newest first: number, the rule picked, what was reported, the report text, status, and the display names of the reporter and the reported builder. " +
+      "Reports from builders, newest first: number, the rule picked, what was reported, the report text, status, and the handles of the reporter and the reported builder. " +
       COUNT_NOTE +
       " " +
       UNTRUSTED,
@@ -807,6 +822,7 @@ export const TOOLS: McpToolDef[] = [
     run: async (_a, args, src) => {
       const status = args.status ?? "open";
       const { rows, total } = await src.reports(status, args.limit ?? 20);
+      const who = await labeller(src, rows.flatMap((r) => [r.reporter_id, r.target_id]));
       return {
         ...counted(total, rows.length),
         reports: rows.map((r) => ({
@@ -815,8 +831,8 @@ export const TOOLS: McpToolDef[] = [
           subject: safeText(r.subject, 200),
           text: safeText(r.reason, 800),
           status: safeText(r.status, 16),
-          reporter: safeText(r.reporter_name, 80),
-          reported: safeText(r.target_name, 80),
+          reporter: who(r.reporter_id),
+          reported: who(r.target_id),
           reported_id: safeText(r.target_id, 40),
           created_at: isoOrNull(r.created_at),
           handled_at: isoOrNull(r.handled_at),
@@ -829,17 +845,18 @@ export const TOOLS: McpToolDef[] = [
     name: "bans_active",
     title: "Active bans",
     description:
-      "Bans that are in force now, newest first: builder id and display name, the staff reason, when it started and when it ends (null for no end). " +
+      "Bans that are in force now, newest first: builder id and handle, the staff reason, when it started and when it ends (null for no end). " +
       COUNT_NOTE,
     requirement: "moderator",
     input: z.object({ limit: z.number().int().min(1).max(100).optional().describe("1-100, default 50") }),
     run: async (_a, args, src) => {
       const { rows, total } = await src.bans(args.limit ?? 50);
+      const who = await labeller(src, rows.map((b) => b.user_id));
       return {
         ...counted(total, rows.length),
         bans: rows.map((b) => ({
           builder_id: safeText(b.user_id, 40),
-          builder: safeText(b.users?.display_name, 80),
+          builder: who(b.user_id),
           reason: safeText(b.reason, 500),
           since: isoOrNull(b.created_at),
           until: isoOrNull(b.expires_at),
@@ -881,7 +898,7 @@ export const TOOLS: McpToolDef[] = [
           if (!person) throw new McpToolError("No builder with an account has that id.");
           if (person.activeBans > 0) throw new McpToolError("That builder already has an active ban.");
           return {
-            builder: safeText(person.displayName, 80),
+            builder: (await labeller(src, [person.id]))(person.id),
             length: days ? `${days} days` : "permanent",
             reason: args.reason,
             effect: "A ban proposal is saved. The builder is not banned until a different owner confirms it on the Bans page.",
@@ -921,7 +938,7 @@ export const TOOLS: McpToolDef[] = [
           const person = await src.person(args.builderId);
           if (!person) throw new McpToolError("No builder with an account has that id.");
           if (person.activeBans < 1) throw new McpToolError("That builder has no active ban.");
-          return { builder: safeText(person.displayName, 80), active_bans: person.activeBans, reason: args.reason };
+          return { builder: (await labeller(src, [person.id]))(person.id), active_bans: person.activeBans, reason: args.reason };
         },
         apply: () => src.liftBans({ access: asReviewerAccess(access), actorId: access.session.personId, personId: args.builderId, reason: args.reason }),
       }),
@@ -963,12 +980,14 @@ export const TOOLS: McpToolDef[] = [
   defineTool({
     name: "owner_team",
     title: "Staff roster",
-    description: "Who holds which staff role, by display name: owners (from the environment) and every role grant.",
+    description: "Who holds which staff role, by handle: owners (from the environment) and every role grant.",
     requirement: "owner",
     input: noInput,
-    run: async (_a, _args, src) => ({
-      team: (await src.team()).map((m) => ({ name: safeText(m.name, 80), owner: m.owner, roles: m.roles.map((r) => safeText(r, 40)) })),
-    }),
+    run: async (_a, _args, src) => {
+      const team = await src.team();
+      const who = await labeller(src, team.map((m) => m.id));
+      return { team: team.map((m) => ({ name: who(m.id), owner: m.owner, roles: m.roles.map((r) => safeText(r, 40)) })) };
+    },
   }),
 
   defineTool({

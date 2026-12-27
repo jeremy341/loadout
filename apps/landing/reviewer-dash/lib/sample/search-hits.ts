@@ -7,8 +7,8 @@ export type Maker = { handle: string; name: string };
 const WAITING = new Set(["shipped", "second_review", "fraud_review"]);
 const STAGES: Record<string, string> = {
   draft: "Draft",
-  shipped: "In review",
-  second_review: "Final review",
+  shipped: "Awaiting review",
+  second_review: "Spot check",
   fraud_review: "Fraud review",
   needs_changes: "Needs changes",
   approved: "Approved",

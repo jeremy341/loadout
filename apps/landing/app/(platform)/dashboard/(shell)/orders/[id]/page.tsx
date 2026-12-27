@@ -40,7 +40,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { approved } = progress;
   const cancelled = order.cancelled === true;
   const cancellable = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
-  const canCancel = cancellable && !order.claimed;
+  const canCancel = cancellable && !order.claimed && !order.sentBefore;
 
   const lines = viewLines(order, approved, catalogue.find);
   const open = order.status === "placed" || order.status === "packed";
@@ -87,7 +87,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <OrderRail days order={order} label="Order progress" />
         <p className="ex-closed">{cancelled ? "This order was cancelled. The Ore you paid went back to your balance." : next}</p>
         {cancelled && order.cancelReason ? <p className="ex-closed">Reason from the team: {order.cancelReason}</p> : null}
-        {cancellable && order.claimed ? <p className="ex-closed">Someone is already sourcing this order, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.</p> : null}
+        {cancellable && order.sentBefore ? <p className="ex-closed">This order was sent once, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.</p> : null}
+        {cancellable && order.claimed && !order.sentBefore ? <p className="ex-closed">Someone is already sourcing this order, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.</p> : null}
         {canCancel ? (
           <div className="ol-meta-actions">
             <CancelOrder number={order.number} action={cancelOrderAction} />

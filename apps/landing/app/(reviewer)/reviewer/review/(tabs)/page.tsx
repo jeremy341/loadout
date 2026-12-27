@@ -7,9 +7,8 @@ import { QueuePagination } from "./QueuePagination";
 import { findQueueRows, paginate, queryValue, reviewHref, type Query } from "./queue-view";
 import { integrityRows } from "@/reviewer-dash/lib/integrity";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
-import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
-import { countPendingByKind, listShippedProjects, listReviewAudits, openableProjectIds } from "@/reviewer-dash/lib/db";
-import { isReviewVerdict } from "@/reviewer-dash/lib/reviewStats";
+import { countPendingByKind, listShippedProjects, openableProjectIds } from "@/reviewer-dash/lib/db";
+import { pageReviewAudits } from "@/reviewer-dash/lib/auditPage";
 import { slackHandles, warmSlackHandles } from "@/reviewer-dash/lib/slack";
 import { realCollaborators, isRealId } from "@/reviewer-dash/lib/real";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
@@ -22,6 +21,7 @@ import {
 } from "@/reviewer-dash/lib/reviewAssignment";
 import { LiveReview } from "@/reviewer-dash/app/_components/LiveReview";
 import { reviewErrorCopy } from "@/reviewer-dash/lib/reviewError";
+import { verdictBadge } from "./audit-view";
 import {
   REVIEW_TYPE_FILTERS,
   filterReviewType,
@@ -41,7 +41,7 @@ import {
 export const metadata = { title: "Needs review" };
 export const dynamic = "force-dynamic";
 
-const PER = 15;
+const PER = 50;
 // Cold lookup cap
 const HANDLE_WAIT_MS = 600;
 
@@ -67,12 +67,12 @@ export default async function ReviewListPage({
   // First-pass work only. Final decisions are on the Spot check and Proposed bans tabs.
   // The per-queue split is for a reviewer who can open both queues; a one-queue reviewer is never shown the other queue's number.
   const [myHistory, rowsAll, byKind] = await Promise.all([
-    listReviewAudits(Infinity, viewer, { realNames: canSeeBuilderPII(access) }),
+    // Only reviews: an unship or an hour correction is in the history but is not something the viewer reviewed.
+    pageReviewAudits({ reviewer: access.session, reviewsOnly: true, range: () => ({ skip: 0, take: 5 }) }),
     listShippedProjects(viewer, kind, { includeClaimed: true }),
     access.reviewQueues === "both" ? countPendingByKind() : Promise.resolve(null),
   ]);
-  // Only reviews: an unship or an hour correction is in the history but is not something the viewer reviewed.
-  const myRecent = myHistory.filter((row) => isReviewVerdict(row.verdict)).slice(0, 5);
+  const myRecent = myHistory.rows;
   const openable = await openableProjectIds(access, myRecent.map((row) => row.project_id));
   const nowMs = Date.now();
   // Everyone can open every row except one reserved for another reviewer.
@@ -184,7 +184,7 @@ export default async function ReviewListPage({
                       )}
                     </td>
                     <td>
-                      <Badge>{a.verdict.replaceAll("_", " ")}</Badge>
+                      <Badge>{verdictBadge(a.verdict).label}</Badge>
                     </td>
                     <td data-label="By">{a.player_name}</td>
                     <td className="whitespace-nowrap">

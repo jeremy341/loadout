@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { databaseConfigured } from "@/lib/platform/db";
+import { loadChartMarks } from "@/lib/platform/program-markers";
 import { loadProgramStats, STAT_WINDOWS, statRange, type StatRange } from "@/lib/platform/program-stats";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
@@ -20,7 +21,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Program stats" };
 
 const TABS: { key: string; label: string; render: (range: StatRange) => ReactNode | Promise<ReactNode> }[] = [
-  { key: "overview", label: "Overview", render: async (range) => <Overview range={range} stats={await loadProgramStats(range.days, range.end)} /> },
+  { key: "overview", label: "Overview", render: async (range) => {
+    const [stats, marks] = await Promise.all([loadProgramStats(range.days, range.end), loadChartMarks(range.from, range.to, range.clock)]);
+    return <Overview range={range} stats={stats} marks={marks} />;
+  } },
   { key: "tracks", label: "Tracks", render: (range) => <Tracks range={range} /> },
   { key: "reviews", label: "Reviews", render: (range) => <Reviews range={range} /> },
   { key: "hours", label: "Hours", render: (range) => <Hours range={range} /> },

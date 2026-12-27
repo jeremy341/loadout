@@ -15,15 +15,20 @@ export function reviewHref(path: string, query: Query): string {
 }
 
 export function paginate<T>(rows: readonly T[], query: Query, defaultSize = 20) {
+  const slot = pageOf(rows.length, query, defaultSize);
+  return { rows: rows.slice(slot.start ? slot.start - 1 : 0, slot.end), ...slot };
+}
+
+// The same page worked out from a count, for a list the database pages.
+export function pageOf(total: number, query: Query, defaultSize = 20) {
   const requestedSize = Number(queryValue(query.size) ?? queryValue(query.per));
   const size = PAGE_SIZES.includes(requestedSize) ? requestedSize : defaultSize;
-  const total = rows.length;
   const totalPages = Math.max(1, Math.ceil(total / size));
   const requestedPage = Number(queryValue(query.page));
   const page = Number.isSafeInteger(requestedPage) ? Math.min(Math.max(1, requestedPage), totalPages) : 1;
   const offset = (page - 1) * size;
   const end = Math.min(offset + size, total);
-  return { rows: rows.slice(offset, end), start: total ? offset + 1 : 0, end, total, page, totalPages, size };
+  return { start: total ? offset + 1 : 0, end, total, page, totalPages, size };
 }
 
 export function findQueueRows<T extends { id: number | string; name: string | null }>(rows: T[], query: string, newestFirst: boolean): T[] {

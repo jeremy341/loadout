@@ -1,5 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { databaseConfigured, db } from "@/lib/platform/db";
+import { handlesById } from "@/lib/platform/builder-label";
 import { listDeskRows } from "@/lib/platform/fulfilment-desk-data";
 import { parseDeskFilters } from "@/lib/platform/fulfilment-desk";
 import { customOrdersEnabled } from "@/lib/platform/custom-orders";
@@ -72,6 +73,8 @@ const activeBanWhere = (personId: string, now: Date) => ({
 
 export const liveSources: McpSources = {
   now: Date.now,
+
+  handles: async (ids) => (databaseConfigured() ? handlesById(ids) : new Map()),
 
   async overview() {
     const loaded = await loadOverview({ days: 30, moderation: false, review: false });
@@ -154,7 +157,6 @@ export const liveSources: McpSources = {
       total,
       rows: rows.map((u) => ({
         id: u.id,
-        display_name: u.display_name,
         created_at: u.created_at,
         live: u.live,
         projectCount: u.projectCount,
@@ -194,11 +196,11 @@ export const liveSources: McpSources = {
     const owners = ownerEmails();
     const people = await db().person.findMany({
       where: { OR: [{ roles: { some: {} } }, ...(owners.length > 0 ? [{ email: { in: owners, mode: "insensitive" as const } }] : [])] },
-      select: { displayName: true, email: true, roles: { select: { role: true } } },
-      orderBy: { displayName: "asc" },
+      select: { id: true, email: true, roles: { select: { role: true } } },
+      orderBy: [{ handle: "asc" }, { id: "asc" }],
     });
     return people.map((p) => ({
-      name: p.displayName,
+      id: p.id,
       owner: owners.includes(p.email.trim().toLowerCase()),
       roles: p.roles.map((r) => r.role).sort(),
     }));
@@ -210,10 +212,10 @@ export const liveSources: McpSources = {
     if (!databaseConfigured()) return null;
     const now = new Date();
     const [person, activeBans] = await Promise.all([
-      db().person.findUnique({ where: { id: personId }, select: { id: true, displayName: true } }),
+      db().person.findUnique({ where: { id: personId }, select: { id: true } }),
       db().ban.count({ where: activeBanWhere(personId, now) }),
     ]);
-    return person ? { id: person.id, displayName: person.displayName, activeBans } : null;
+    return person ? { id: person.id, activeBans } : null;
   },
 
   confirmSecret: () => confirmSecret(),

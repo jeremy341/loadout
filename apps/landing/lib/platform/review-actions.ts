@@ -88,6 +88,7 @@ import { runDoubleDipCheck } from "./fraud/double-dip-data";
 import { precheckOne } from "./fraud/precheck-data";
 import { evidenceFlags } from "./fraud/evidence-flags";
 import { flagInputFor } from "./fraud/evidence-flags-data";
+import { sendOnApproval } from "./airtable-submit";
 import { approvesWithoutFraudScore } from "./fraud/config";
 import { FRAUD_SKIP_ACTION, noFraudScore, SCORE_NOT_RUN, SKIP_REASON } from "./fraud/no-score";
 import { syncPerson } from "./hackatime/data";
@@ -107,6 +108,12 @@ const NOTE_MAX = 1000;
 
 class Race extends Error {}
 
+// "1 new hour", "2.5 new hours".
+function hoursCount(minutes: number, what: string): string {
+  const hours = hoursText(minutes);
+  return `${hours} ${what} ${String(hours) === "1" ? "hour" : "hours"}`;
+}
+
 type Tx = Prisma.TransactionClient;
 
 async function context() {
@@ -117,6 +124,7 @@ async function context() {
     isReviewer: viewer.access.isReviewer,
     canSecondPass: viewer.access.canSecondPass,
     reviewQueues: viewer.access.reviewQueues,
+    canOpenFullQueue: viewer.access.canOpenFullQueue,
   };
   return { viewer, actor };
 }
@@ -665,7 +673,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
           }),
         );
         for (const pay of split.pays) {
-          if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursText(pay.newMinutes)} approved hours recommended at the first pass on ${ship.title}.`, now });
+          if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursCount(pay.newMinutes, "approved")} recommended at the first pass on ${ship.title}.`, now });
         }
         if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "first-pass-approve", "first-pass");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: parked, pendingOre: ore, ...team } });
@@ -686,15 +694,23 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         await tx.journalEntry.updateMany({ where: { projectId: ship.id, status: { not: "approved" } }, data: { status: "approved" } });
         // A total below what the entries keep is shared between them, so each author's progress takes their part of it.
         const counted = cutShip.journals.map((entry) => ({ id: entry.id, fresh: entry.status !== "approved", minutes: Math.max(0, keptNow(entry) - (entry.totalCutMinutes ?? 0)) }));
-        for (const [id, cut] of totalCut({ priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: counted })) {
+        const cuts = totalCut({ priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes, entries: counted });
+        for (const [id, cut] of cuts) {
           await tx.journalEntry.updateMany({ where: { id, projectId: ship.id }, data: { totalCutMinutes: { increment: cut } } });
         }
         await releasePending(tx, ship, people, "Pending Ore released on final approval.", now);
         for (const pay of split.pays) {
-          if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursText(pay.newMinutes)} new hours on ${ship.title}.`, now });
+          if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursCount(pay.newMinutes, "new")} on ${ship.title}.`, now });
         }
         await reviewerPay(tx, actor.id, ship, "approve", "final");
-        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "approved", status: "approved", ore, newMinutes: credit.newMinutes, ...team } });
+        // Each author's newly approved minutes on a team ship, for their own YSWS submission record (airtable-submit.ts).
+        const newMinutesBy: Record<string, number> = {};
+        for (const entry of counted.filter((item) => item.fresh)) {
+          const authorId = cutShip.journals.find((journal) => journal.id === entry.id)!.authorId;
+          newMinutesBy[authorId] = (newMinutesBy[authorId] ?? 0) + Math.max(0, entry.minutes - (cuts.get(entry.id) ?? 0));
+        }
+        const byPerson = Object.keys(newMinutesBy).some((authorId) => authorId !== ship.owner.id) ? { newMinutesBy } : {};
+        await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "approved", status: "approved", ore, newMinutes: credit.newMinutes, ...team, ...byPerson } });
         return;
       }
       if (kind === "needs_changes") {
@@ -733,6 +749,9 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
     });
     // A final approval makes the public journal link, for the auditors (journal-share-data.ts). It cannot undo the verdict.
     if (!reroute && kind === "approve" && final) await ensureShareLink(ship.id, actor.id);
+    // One YSWS submission record per person, as Pixl sends on final approval. Does nothing unless LOADOUT_AIRTABLE_SYNC is on, and
+    // never fails the verdict.
+    if (!reroute && kind === "approve" && final) await sendOnApproval(ship.id);
     refresh(ship);
     // The builder hears about a first pass, a final approval, changes asked for and a ban. A ban proposal and an overturned one send
     // nothing. The reviewer hears what the verdict paid them.

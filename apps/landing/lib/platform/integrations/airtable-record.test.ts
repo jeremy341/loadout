@@ -49,6 +49,25 @@ describe("Airtable submission record", () => {
     }
     expect(Object.keys(record.fields).some((name) => name.startsWith("Automation"))).toBe(false);
   });
+  test("fills the name, birthday, address and date ranges the caller opened", () => {
+    const record = built({
+      legalName: { first: "Sam", last: "Lee" },
+      birthday: "2010-05-05",
+      address: { line1: "9 Lane", line2: null, city: "Oslo", region: null, postcode: "0150", country: "NO" },
+      hackatimeRanges: "tool 7/1/2026-7/3/2026",
+    });
+    expect(record.fields).toMatchObject({
+      "First Name": "Sam",
+      "Last Name": "Lee",
+      Birthday: "2010-05-05",
+      "Address (Line 1)": "9 Lane",
+      City: "Oslo",
+      Country: "NO",
+      "ZIP / Postal Code": "0150",
+      "Justification - Hackatime Project Name(s) + Date Range(s)": "tool 7/1/2026-7/3/2026",
+    });
+    expect(record.unfilled.map((entry) => entry.field)).toEqual(["Screenshot"]);
+  });
   test("adds the team, duplicate, lapse and journal columns when there is something to say", () => {
     const record = built({
       teamNames: ["Ada", "Bo", "Ada"],

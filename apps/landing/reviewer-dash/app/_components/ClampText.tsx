@@ -11,7 +11,8 @@ export function ClampText({ label, children }: Readonly<{ label: string; childre
 
   useEffect(() => {
     if (open || !box.current || !inner.current) return;
-    const measure = () => setLong(box.current!.scrollHeight > box.current!.clientHeight + 1);
+    // The observer can still fire once as the page is left.
+    const measure = () => box.current && setLong(box.current.scrollHeight > box.current.clientHeight + 1);
     const watch = new ResizeObserver(measure);
     watch.observe(box.current);
     watch.observe(inner.current);

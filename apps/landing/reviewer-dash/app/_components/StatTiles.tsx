@@ -36,7 +36,7 @@ export function StatTile({
         {icon && <Icon glyph={icon} size={18} />}
         {label}
       </dt>
-      <dd className="hc-stat-value m-0">{value}</dd>
+      <dd className="hc-stat-value m-0">{typeof value === "number" ? value.toLocaleString("en-GB") : value}</dd>
       {hint && <dd className="hc-caption m-0 text-xs">{hint}</dd>}
     </dl>
   );

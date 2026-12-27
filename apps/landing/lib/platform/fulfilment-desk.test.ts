@@ -287,9 +287,9 @@ describe("order addresses", () => {
 
 describe("list filters", () => {
   test("the defaults are open orders of every type, page one", () => {
-    expect(parseDeskFilters({}, false)).toEqual({ sort: "newest", stages: ["placed", "sourcing", "ordered", "shipped"], type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
+    expect(parseDeskFilters({}, false)).toEqual({ sort: "idle", stages: ["placed", "sourcing", "ordered", "shipped"], type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
     expect(parseDeskFilters({ sort: "idle" }, false).sort).toBe("idle");
-    expect(parseDeskFilters({ sort: "price" }, false).sort).toBe("newest");
+    expect(parseDeskFilters({ sort: "price" }, false).sort).toBe("idle");
     expect(deskHref(parseDeskFilters({ sort: "oldest" }, false))).toBe("/fulfillment?sort=oldest");
   });
 

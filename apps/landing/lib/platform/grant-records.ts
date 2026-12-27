@@ -1,5 +1,6 @@
 // The records of grants and digital items: every order where nothing is posted. Server only; callers are owner-gated. The sealed link
 // or code is never selected here, so it cannot reach the list or the CSV.
+import { bannedSendBlocked } from "./banned-buyer";
 import { db } from "./db";
 import { budgetCents, budgetOreOf } from "./fulfilment-desk";
 import { currentEvents, isFlaggedFromEvents } from "./shop-rules";
@@ -23,6 +24,8 @@ export type GrantRecord = {
   buyerHandle: string | null;
   buyerEmail: string;
   buyerId: string;
+  // A waiting order of a banned account that no owner has allowed: left out of the file grants are sent from.
+  blocked?: boolean;
   // Who holds the order now, if anyone.
   claim?: { personId: string; name: string } | null;
 };
@@ -74,7 +77,12 @@ export async function grantRecords(scope: GrantScope, historyMax?: number): Prom
   const senders = new Map(
     (senderIds.length ? await db().person.findMany({ where: { id: { in: senderIds } }, select: { id: true, displayName: true } }) : []).map((person) => [person.id, person.displayName]),
   );
+  const blocked = new Set<string>();
+  for (const row of waiting) {
+    if (await bannedSendBlocked(db(), "shop", row.id, row.personId)) blocked.add(row.id);
+  }
   return rows.map((row) => ({
+    blocked: blocked.has(row.id),
     id: row.id,
     number: row.number,
     status: row.status,
@@ -106,6 +114,7 @@ export function grantCsv(records: readonly GrantRecord[], scope: GrantScope): st
   const header = ["Order", "Placed", "Status", "Sent", "Item", "Quantity", "Face value each (USD)", "Order budget (USD)", "Order Ore", "Over budget flag", "Buyer name", "Buyer handle", ...(email ? ["Buyer email"] : [])];
   const lines = [header.map(cell).join(",")];
   for (const record of records) {
+    if (email && record.blocked) continue;
     for (const line of record.lines) {
       lines.push(
         [

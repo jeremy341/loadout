@@ -13,6 +13,8 @@
 //   statusTabs(list)            -> [{ key, label, count }] for All plus each status, counts over the list given
 //   checkPin(project, pinnedElsewhere) -> { ok } | { ok: false, message }
 
+import { containsBlocked } from "./blocked-words";
+import { NAME_MAX, NAME_MIN } from "./name-limits";
 import { canonicalStatus as normalizeStatus } from "./project-status";
 
 export const HANDLE_MIN = 3;
@@ -54,6 +56,19 @@ export function checkBio(raw: unknown): BioResult {
     .trim();
   if (text.length > BIO_MAX) return { ok: false, message: `Keep it to ${BIO_MAX} characters.` };
   return { ok: true, bio: text.length > 0 ? text : null };
+}
+
+// The name shown to staff and in Slack. It starts as the name Hack Club Auth gave and the builder may change it, as in Pixl.
+// The legal name is kept sealed apart from it (legal-name.ts), so changing this loses nothing.
+
+export type NameResult = { ok: true; name: string } | { ok: false; message: string };
+
+export function checkDisplayName(raw: unknown): NameResult {
+  const name = (typeof raw === "string" ? raw : "").trim().replace(/\s+/g, " ");
+  if (name.length < NAME_MIN || name.length > NAME_MAX) return { ok: false, message: `Use ${NAME_MIN} to ${NAME_MAX} characters.` };
+  if (!/^[\p{L}\p{M}\p{N} ._'-]+$/u.test(name)) return { ok: false, message: "Use letters, numbers, spaces and . _ ' - only." };
+  if (RESERVED_HANDLES.includes(name.toLowerCase()) || containsBlocked(name)) return { ok: false, message: "That name is not available." };
+  return { ok: true, name };
 }
 
 // ---- Links ----

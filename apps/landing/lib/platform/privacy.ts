@@ -66,6 +66,8 @@ export const ERASURE_REMOVED_MODELS: readonly string[] = Object.freeze([
   "StaffSetting",
   "ToolbeltBlock",
   "ToolbeltUse",
+  // Removed once Airtable confirms its row is gone, after the erasure commits (airtable-submit.ts).
+  "AirtableSubmission",
 ]);
 
 // Rows retained as pseudonymous history. The Person row is retained as a login-disabled tombstone so foreign keys in accounting

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { statusKeyFor } from "@/components/ui/statuses";
 import { PARKED_STATUS } from "./review";
-import { canonicalStatus, NOT_SUBMITTABLE_STATUSES, parseStatus, PROJECT_STATUSES, STATUS, statusesIn, WAITING_STATUSES } from "./project-status";
+import { canonicalStatus, journalLockedText, NOT_SUBMITTABLE_STATUSES, parseStatus, PROJECT_STATUSES, STATUS, statusesIn, WAITING_STATUSES } from "./project-status";
 import { isLocked, lockedReason, SHIP_STATUSES } from "./ship";
 import { stageView } from "./project-stage";
 import { visitorNotice } from "./project-page";
@@ -65,5 +65,16 @@ describe("the project status model", () => {
       if (STATUS[status].step !== null) expect(view.steps.findIndex((step) => step.state === "active")).toBe(STATUS[status].step);
       if (STATUS[status].phase !== "decided") expect(visitorNotice(status) !== null || status === "approved").toBe(true);
     }
+  });
+});
+
+describe("a rejected project", () => {
+  test("is shown as rejected, with no word of a review still going on", () => {
+    const view = stageView("rejected");
+    expect(view.outcome).toBe("rejected");
+    expect(view.note).toBe("This ship was rejected. You can ship it again.");
+    expect(journalLockedText(true)).toContain("rejected");
+    expect(journalLockedText(true)).not.toContain("is submitted");
+    expect(journalLockedText(false)).toContain("This project is submitted");
   });
 });

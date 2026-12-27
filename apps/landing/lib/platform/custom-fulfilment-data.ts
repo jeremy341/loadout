@@ -9,6 +9,7 @@
 //   cancelCustomOrder(id, actorId, reason)                  an owner, before it ships, never their own: refunds the Ore, gives back
 //                                                           the Requisition it used and erases the address
 import type { Prisma } from "../generated/prisma/client";
+import { BANNED_BUYER_MESSAGE, bannedSendBlocked } from "./banned-buyer";
 import { checkReason, recordAudit } from "./audit";
 import { tellCustomOrderBuilder } from "./custom-orders-data";
 import { customOrderNotice } from "./order-notices";
@@ -120,6 +121,7 @@ export async function buyCustomOrder(id: string, actorId: string, input: { suppl
   const result = await move(id, actorId, async (tx, order) => {
     if (order.claimedById !== actorId) return no("not_claimer", "Only the fulfiller who claimed it can record the purchase.");
     if (order.orderedAt) return no("wrong_status", "It is already bought.");
+    if (await bannedSendBlocked(tx, "custom", id, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     const budget = budgetCents(customBudgetOre(order));
     if (cost.value > budget && !isOwner) return no("over_budget", `That is over the ${formatUsd(budget)} budget. Don't buy it: ask an owner to take it on.`);
     await tx.customOrder.update({ where: { id }, data: { orderedAt: new Date() } });
@@ -146,6 +148,7 @@ export async function shipCustomOrder(id: string, actorId: string, input: { trac
       if (order.claimedById !== actorId) return no("not_claimer", "Only the fulfiller who claimed it can ship it.");
       if (!order.orderedAt) return no("wrong_status", "Record the purchase before shipping.");
       if (order.shippedAt) return no("changed", CHANGED_MESSAGE);
+      if (await bannedSendBlocked(tx, "custom", id, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
       await tx.customOrder.update({ where: { id }, data: { shippedAt: new Date(), trackingNumber: shipment.value.trackingNumber, carrier: shipment.value.carrier } });
       const payoutOre = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items: 1, grant: false }) : 0;
       const number = `CO-${customOrderShortId(id)}`;

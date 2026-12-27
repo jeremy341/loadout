@@ -18,6 +18,7 @@ import { notify } from "./notifications-data";
 import { type OrderEvent, shopOrderNotice } from "./order-notices";
 import { PAYOUT_REMOVED_ACTION } from "./payout-removal";
 import { UNFULFILLED_STATUS } from "./shop-rules";
+import { builderLabel, handlesById } from "./builder-label";
 
 export type Notice = { title: string; body?: string; href?: string | null };
 
@@ -278,15 +279,17 @@ export function teamAccessChanged(personId: string, change: { added: readonly st
 }
 
 // Owners are the accounts named in LOADOUT_OWNER_EMAILS. One notice per reviewer and day.
-export function guidelinesSkipped(reviewer: { personId: string; displayName: string }, ownerEmailList: readonly string[], at: Date): Promise<void> {
+export function guidelinesSkipped(reviewer: { personId: string }, ownerEmailList: readonly string[], at: Date): Promise<void> {
   return safely("team-access", async () => {
     if (ownerEmailList.length === 0) return;
     const owners = await db().person.findMany({
       where: { email: { in: [...ownerEmailList], mode: "insensitive" }, id: { not: reviewer.personId } },
       select: { id: true },
     });
+    // Sent to Slack too, so the reviewer is named by handle (builder-label.ts).
+    const handle = (await handlesById([reviewer.personId])).get(reviewer.personId);
     await tellMany(owners.map((owner) => owner.id), "team-access", {
-      title: `${name(reviewer.displayName)} skipped the reviewer guidelines`,
+      title: `${name(builderLabel(handle, reviewer.personId))} skipped the reviewer guidelines`,
       body: "They went into the review queue without reading them through.",
     }, `guidelines-skip:${reviewer.personId}:${at.toISOString().slice(0, 10)}`);
   });

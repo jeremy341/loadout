@@ -73,6 +73,7 @@ export const ROUTES: readonly RouteEntry[] = [
   // Review area (Pixl's review tabs). Old addresses that only point elsewhere (/review/hardware, /review/second-pass,
   // /review/history, /stats) have no page: the proxy redirects them (movedTo in lib/reviewer/host.ts).
   page("/review", "review/(tabs)/page.tsx", "reviewer", "reviewer", { inPage: "lists only the viewer's queue (kind)" }),
+  page("/review/my-desk", "review/(tabs)/my-desk/page.tsx", "reviewer"),
   page("/review/reviewed", "review/(tabs)/reviewed/page.tsx", "reviewer"),
   page("/review/proposed-bans", "review/(tabs)/proposed-bans/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
   page("/review/log", "review/(tabs)/log/page.tsx", "reviewer", "owner", { inPage: "owner, else redirect to /review" }),
@@ -89,7 +90,6 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/review/macros", "review/macros/page.tsx", "owner"),
   page("/review/fields", "review/fields/page.tsx", "owner"),
   page("/review/pay", "review/pay/page.tsx", "owner"),
-  page("/review/erasure", "review/erasure/page.tsx", "owner"),
   page("/review/age-exceptions", "review/age-exceptions/page.tsx", "owner"),
 
   // Projects: a reviewer reads them; a ship of the other queue is hidden from a one-queue reviewer.
@@ -122,7 +122,6 @@ export const ROUTES: readonly RouteEntry[] = [
   page("/ore", "ore/page.tsx", "owner"),
   page("/program-stats", "program-stats/page.tsx", "owner"),
   page("/shop", "shop/page.tsx", "owner"),
-  page("/shop-detail", "shop-detail/page.tsx", "owner"),
   page("/operations", "operations/page.tsx", "owner"),
   page("/events", "events/page.tsx", "owner"),
   page("/referrals", "referrals/page.tsx", "owner"),
@@ -141,6 +140,7 @@ export const ROUTES: readonly RouteEntry[] = [
   api("/api/review/pending", "review/pending/route.ts", "reviewer"),
   api("/api/projects/export", "projects/export/route.ts", "owner"),
   api("/api/grants/export", "grants/export/route.ts", "owner"),
+  api("/api/ore/export", "ore/export/route.ts", "owner"),
   api("/api/projects/[id]/commits", "projects/[id]/commits/route.ts", "reviewer", { sample: "/api/projects/2041/commits" }),
   api("/api/projects/[id]/commits/[sha]", "projects/[id]/commits/[sha]/route.ts", "reviewer", { sample: "/api/projects/2041/commits/abc1234" }),
   api("/api/projects/[id]/journal-photos/[photo]", "projects/[id]/journal-photos/[photo]/route.ts", "reviewer", { sample: "/api/projects/2041/journal-photos/none" }),

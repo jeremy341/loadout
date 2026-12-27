@@ -39,8 +39,10 @@
 // interleave with another order from them. Staff transitions lock the ShopOrder row. Stock is taken with a guarded update (stock >=
 // quantity) that must match exactly one row. An order number that collides with a concurrent insert fails the unique index; the
 // transaction is retried, and nothing from it is kept.
+import { holdsDeskRole } from "./fulfilment-data";
 import type { Prisma } from "../generated/prisma/client";
 import { queueOrderAlerts } from "./bot/order-alerts-data";
+import { BANNED_BUYER_MESSAGE, bannedSendBlocked } from "./banned-buyer";
 import { checkReason, recordAudit } from "./audit";
 import { approvedSpendCents, budgetOreOf, checkOrderedCost } from "./fulfilment-desk";
 import { db } from "./db";
@@ -399,6 +401,7 @@ export async function packOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(fulfillerId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, fulfillerId))) return no("not_claimer", "Only the fulfiller who claimed this order can pack it.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     const events = await spendEvents(tx, orderId);
     // The over-budget check (fulfilment-desk.ts): above the budget only up to the approved amount, and never while flagged.
     const budget = checkOrderedCost({ costCents: cost.value, budgetOre: budgetOreOf(order.lines, order.totalOre), flagged: isFlaggedFromEvents(events), approvedCents: approvedSpendCents(events) });
@@ -453,6 +456,7 @@ export async function shipOrder(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can ship it.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     // No tracking number is invented for something that was never posted.
     if (await hasOnlyNoParcelLines(tx, orderId)) return no("no_parcel", "Nothing is posted for this order. Send the link or code instead.");
     // A packed order can still be flagged (checkFlaggable), so the flag is checked again here: a flagged order is not shipped and
@@ -500,6 +504,8 @@ export async function shipOrder(
   return result;
 }
 
+// An undone shipment leaves the order placed, but the item may already be with the buyer, so only staff may refund it.
+export const SENT_CANCEL_MESSAGE = "This order was sent once, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.";
 export const CLAIMED_CANCEL_MESSAGE = "Someone is already sourcing this order, so it can no longer be cancelled here. Ask the LOADOUT team in Slack.";
 
 // A builder cancels their own order while it is placed and nobody has claimed it. Stock goes back and the stored total is refunded as a positive ledger
@@ -533,6 +539,7 @@ async function cancelOrderOnce(orderId: string, personId: string): Promise<Resul
     if (!order) return no("not_found", "That order does not exist.");
     const verdict = checkCancel(order.status);
     if (!verdict.ok) return no("wrong_status", verdict.message);
+    if ((await tx.orderStatusEvent.count({ where: { orderId, status: UNFULFILLED_STATUS } })) > 0) return no("sent_before", SENT_CANCEL_MESSAGE);
     // A fulfiller sourcing it may already be buying it.
     if ((await tx.fulfillmentCommitment.count({ where: { orderId, doneAt: null } })) > 0) return no("claimed", CLAIMED_CANCEL_MESSAGE);
 
@@ -735,12 +742,13 @@ const ORDER_INCLUDE = {
 type BuyerOrder = Prisma.ShopOrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
 function buyerRow(row: BuyerOrder): OrderRow {
-  return orderRowFromDb({
+  const order = orderRowFromDb({
     ...row,
     lines: row.lines.map((line) => ({ itemId: line.itemId, option: line.option, quantity: line.quantity, unitOre: line.unitOre })),
     claimed: row.commitments.length > 0,
     noParcel: row.lines.length > 0 && row.lines.every((line) => line.item.delivery === "digital"),
   });
+  return row.events.some((event) => event.status === UNFULFILLED_STATUS) ? { ...order, sentBefore: true } : order;
 }
 
 export async function listOrdersFor(personId: string): Promise<OrderRow[]> {
@@ -819,6 +827,7 @@ export async function sendDelivery(
     if (!order) return no("not_found", "That order does not exist.");
     if (!canFulfilOwnOrder(actorId, order.personId, isOwner)) return no("own_order", OWN_ORDER_MESSAGE);
     if (!(await hasOpenClaim(tx, orderId, actorId))) return no("not_claimer", "Only the fulfiller who claimed this order can send it.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     if (!(await hasOnlyNoParcelLines(tx, orderId))) return no("needs_parcel", "This order has something to post. Ship it with a tracking number.");
     if (order.status !== "placed" && order.status !== "packed") return no("wrong_status", `This order is ${order.status}, so nothing can be sent for it.`);
     const events = await spendEvents(tx, orderId);
@@ -873,6 +882,7 @@ export async function markSentElsewhere(orderIds: readonly string[], actorId: st
       if (order.status !== "placed" && order.status !== "packed") return why(`already ${order.status}`);
       if (!(await hasOnlyNoParcelLines(tx, orderId))) return why("has something to post");
       if (await isFlagged(tx, orderId)) return why("flagged over budget");
+      if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return why("the buyer is banned");
       // The order row lock is the one a claim takes, so no claim can land after this check.
       const other = await tx.fulfillmentCommitment.findFirst({ where: { orderId, doneAt: null, fulfillerId: { not: actorId } }, select: { fulfiller: { select: { person: { select: { displayName: true } } } } } });
       if (other) return why(`claimed by ${other.fulfiller.person.displayName}`);
@@ -915,6 +925,7 @@ export async function replaceDelivery(orderId: string, actorId: string, input: {
     if (!order) return no("not_found", "That order does not exist.");
     if (order.personId === actorId) return no("own_order", OWN_ORDER_MESSAGE);
     if (order.status !== "delivered" || !(await hasOnlyNoParcelLines(tx, orderId))) return no("wrong_status", "Only a sent no-parcel order has a link or code to replace.");
+    if (await bannedSendBlocked(tx, "shop", orderId, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
     await tx.shopOrder.update({ where: { id: orderId }, data: { deliveryCode: sealed } });
     replacement = (await recordAudit(tx, { actorId, action: "shop.order.delivery_replaced", targetType: "ShopOrder", targetId: orderId, reason: reason.reason })).id;
     return { ok: true };
@@ -953,8 +964,7 @@ export async function unfulfilOrder(orderId: string, actorId: string, reason: un
 
     if (sent.shippedById) {
       const holder = await tx.person.findUnique({ where: { id: sent.shippedById }, select: { bannedAt: true } });
-      const granted = await tx.roleGrant.count({ where: { personId: sent.shippedById, role: "fulfiller" } });
-      if (holder && !holder.bannedAt && granted > 0) {
+      if (holder && !holder.bannedAt && (await holdsDeskRole(tx, sent.shippedById))) {
         await tx.fulfiller.upsert({ where: { personId: sent.shippedById }, create: { personId: sent.shippedById, addedById: actorId }, update: {} });
         await tx.fulfillmentCommitment.create({ data: { orderId, fulfillerId: sent.shippedById } });
       }

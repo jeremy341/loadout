@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
-import { Callout, DescriptionList, EmptyState, PageHeader, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Callout, DescriptionList, EmptyState, PageHeader, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
+import { airbridgeOn } from "@/lib/platform/airbridge";
 import { airbridgePreview } from "@/lib/platform/airbridge-preview";
+import { syncNow } from "./actions";
 import { databaseConfigured } from "@/lib/platform/db";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import "../desk.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Airbridge preview" };
+export const metadata = { title: "Airbridge" };
 
 const BACK = (
   <Link href="/fulfillment" className="hc-link fd-back">
@@ -16,10 +18,11 @@ const BACK = (
   </Link>
 );
 
-// Read-only diagnostics for fulfilment staff: what the database holds, with no action and no call to Airbridge.
-export default async function AirbridgePreviewPage() {
+// For fulfilment staff: what the last sync read. The one action asks for a sync now; nothing here changes an order or a payout.
+export default async function AirbridgePreviewPage({ searchParams }: { searchParams: Promise<{ sync?: string }> }) {
   await requirePage("fulfiller");
-  const header = <PageHeader title="Airbridge preview" description="Read-only. Nothing here changes eligibility, orders or payouts." />;
+  const { sync } = await searchParams;
+  const header = <PageHeader title="Airbridge" description="What the Unified Database approved. Nothing here changes eligibility, orders or payouts." />;
 
   if (!databaseConfigured()) {
     return (
@@ -32,19 +35,26 @@ export default async function AirbridgePreviewPage() {
   }
 
   const view = await airbridgePreview();
+  const on = airbridgeOn();
   return (
     <div className="fd-page">
       {BACK}
       {header}
       <Callout tone="info">
-        <strong>Not connected.</strong> {view.connection.message}
+        <strong>{on ? "Set up." : "Not connected."}</strong> {view.connection.message} {on ? "" : view.connection.detail}
       </Callout>
+      {sync === "failed" && <Callout tone="warning">That sync could not read anything, or one was already running. Older answers are kept.</Callout>}
+      {on && (
+        <form action={syncNow}>
+          <ActionButton variant="outline" size="sm" pendingLabel="Reading...">Sync now</ActionButton>
+        </form>
+      )}
 
       <section className="fd-panel" aria-labelledby="fd-air-sync-title">
         <h2 id="fd-air-sync-title" className="hc-heading text-base">Synchronisation</h2>
         <DescriptionList
           items={[
-            ["Airbridge", "Not connected"],
+            ["Airbridge", on ? "Set up" : "Not connected"],
             ["Stored records", view.total.toLocaleString("en-GB")],
             ["Never verified", view.unverified.toLocaleString("en-GB")],
             ["Last attempt", view.lastAttempt ? formatDateTime(view.lastAttempt) : "None recorded"],
@@ -56,7 +66,7 @@ export default async function AirbridgePreviewPage() {
         <h2 id="fd-air-rows-title" className="hc-heading text-base">Stored checks</h2>
         {view.rows.length === 0 ? (
           <EmptyState title="No Airbridge checks stored." icon="list">
-            Nothing writes them while Airbridge is not connected.
+            {on ? "Send an approved project to Airtable, then sync." : "Nothing is read while Airbridge is not connected."}
           </EmptyState>
         ) : (
           <>
@@ -79,7 +89,7 @@ export default async function AirbridgePreviewPage() {
                   </thead>
                   <tbody>
                     {view.rows.map((row) => (
-                      <tr key={row.projectNumber}>
+                      <tr key={row.recordId}>
                         <td className="tabular-nums">
                           {row.repository && /^https?:\/\//i.test(row.repository) ? (
                             <a href={row.repository} className="hc-link" target="_blank" rel="noopener noreferrer">{row.projectNumber}</a>

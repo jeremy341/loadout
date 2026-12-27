@@ -32,6 +32,7 @@ export function ReviewTabs({
   queueScope?: "software" | "hardware" | "both";
 }) {
   const pathname = usePathname();
+  const strip = useRef<HTMLElement>(null);
   const kind = useSearchParams().get("kind") === "hardware" ? "hardware" : "software";
   const pendingLabel = queues
     ? `${queues[kind]} ${kind} ships waiting for first review. ${queues.software + queues.hardware} across both queues`
@@ -43,6 +44,7 @@ export function ReviewTabs({
   const tabs: { href: string; label: string; count?: number; title?: string }[] = fraudOnly
     ? []
     : [
+        { href: "/review/my-desk", label: "My desk" },
         { href: "/review", label: "Needs review", count: queues ? queues[kind] : pending, title: pendingLabel },
         { href: "/review/reviewed", label: "Reviewed" },
       ];
@@ -63,17 +65,26 @@ export function ReviewTabs({
     tabs.push({ href: "/review/spot-check", label: "Spot check", count: spotCheckCount, title: spotCheckCount === undefined ? undefined : `${spotCheckCount} ships waiting for a final review in the queues you can open` });
   }
   if (isSuper) {
-    more.push({ href: "/review/log", label: "Reviewer log" });
-    more.push({ href: "/review/audit", label: "Audit notes" });
+    more.push({ href: "/review/log", label: "Review log" });
   }
   // The guidelines gate only fires once per guidelines version, so this is
   // the way back in for anyone who skipped or wants a refresher.
   if (!fraudOnly) more.push({ href: "/review/guidelines", label: "Guidelines" });
 
-  const active = activeTab(pathname, [...tabs, ...more].map((t) => t.href));
+  // The notes view is part of the Review log.
+  const active = activeTab(pathname?.replace(/\/review\/audit(?=\/|$)/, "/review/log") ?? null, [...tabs, ...more].map((t) => t.href));
+
+  // On a phone the strip is one scrolling row: bring the current tab into it, without moving the page.
+  useEffect(() => {
+    const nav = strip.current;
+    const current = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (!nav || !current) return;
+    const box = current.getBoundingClientRect();
+    nav.scrollLeft += box.left - nav.getBoundingClientRect().left - (nav.clientWidth - box.width) / 2;
+  }, [pathname]);
 
   return (
-    <nav className="hc-tabs hc-tabs-fill hc-tabs-wrap rv-review-tabs mb-6" aria-label="Review sections">
+    <nav ref={strip} className="hc-tabs hc-tabs-fill hc-tabs-wrap rv-review-tabs mb-6" aria-label="Review sections">
       <SlidingPill id="review-sections" selected=".hc-tab[aria-current]" />
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} className="hc-tab gap-2" aria-current={t.href === active ? "page" : undefined} title={t.title}>

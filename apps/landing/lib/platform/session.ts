@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db } from "./db";
+import { SESSION_COOKIE } from "./session-cookie";
 import { releaseExpiredBan } from "./moderation-data";
 import { LOCAL_OWNER_EMAILS, PREVIEW_ACCOUNTS, localTestAccountsEnabled } from "./local-accounts";
 import {
@@ -18,7 +19,7 @@ import { getPublicSuffix } from "tldts";
 import { isReviewHost } from "@/lib/reviewer/host";
 import { isSponsorViewer } from "./sponsor-login";
 
-export const SESSION_COOKIE = "loadout_session";
+export { SESSION_COOKIE };
 export const SESSION_DAYS = 30;
 export const PREVIEW_COOKIE = "loadout_preview_role";
 // The cookie of a staff impersonation (lib/platform/impersonation.ts). Separate from the staff member's own session cookie.

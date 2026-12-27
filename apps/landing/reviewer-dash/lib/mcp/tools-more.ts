@@ -6,10 +6,21 @@
 // pixels_* are ore_*. A tool asks for the role of the dashboard page that shows the same data, so some are stricter than Pixl's.
 import { REVIEWER_GRANT } from "@/lib/platform/food-grant";
 import { z } from "zod";
+import { builderLabel, handlesById } from "@/lib/platform/builder-label";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import { budgetCents, budgetOreOf, idleDays, approvedSpendCents } from "@/lib/platform/fulfilment-desk";
 import { checkLiveLink } from "@/lib/platform/link-check";
-import { changeOre, ORE_GRANT_MAX, ORE_REASON_MAX } from "@/lib/platform/ore-grant";
+import { changeOre, ORE_GRANT_MAX, ORE_REASON_MAX, undoOreChange } from "@/lib/platform/ore-grant";
+import { oreByKind, oreSeries, oreTotals, parseOreLog } from "@/lib/platform/ore-log";
+import { loadStallStats } from "@/lib/platform/program-stall-stats";
+import { loadWishlistStats } from "@/lib/platform/program-wishlist-stats";
+import { loadMyDesk } from "@/lib/platform/my-desk";
+import { ticketHealth } from "../ticketHealth";
+import { resolveTicketFromDash, ticketReply } from "../tickets";
+import { ticketActorId } from "../ticketActor";
+import { TICKET_TEXT_MAX } from "@/lib/platform/bot/tickets";
+import { commitOrder, unclaimOrder } from "@/lib/platform/fulfilment-data";
+import { claimCustomOrder, customOrderShortId, releaseCustomOrder } from "@/lib/platform/custom-fulfilment-data";
 import { levelForHours } from "@/lib/platform/progress";
 import { recordAudit } from "@/lib/platform/audit";
 import { isSlackId } from "@/lib/platform/bot/auth";
@@ -28,6 +39,7 @@ const DAY_MS = 86_400_000;
 const OPEN_ORDER = ["placed", "packed"];
 const MESSAGE_CAP = 20;
 const ORE_CAP = 10;
+const DESK_CAP = 50;
 const VERDICT_PAY: PayKind[] = ["first-pass-approve", "approve", "needs-changes", "ban"];
 // Orders where nothing is posted, as the Grants page counts them.
 const DIGITAL_ONLY = { some: {}, every: { item: { delivery: "digital" } } };
@@ -76,11 +88,10 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
   const q = z.string().trim().max(80).optional().describe("Text to match");
   const since = (now: number, n: number) => new Date(now - n * DAY_MS);
 
+  const label = (handle: string | null | undefined, id: string) => safeText(builderLabel(handle, id), 80);
   const names = async (ids: readonly (string | null | undefined)[]) => {
-    const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
-    const rows = wanted.length ? await db().person.findMany({ where: { id: { in: wanted } }, select: { id: true, displayName: true } }) : [];
-    const map = new Map(rows.map((row) => [row.id, safeText(row.displayName, 80)]));
-    return (id: string | null | undefined) => (id ? (map.get(id) ?? "staff") : null);
+    const handles = await handlesById(ids);
+    return (id: string | null | undefined) => (id ? label(handles.get(id), id) : null);
   };
   const tally = <T,>(rows: readonly T[], key: (row: T) => string) => {
     const out: Record<string, number> = {};
@@ -102,7 +113,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
     canReadReviewEvidence(access, { kind: kindOfTrack(p.track), status: reviewStatusOf(p.status) });
   const PROJECT_SELECT = { seq: true, title: true, status: true, track: true, approvedMinutes: true, submittedAt: true } as const;
   const personOr404 = async (id: string) => {
-    const person = await db().person.findUnique({ where: { id }, select: { id: true, displayName: true, handle: true, createdAt: true, bannedAt: true } });
+    const person = await db().person.findUnique({ where: { id }, select: { id: true, handle: true, createdAt: true, bannedAt: true } });
     if (!person) throw fail("No builder with an account has that id.");
     return person;
   };
@@ -131,7 +142,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       return { projects: rows.filter((p) => visible(access, p)).slice(0, a.limit ?? 30).map(projectLite) };
     });
 
-  tool("loadout_project", "One project", "reviewer", `One shipped project in your review scope by number: title, status, track, description, repo and demo links, hours and the maker's display name. ${UNTRUSTED}`,
+  tool("loadout_project", "One project", "reviewer", `One shipped project in your review scope by number: title, status, track, description, repo and demo links, hours and the maker's handle. ${UNTRUSTED}`,
     z.object({ number: seq }),
     async (a, access) => {
       const p = await db().project.findFirst({ where: { seq: a.number, ...shown }, select: { ...PROJECT_SELECT, description: true, repoUrl: true, demoUrl: true, ownerId: true } });
@@ -171,16 +182,16 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       };
     });
 
-  tool("loadout_player", "One builder", "owner", "One builder by exact id or handle: display name, join date, project counts, approved hours, last ship. No search by name.",
+  tool("loadout_player", "One builder", "owner", "One builder by exact id or handle: handle, join date, project counts, approved hours, last ship. No search by name.",
     z.object({ who: z.string().trim().min(2).max(40) }),
     async (a) => {
       const key = a.who.replace(/^@/, "");
-      const person = await db().person.findFirst({ where: { OR: [{ id: key }, { handle: key.toLowerCase() }] }, select: { id: true, displayName: true, createdAt: true } });
+      const person = await db().person.findFirst({ where: { OR: [{ id: key }, { handle: key.toLowerCase() }] }, select: { id: true, handle: true, createdAt: true } });
       if (!person) throw fail("No builder has that id or handle.");
       const projects = await db().project.findMany({ where: { ownerId: person.id, ...liveProject }, select: { status: true, approvedMinutes: true, submittedAt: true } });
       const last = projects.map((p) => p.submittedAt?.getTime() ?? 0).reduce((x, y) => Math.max(x, y), 0);
       return {
-        id: person.id, name: safeText(person.displayName, 80), joined_at: isoOrNull(person.createdAt), projects: tally(projects, (p) => p.status),
+        id: person.id, name: label(person.handle, person.id), joined_at: isoOrNull(person.createdAt), projects: tally(projects, (p) => p.status),
         approved_hours: Math.round(projects.reduce((n, p) => n + p.approvedMinutes, 0) / 6) / 10, last_ship_at: last ? new Date(last).toISOString() : null,
       };
     });
@@ -197,7 +208,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
         db().violation.groupBy({ by: ["kind"], where: { personId: person.id }, _count: { _all: true } }),
       ]);
       return {
-        id: person.id, name: safeText(person.displayName, 80), handle: safeText(person.handle, 40), joined_at: isoOrNull(person.createdAt), banned: Boolean(person.bannedAt), balance_ore: balance,
+        id: person.id, name: label(person.handle, person.id), handle: safeText(person.handle, 40), joined_at: isoOrNull(person.createdAt), banned: Boolean(person.bannedAt), balance_ore: balance,
         projects: projects.map(projectLite),
         ore: ledger.map((l) => ({ at: isoOrNull(l.createdAt), ore: l.amountOre, status: l.status, reason: safeText(l.reason, 160) })),
         bans: bans.map((b) => ({ at: isoOrNull(b.createdAt), lifted_at: isoOrNull(b.liftedAt), until: isoOrNull(b.expiresAt), reason: safeText(b.reason, 200) })),
@@ -235,16 +246,39 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       return { by_status: tally(orders, (o) => o.status), newest: orders.slice(0, 10).map((o) => ({ number: o.number, status: o.status, ore: o.totalOre, at: isoOrNull(o.createdAt) })) };
     });
 
-  tool("ore_ledger", "Ore transactions", "owner", "Recent Ore entries, newest first: amount, reason, status, project and builder name.",
+  tool("ore_ledger", "Ore transactions", "owner", "Recent Ore entries, newest first: amount, reason, status, project and builder handle.",
     z.object({ builderId: personId.optional(), days, limit }),
     async (a, _access, src) => {
       const rows = await db().ledgerEntry.findMany({
         where: { ...(a.builderId ? { personId: a.builderId } : {}), ...(a.days ? { createdAt: { gte: since(src.now(), a.days) } } : {}) },
-        orderBy: { createdAt: "desc" }, take: a.limit ?? 30, select: { createdAt: true, amountOre: true, status: true, kind: true, reason: true, personId: true, projectId: true },
+        orderBy: { createdAt: "desc" }, take: a.limit ?? 30, select: { id: true, createdAt: true, amountOre: true, status: true, kind: true, reason: true, personId: true, projectId: true },
       });
       const who = await names(rows.map((r) => r.personId));
-      return { entries: rows.map((r) => ({ at: isoOrNull(r.createdAt), builder: who(r.personId), builder_id: r.personId, ore: r.amountOre, status: r.status, kind: r.kind, reason: safeText(r.reason, 160) })) };
+      return { entries: rows.map((r) => ({ entry_id: r.id, at: isoOrNull(r.createdAt), builder: who(r.personId), builder_id: r.personId, ore: r.amountOre, status: r.status, kind: r.kind, reason: safeText(r.reason, 160) })) };
     });
+
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("UTC day, YYYY-MM-DD");
+  tool("ore_summary", "Ore given and spent", "owner", "Program Ore totals, confirmed Ore by kind, and given and spent over time (by day up to 31 days, else by week; the last 90 days with no start date).",
+    z.object({ from: date, to: date }),
+    async (a, _access, src) => {
+      const filters = parseOreLog({ from: a.from, to: a.to });
+      const [totals, byKind, series] = await Promise.all([oreTotals(), oreByKind(filters), oreSeries(filters, new Date(src.now()))]);
+      return { totals, by_kind: byKind.map((row) => ({ kind: row.kind, ore: row.amountOre })), series };
+    });
+
+  // ---- program ideas and desk health ----------------------------------------
+  tool("program_stalls", "Where projects stall", "owner", "Projects waiting 14 days or more (provisional) before shipping, after a change request, or approved with no order. Groups under 3 builders are withheld.",
+    none, async (_a, _access, src) => ({ ...(await loadStallStats(new Date(src.now()))) }));
+  tool("wishlist_demand", "Wishlist demand", "owner", "Shop items builders saved, how many could afford them, and how many ordered. Small groups are withheld.",
+    none, async (_a, _access, src) => ({ ...(await loadWishlistStats(new Date(src.now()))) }));
+  tool("my_review_desk", "My review desk", "reviewer", `Your claimed and held ships, resubmissions, the oldest ship in each queue, your review pay and the team's median wait. ${UNTRUSTED}`,
+    none, async (_a, access, src) => {
+      const desk = await loadMyDesk({ personId: access.session.personId, isOwner: access.isOwner, canSecondPass: access.canSecondPass, reviewQueues: access.reviewQueues }, new Date(src.now()));
+      const title = <S extends { title: string }>(ship: S) => ({ ...ship, title: safeText(ship.title, 160) });
+      return { mine: desk.mine.map(title), resubmitted: desk.resubmitted.map(title), oldest: desk.oldest.map(title), pay: desk.pay, median_wait_hours: desk.medianWaitHours };
+    }, { guidelines: true });
+  tool("help_desk_health", "Help desk health", "helper", "Reply and close times, unanswered tickets by age and busiest hours for the last 30 days. Bot and macro replies are not counted.",
+    none, async (_a, _access, src) => ({ ...(await ticketHealth(new Date(src.now()))) }));
 
   // ---- tickets and moderation -----------------------------------------------
   tool("ticket_search", "Search tickets", "helper", `Support tickets whose title or first message contains a text. ${UNTRUSTED}`,
@@ -517,11 +551,11 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
   tool("player_slack_id", "A builder's Slack id", "owner", "One builder's Slack user id, by builder id, one builder per call. The only tool that returns a Slack id; every use is recorded in the audit history. To message someone, prefer player_dm, which needs no Slack id.",
     z.object({ builderId: personId }),
     async (a, access) => {
-      const person = await db().person.findUnique({ where: { id: a.builderId }, select: { id: true, displayName: true, slackId: true } });
+      const person = await db().person.findUnique({ where: { id: a.builderId }, select: { id: true, handle: true, slackId: true } });
       if (!person) throw fail("No builder with an account has that id.");
       // Recorded before the id leaves; the id itself is never written to the log.
       await recordAudit(db(), { actorId: access.session.personId, action: "mcp.player_slack_id", targetType: "person", targetId: person.id, reason: "Read a builder's Slack id over MCP." });
-      return { id: person.id, name: safeText(person.displayName, 80), slack_id: isSlackId(person.slackId) ? person.slackId : null };
+      return { id: person.id, name: label(person.handle, person.id), slack_id: isSlackId(person.slackId) ? person.slackId : null };
     }, { auditTarget: (a) => `person:${(a as { builderId: string }).builderId}` });
 
   // ---- changes --------------------------------------------------------------
@@ -536,14 +570,112 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
         access, src, mode: `ore_${a.direction}`, personId: a.builderId, amount: a.amount, reason: a.reason, confirmToken: a.confirmToken, cap: ORE_CAP,
         preview: async () => {
           const person = await personOr404(a.builderId);
-          return { builder: safeText(person.displayName, 80), balance_ore: await balanceOf(person.id), change: a.direction === "give" ? a.amount : -a.amount, reason: a.reason };
+          return { builder: label(person.handle, person.id), balance_ore: await balanceOf(person.id), change: a.direction === "give" ? a.amount : -a.amount, reason: a.reason };
         },
         apply: async () => {
           const changed = await changeOre({ who: a.builderId, direction: a.direction, amount: String(a.amount), reason: a.reason }, access.session.personId);
-          return changed.ok ? { ok: true as const, message: safeText(changed.message, 160) } : changed;
+          return changed.ok ? { ok: true as const, message: a.direction === "give" ? `Gave ${a.amount} Ore.` : `Took ${a.amount} Ore.` } : changed;
         },
       }),
     { write: true, auditTarget: (a) => `person:${(a as { builderId: string }).builderId}` });
+
+  tool("ore_undo", "Undo a manual Ore change", "owner", `CHANGES DATA. Reverses one manual Ore change with an opposite entry; the builder is told. Take entry_id from ore_ledger. At most ${ORE_CAP} a day. ${twoStep}`,
+    z.object({ entryId: z.string().trim().regex(/^[A-Za-z0-9_-]{6,40}$/).describe("entry_id from ore_ledger"), reason: why, confirmToken }),
+    async (a, access, src) => {
+      const entry = await db().ledgerEntry.findUnique({ where: { id: a.entryId }, select: { personId: true, amountOre: true, reason: true, person: { select: { handle: true } } } });
+      if (!entry) throw fail("No entry has that id.");
+      return confirmed({
+        access, src, mode: "ore_undo", personId: entry.personId, amount: entry.amountOre, reason: `${a.reason}\n${a.entryId}`, confirmToken: a.confirmToken, cap: ORE_CAP,
+        preview: async () => ({ builder: label(entry.person.handle, entry.personId), balance_ore: await balanceOf(entry.personId), change: -entry.amountOre, undoes: safeText(entry.reason, 160), why: a.reason }),
+        apply: async () => {
+          const changed = await undoOreChange(a.entryId, access.session.personId);
+          if (!changed.ok) return changed;
+          await recordAudit(db(), { actorId: access.session.personId, action: "mcp.ore_undo", targetType: "person", targetId: entry.personId, reason: a.reason });
+          return { ok: true as const, message: "Undone." };
+        },
+      });
+    },
+    { write: true, auditTarget: (a) => `entry:${(a as { entryId: string }).entryId}` });
+
+  // ---- order handling and ticket replies: the same role and the same data rules as the pages ----------------------
+  const orderNumber = z.string().trim().min(3).max(43).describe("Order number, LO-... or CO-..., or the ref from orders_queue");
+  const findOrder = async (number: string) => {
+    const wanted = number.toUpperCase();
+    if (wanted.startsWith("CO-")) {
+      // CO-XXXXXX is the short number; orders_queue's ref is co-<full id>, and an id keeps its case.
+      const rest = number.slice(3);
+      const where = rest.length === 6 ? { id: { endsWith: rest, mode: "insensitive" as const } } : { id: rest };
+      const found = await db().customOrder.findMany({ where, select: { id: true, status: true, itemName: true }, take: 2 });
+      if (found.length !== 1) throw fail("No single Custom Order has that number.");
+      return { custom: true as const, id: found[0]!.id, number: `CO-${customOrderShortId(found[0]!.id)}`, status: found[0]!.status, items: safeText(found[0]!.itemName, 160) };
+    }
+    const order = await db().shopOrder.findUnique({ where: { number: wanted }, select: { id: true, status: true, lines: { select: { quantity: true, item: { select: { name: true } } } } } });
+    if (!order) throw fail("No order has that number.");
+    return { custom: false as const, id: order.id, number: wanted, status: order.status, items: safeText(order.lines.map((l) => `${l.quantity} x ${l.item.name}`).join(", "), 300) };
+  };
+  const claimStep = (mode: "order_claim" | "order_release") =>
+    async (a: { number: string; reason: string; confirmToken?: string }, access: AdminAccess, src: McpSources) => {
+      const order = await findOrder(a.number);
+      const actorId = access.session.personId;
+      return confirmed({
+        access, src, mode, personId: order.id, amount: 0, reason: `${a.reason}\n${order.number}`, confirmToken: a.confirmToken, cap: DESK_CAP,
+        preview: async () => ({ order: order.number, items: order.items, status: order.status, change: mode === "order_claim" ? "you claim it" : "the claim is released", why: a.reason }),
+        apply: async () => {
+          const lead = access.isOwner || access.isFulfilmentLead;
+          const done = order.custom
+            ? mode === "order_claim" ? await claimCustomOrder(order.id, actorId, access.isOwner) : await releaseCustomOrder(order.id, actorId, lead)
+            : mode === "order_claim" ? await commitOrder(order.id, actorId, access.isOwner, access.isFulfiller) : await unclaimOrder(order.id, actorId, lead);
+          if (!done.ok) return { ok: false as const, message: done.message };
+          await recordAudit(db(), { actorId, action: `mcp.${mode}`, targetType: order.custom ? "customOrder" : "order", targetId: order.id, reason: a.reason });
+          return { ok: true as const, order: order.number };
+        },
+      });
+    };
+  const orderInput = z.object({ number: orderNumber, reason: why, confirmToken });
+  tool("order_claim", "Claim an order", "fulfiller", `CHANGES DATA. Claims one order for you, as the Claim button does. At most ${DESK_CAP} a day. ${twoStep}`,
+    orderInput, claimStep("order_claim"), { write: true, auditTarget: (a) => `order:${(a as { number: string }).number}` });
+  tool("order_release", "Release an order claim", "fulfiller", `CHANGES DATA. Releases a claim so someone else can take the order. At most ${DESK_CAP} a day. ${twoStep}`,
+    orderInput, claimStep("order_release"), { write: true, auditTarget: (a) => `order:${(a as { number: string }).number}` });
+
+  const ticketId = z.string().trim().min(6).max(40).describe("ticket_id from tickets_open, or id from ticket_search");
+  const findTicket = async (id: string) => {
+    const ticket = await db().ticket.findFirst({ where: { OR: [{ id }, { messageTs: id }] }, select: { id: true, messageTs: true, title: true, text: true, status: true } });
+    if (!ticket) throw fail("No ticket has that id.");
+    return ticket;
+  };
+  const named = (ticket: { title: string | null; text: string }) => safeText(ticket.title ?? ticket.text, 160);
+
+  tool("ticket_reply", "Reply to a ticket", "helper", `CHANGES DATA. Posts your reply in the ticket's Slack thread through the bot, where a builder reads it. At most ${DESK_CAP} a day. ${twoStep} ${UNTRUSTED}`,
+    z.object({ ticketId, text: z.string().trim().min(2).max(TICKET_TEXT_MAX), confirmToken }),
+    async (a, access, src) => {
+      const ticket = await findTicket(a.ticketId);
+      return confirmed({
+        access, src, mode: "ticket_reply", personId: ticket.id, amount: 0, reason: a.text, confirmToken: a.confirmToken, cap: DESK_CAP,
+        preview: async () => ({ ticket: named(ticket), status: ticket.status, reply: a.text }),
+        apply: async () => {
+          await ticketReply(ticket.messageTs, a.text, { slackId: await ticketActorId(access.session), username: access.session.name });
+          await recordAudit(db(), { actorId: access.session.personId, action: "mcp.ticket_reply", targetType: "ticket", targetId: ticket.id, reason: "Reply posted over MCP" });
+          return { ok: true as const };
+        },
+      });
+    },
+    { write: true, auditTarget: (a) => `ticket:${(a as { ticketId: string }).ticketId}` });
+
+  tool("ticket_close", "Close a ticket", "helper", `CHANGES DATA. Marks one ticket resolved, as the Resolve button does. At most ${DESK_CAP} a day. ${twoStep} ${UNTRUSTED}`,
+    z.object({ ticketId, confirmToken }),
+    async (a, access, src) => {
+      const ticket = await findTicket(a.ticketId);
+      return confirmed({
+        access, src, mode: "ticket_close", personId: ticket.id, amount: 0, reason: "resolve", confirmToken: a.confirmToken, cap: DESK_CAP,
+        preview: async () => ({ ticket: named(ticket), status: ticket.status, change: "closed" }),
+        apply: async () => {
+          if (ticket.status !== "open") return { ok: false as const, message: "That ticket is already closed." };
+          const done = await resolveTicketFromDash(ticket.messageTs, { slackId: await ticketActorId(access.session), username: access.session.name });
+          return done.ok ? { ok: true as const } : { ok: false as const, message: safeText(done.error, 160) };
+        },
+      });
+    },
+    { write: true, auditTarget: (a) => `ticket:${(a as { ticketId: string }).ticketId}` });
 
   const message = { builderId: personId, title: z.string().trim().min(3).max(80), body: z.string().trim().min(5).max(500), reason: why, confirmToken };
   const send = (kind: "player_notify" | "player_dm") =>
@@ -551,7 +683,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       const actorId = access.session.personId;
       return confirmed({
         access, src, mode: kind, personId: a.builderId, amount: 0, reason: `${a.reason}\n${a.title}\n${a.body}`, confirmToken: a.confirmToken, cap: MESSAGE_CAP,
-        preview: async () => ({ to: safeText((await personOr404(a.builderId)).displayName, 80), title: a.title, body: a.body, by: kind === "player_dm" ? "Slack DM only" : "in-app notice and Slack DM" }),
+        preview: async () => ({ to: label((await personOr404(a.builderId)).handle, a.builderId), title: a.title, body: a.body, by: kind === "player_dm" ? "Slack DM only" : "in-app notice and Slack DM" }),
         apply: async () => {
           const sent = kind === "player_notify"
             ? await sendStaffMessage({ actorId, recipients: [a.builderId], title: a.title, body: a.body })

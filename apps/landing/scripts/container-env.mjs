@@ -35,8 +35,33 @@ export function envProblems(env, built = {}) {
   return problems;
 }
 
-/** Settings the site starts without, but which leave a feature off in a way that is easy to miss. */
+const CALLBACK_PATH = "/api/auth/hackclub/callback";
+
+// The review site's own callback: https, on a host listed in LOADOUT_REVIEW_HOST (lib/platform/hca.ts reviewHcaConfig).
+function reviewCallbackFits(value, hosts) {
+  try {
+    const url = new URL(value);
+    const allowed = (hosts ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
+    return url.protocol === "https:" && url.pathname === CALLBACK_PATH && !url.search && !url.hash && !url.username && !url.password && allowed.includes(url.host);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Settings the site starts without, but which leave a feature off in a way that is easy to miss. Warnings, not problems, so a server
+ * that runs today keeps deploying. Names only, never values.
+ * @param {Record<string, string | undefined>} env
+ */
 export function envWarnings(env) {
+  const warnings = [];
   // In production lib/platform/hca.ts offers sign-in only when the scopes are written out.
-  return env.HCA_SCOPES?.trim() ? [] : ["HCA_SCOPES is not set; Hack Club Auth sign-in stays unavailable"];
+  if (!env.HCA_SCOPES?.trim()) warnings.push("HCA_SCOPES is not set; Hack Club Auth sign-in stays unavailable");
+  // Owners come from this list alone (lib/reviewer/access.ts).
+  if (!(env.LOADOUT_OWNER_EMAILS ?? "").includes("@")) warnings.push("LOADOUT_OWNER_EMAILS names no address; nobody is an owner, so no staff role can be given");
+  const review = env.HCA_REVIEW_REDIRECT_URI?.trim();
+  if (review && !reviewCallbackFits(review, env.LOADOUT_REVIEW_HOST)) {
+    warnings.push(`HCA_REVIEW_REDIRECT_URI must be an https ${CALLBACK_PATH} address on the LOADOUT_REVIEW_HOST host; staff cannot sign in on the review site with it`);
+  }
+  return warnings;
 }

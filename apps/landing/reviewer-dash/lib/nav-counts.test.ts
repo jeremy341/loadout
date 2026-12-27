@@ -9,8 +9,9 @@ const { navCountsSafe } = await import("./nav-counts");
 
 const access = { isOwner: true, isReviewer: true, reviewQueues: "both" } as AdminAccess;
 // The waiting counts are passed in, so this file reads no database for them.
-const none = { quotes: async () => 0, reports: async () => 0, bans: async () => 0, tickets: async () => 0, forms: async () => 0 };
-const some = { quotes: async () => 0, reports: async () => 2, bans: async () => 1, tickets: async () => 4, forms: async () => 3 };
+const noWork = { ships: async () => 0, spot: async () => 0, orders: async () => 0, mine: async () => 0 };
+const none = { ...noWork, quotes: async () => 0, reports: async () => 0, bans: async () => 0, tickets: async () => 0, forms: async () => 0 };
+const some = { ...noWork, quotes: async () => 0, reports: async () => 2, bans: async () => 1, tickets: async () => 4, forms: async () => 3 };
 
 describe("reviewer nav counts", () => {
   let logged: ReturnType<typeof spyOn<Console, "error">>;
@@ -44,7 +45,7 @@ describe("reviewer nav counts", () => {
     const owner = await navCountsSafe(access, some);
     expect(owner.counts["/reports"]).toBe(3);
     expect(owner.labels["/reports"]).toBe("2 open reports and 1 proposed ban");
-    expect([owner.counts["/tickets"], owner.counts["/events"]]).toEqual([4, 3]);
+    expect([owner.counts["/tickets"], owner.counts["/forms"]]).toEqual([4, 3]);
 
     const moderator = await navCountsSafe({ isModerator: true } as AdminAccess, some);
     expect(moderator.counts).toEqual({ "/reports": 3 });

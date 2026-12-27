@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CHORD_MS, hasModifier, isLiveChord, reachableRows, resolveKey } from "./shortcutKeys";
+import { CHORD_MS, hasModifier, isLiveChord, nextRowIndex, reachableRows, resolveKey } from "./shortcutKeys";
 
 const hrefs = new Set(["/", "/review"]);
 
@@ -17,6 +17,15 @@ describe("resolveKey", () => {
     expect(resolveKey("p", false, true, hrefs)).toEqual({ type: "none" });
     expect(resolveKey("/", false, true, hrefs)).toEqual({ type: "none" });
   });
+});
+
+test("j and k move through rows, unless a chord or shift is in play", () => {
+  expect(resolveKey("j", false, false, hrefs)).toEqual({ type: "row", step: 1 });
+  expect(resolveKey("k", false, false, hrefs)).toEqual({ type: "row", step: -1 });
+  expect(resolveKey("J", true, false, hrefs)).toEqual({ type: "none" });
+  expect(resolveKey("j", false, true, hrefs)).toEqual({ type: "none" });
+  expect(resolveKey("Enter", false, false, hrefs)).toEqual({ type: "none" });
+  expect([nextRowIndex(-1, -1, 3), nextRowIndex(0, 1, 3), nextRowIndex(2, 1, 3), nextRowIndex(0, -1, 3)]).toEqual([0, 1, 2, 0]);
 });
 
 describe("isLiveChord", () => {

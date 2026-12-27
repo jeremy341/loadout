@@ -16,6 +16,7 @@ describe.skipIf(!HAS_DB)("the Airbridge preview against the database", () => {
   test("reports not connected, counts what is stored and lists never verified records first", async () => {
     const before = await airbridgePreview();
     const row = (projectNumber: number, day: number, verified: boolean) => ({
+      recordId: `test-${projectNumber}`,
       projectNumber,
       unifiedId: `test-${projectNumber}`,
       program: "test",

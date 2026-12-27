@@ -25,7 +25,7 @@ async function isStaff(personId: string): Promise<boolean> {
 }
 
 // Asked before anything is written, so a visitor who isn't staff leaves no account behind.
-async function mayBeStaff(identity: { id: string; email: string | null; verificationStatus: string }): Promise<boolean> {
+async function mayBeStaff(identity: { id: string; email: string | null; verificationStatus: string | null }): Promise<boolean> {
   const rows = await db().person.findMany({
     where: { OR: [{ hcaId: identity.id }, ...(identity.email ? [{ email: identity.email }] : [])] },
     select: { id: true },

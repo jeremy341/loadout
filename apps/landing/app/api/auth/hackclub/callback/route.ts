@@ -24,6 +24,18 @@ async function isStaff(personId: string): Promise<boolean> {
   return resolvePersonAccess({ id: person.id, email: person.email, roles: person.roles.map((g) => g.role) }, ownerEmails(), secondPassEmails()) !== null;
 }
 
+// Asked before anything is written, so a visitor who isn't staff leaves no account behind.
+async function mayBeStaff(identity: { id: string; email: string | null; verificationStatus: string }): Promise<boolean> {
+  const rows = await db().person.findMany({
+    where: { OR: [{ hcaId: identity.id }, ...(identity.email ? [{ email: identity.email }] : [])] },
+    select: { id: true },
+  });
+  for (const row of rows) if (await isStaff(row.id)) return true;
+  // Someone with no account yet can only be staff by an email on the owner or second-pass lists, which must be verified.
+  if (rows.length || !identity.email || identity.verificationStatus !== "verified") return false;
+  return resolvePersonAccess({ id: "", email: identity.email, roles: [] }, ownerEmails(), secondPassEmails()) !== null;
+}
+
 function cookieFrom(request: Request, wanted: string): string | null {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
@@ -90,6 +102,7 @@ async function completeCallback(request: Request, config: NonNullable<ReturnType
   if ("error" in token) return fail(token.error);
   const fetched = await fetchIdentity(config, token.accessToken);
   if ("error" in fetched) return fail(fetched.error);
+  if (review && !(await mayBeStaff(fetched.identity))) return fail("not_staff");
   const bound = await bindIdentity(fetched.identity);
   if ("error" in bound) return fail(bound.error);
   // As Pixl's dashboard: only the staff team gets a session on the review site.

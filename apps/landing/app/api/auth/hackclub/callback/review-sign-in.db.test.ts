@@ -48,6 +48,7 @@ describe.skipIf(!process.env.DATABASE_URL)("review sign-in", () => {
     const response = await signIn();
     expect(response.headers.get("location")).toBe(`http://${REVIEW}/login?error=not_staff`);
     expect(response.headers.get("set-cookie") ?? "").not.toContain("loadout_session=");
+    expect(await db().person.count({ where: { email: `${who}@example.org` } })).toBe(0);
   });
 
   test("staff land on the review site with a cookie that stays on that host", async () => {

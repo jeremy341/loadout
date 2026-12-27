@@ -24,7 +24,7 @@ This is a draft rule, and it is not switched on yet. When it is, sign-in asks Ha
 
 ## Project records sent to Hack Club {#records}
 
-This is a draft rule, and it is not switched on yet. When a project is finally approved, LOADOUT sends one record for each person on it to a table in Airtable that the program's organisers check, and they forward it to Hack Club's shared program database. Your record holds your legal name, email, birth date and address where LOADOUT has them, your newly approved hours, the project's links and description, its team's display names, the reviewer's notes on the approval and links to your tracked work.
+This is a draft rule, and it is not switched on yet. When a project is finally approved, LOADOUT sends one record for each person on it to a table in Airtable that the program's organisers check, and they forward it to Hack Club's shared program database. Your record holds your legal name, email, birth date and address where LOADOUT has them, your newly approved hours, the project's links and description, its team's handles, the reviewer's notes on the approval and links to your tracked work.
 
 Your download includes your legal name, birth date, address and when a record was sent. A download made with an [API key](/docs/api) leaves out the name, birth date and address. Deleting your account removes what LOADOUT holds and deletes your rows in that Airtable table. A record already forwarded to the shared database has to be removed there: ask the team.
 
@@ -43,6 +43,8 @@ You can ask to delete your account at any time. Type your handle to confirm, or 
 1. **A waiting period starts.** It lasts 14 days. Settings shows the date your account will be deleted. Until then nothing is removed, and you can cancel.
 2. **Your API keys stop working straight away.** See [API keys](/docs/api).
 3. **On that date, deletion runs.** A scheduled job carries it out, and the team switches that job on. Until it's on, a request waits and nothing is removed. Deleted data can't be brought back.
+
+This is a draft rule: deleted data can stay for a while in database backups, where the copies taken before an update are limited to the newest 7, and each new one removes any older than 30 days.
 
 ### What is removed {#removed}
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useMotionPreference } from "../motion-preference";
+import { setText } from "./set-text";
 
 // A one-line terminal under the hero buttons that types the worked example from How it works: approved hours, Ore, and the
 // planned prize that Ore would buy. The untyped rest of the line stays in the layout (hidden, not removed), so typing never
@@ -31,8 +32,8 @@ export function HeroTerminal({ text, spoken }: { text: string; spoken: string })
     let count = 0;
     let timer = 0;
     const show = () => {
-      typedPart.textContent = text.slice(0, count);
-      restPart.textContent = text.slice(count);
+      setText(typedPart, text.slice(0, count));
+      setText(restPart, text.slice(count));
       if (count >= text.length) caretPart.dataset.done = "";
     };
     const type = () => {

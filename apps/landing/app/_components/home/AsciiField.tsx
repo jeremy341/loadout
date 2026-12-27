@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useDisplayPreferences } from "../display-preferences";
 import { useMotionPreference } from "../motion-preference";
 import { createSolid, type Solid, type SolidShape } from "./ascii-solid";
+import { setText } from "./set-text";
 
 // Decorative ASCII drawing with a cursor "flashlight", as on the Stasis homepage:
 // a faint base layer plus a brighter copy revealed by a radial mask that follows the pointer.
@@ -37,8 +38,8 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
     let angle = 0.6;
     let last = 0;
     const show = (text: string) => {
-      if (baseRef.current) baseRef.current.textContent = text;
-      if (litRef.current && field.dataset.lit !== undefined) litRef.current.textContent = text;
+      if (baseRef.current) setText(baseRef.current, text);
+      if (litRef.current && field.dataset.lit !== undefined) setText(litRef.current, text);
     };
     const tick = (now: number) => {
       frameId = 0;
@@ -95,7 +96,7 @@ export function AsciiField({ html, side = "right", top, solid }: { html: string;
     // The copy skips updates while it is dark, so it catches up with the base before it lights.
     const light = () => {
       if (field.dataset.lit !== undefined) return;
-      if (baseRef.current && litRef.current) litRef.current.textContent = baseRef.current.textContent;
+      if (baseRef.current && litRef.current) setText(litRef.current, baseRef.current.textContent ?? "");
       field.dataset.lit = "";
     };
     const onPointerMove = (event: PointerEvent) => {

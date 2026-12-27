@@ -2,6 +2,7 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import Link from "next/link";
 import { QueueFilters } from "./QueueFilters";
+import { FilterMenu, FilterOptions } from "../../fulfillment/FilterPanel";
 import { QueuePagination } from "./QueuePagination";
 import { findQueueRows, paginate, queryValue, reviewHref, type Query } from "./queue-view";
 import { integrityRows } from "@/reviewer-dash/lib/integrity";
@@ -10,6 +11,7 @@ import { canSeeBuilderPII } from "@/reviewer-dash/lib/reviewAccess";
 import { countPendingByKind, listShippedProjects, listReviewAudits, openableProjectIds } from "@/reviewer-dash/lib/db";
 import { isReviewVerdict } from "@/reviewer-dash/lib/reviewStats";
 import { slackHandles, warmSlackHandles } from "@/reviewer-dash/lib/slack";
+import { realCollaborators, isRealId } from "@/reviewer-dash/lib/real";
 import { ReviewTable } from "@/reviewer-dash/app/_components/ReviewTable";
 import { erasureDays } from "@/reviewer-dash/app/_components/ErasureNotice";
 import {
@@ -31,7 +33,6 @@ import {
   Card,
   CountBadge,
   Muted,
-  NativeSelect,
   Table,
   TextLink,
   formatDateTime,
@@ -90,8 +91,16 @@ export default async function ReviewListPage({
   // holding a claim, so the "is reviewing" tag can name them.
   const handleIds = (list: typeof slice) =>
     list.flatMap((p) => [p.users?.slack_id, p.claimedBy, assigneeOf(p) || null]);
-  const handles = await slackHandles(handleIds(slice), { maxWaitMs: HANDLE_WAIT_MS });
+  const [handles, collaborators, erasure] = await Promise.all([
+    slackHandles(handleIds(slice), { maxWaitMs: HANDLE_WAIT_MS }),
+    realCollaborators(slice.map((p) => Number(p.id)).filter(isRealId)),
+    erasureDays(slice, access.session.personId),
+  ]);
   warmSlackHandles(handleIds(matching.slice(page * size, (page + 1) * size)));
+  const teamSizes: Record<number, number> = {};
+  for (const row of collaborators) {
+    if (row.status === "accepted") teamSizes[row.project_id] = (teamSizes[row.project_id] ?? 1) + 1;
+  }
   // Rows this viewer can't open: reserved for another reviewer. Owners get none.
   const locks: Record<number, QueueLock> = {};
   for (const p of slice) {
@@ -129,12 +138,13 @@ export default async function ReviewListPage({
                 ))}
               </nav>
             ) : <strong>{kind === "hardware" ? "Hardware queue" : "Software queue"}</strong>}
-            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview}>
+            <QueueFilters path="/review" search={search} sort={sort} flags={flagged} canSeeFlags={access.canFraudReview} menus={
+              <FilterMenu key={`${kind}|${typeFilter}`} label="Project type" summary={types.find((filter) => filter.id === typeFilter)?.label ?? "All types"}>
+                <FilterOptions name="type" options={types.map((filter) => ({ key: filter.id, label: `${filter.label} (${filter.count})` }))} selected={[typeFilter]} />
+              </FilterMenu>
+            }>
               <input type="hidden" name="kind" value={kind} />
               <input type="hidden" name="size" value={size} />
-              <NativeSelect name="type" defaultValue={typeFilter} key={typeFilter} aria-label="Project type">
-                {types.map((filter) => <option key={filter.id} value={filter.id}>{filter.label} ({filter.count})</option>)}
-              </NativeSelect>
             </QueueFilters>
             <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
               <Muted className="text-sm">{total.toLocaleString()} of {rowsAll.length.toLocaleString()} ships</Muted>
@@ -143,9 +153,10 @@ export default async function ReviewListPage({
           </div>
           <ReviewTable makerLinks={access.isOwner}
             rows={slice}
+            teamSizes={teamSizes}
             handles={handles}
             locks={locks}
-            erasure={await erasureDays(slice, access.session.personId)}
+            erasure={erasure}
             flaggedIds={slice.map((row) => Number(row.id)).filter((id) => flaggedIds.has(id))}
             emptyLabel={search || flagged || typeFilter !== "all"
               ? "No ships match these filters."

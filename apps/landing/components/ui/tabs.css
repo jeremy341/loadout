@@ -167,12 +167,17 @@
   border-top: 3px solid var(--pf-paper-title);
   background: var(--pf-paper);
 }
-.pf .ui-tab-slide[data-ready="true"] { transition: transform 260ms var(--pf-ease), width 260ms var(--pf-ease); }
+.pf .ui-tab-slide[data-ready="true"] { transition: transform var(--pf-dur-slide) var(--pf-ease), width var(--pf-dur-slide) var(--pf-ease); }
 @media not (forced-colors: active) {
   .pf .ui-tabs-list[data-pill="on"] > .ui-tab-slide { visibility: visible; }
   .pf .ui-tabs-list[data-pill="on"] .ui-tab { position: relative; }
   .pf .ui-tabs .ui-tabs-list[data-pill="on"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) { border-color: transparent; background: transparent; }
   .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tabs-list[data-pill="on"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) { border-color: transparent; background: transparent; }
+}
+/* A pressed tab gives a little; the colour fade above is kept. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab { transition: background-color var(--pf-dur-fast) var(--pf-ease), color var(--pf-dur-fast) var(--pf-ease), transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:active { transform: scale(0.97); }
 }
 @media (prefers-reduced-motion: reduce) { .pf .ui-tab-slide[data-ready="true"] { transition: none; } }
 html[data-motion-paused="true"] .pf .ui-tab-slide { transition: none; }

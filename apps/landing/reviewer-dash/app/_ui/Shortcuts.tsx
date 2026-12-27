@@ -84,7 +84,7 @@ export default function Shortcuts({ nav }: { nav: NavModel }) {
           />
           <span>Single-key shortcuts on. Turn off if they get in the way. Ctrl or Cmd+K always works.</span>
         </label>
-        <p className="hc-caption text-xs">Shortcuts never fire while you are typing in a field. Every action also has a button on the page.</p>
+        <p className="hc-caption text-xs">Single-key shortcuts never fire while you are typing in a field. Every action also has a button on the page.</p>
       </div>
     </dialog>
   );

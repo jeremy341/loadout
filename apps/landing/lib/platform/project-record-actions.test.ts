@@ -12,7 +12,7 @@ const dbFake = {
   project: {
     findFirst: mock(async () => ({
       id: "p1", status: "draft", description: null, track: "Tools", repoUrl: "https://github.com/example/tool",
-      demoUrl: null, isUpdate: false, resubmitCount: 0, approvedMinutes: 0, firstShippedAt: null,
+      demoUrl: "https://tool.example.dev/demo", isUpdate: false, resubmitCount: 0, approvedMinutes: 0, firstShippedAt: null,
     })),
     updateMany: mock(async (args: { where: { status?: { in?: string[] } }; data: Record<string, unknown> }) => {
       writes.push("project.updateMany");
@@ -67,22 +67,15 @@ beforeEach(() => {
 
 describe("project record settings save", () => {
   it("refuses an over-long Capability Statement before any write", async () => {
-    const result = await updateProject(IDLE, form({ ...settingsBase, capabilityStatement: "x".repeat(501), researchModePresent: "1" }));
+    const result = await updateProject(IDLE, form({ ...settingsBase, capabilityStatement: "x".repeat(501) }));
 
     expect(result).toMatchObject({ status: "error", field: "capabilityStatement" });
     expect(writes).toEqual([]);
   });
 
-  it("refuses a malformed Research Mode value before any write", async () => {
-    const result = await updateProject(IDLE, form({ ...settingsBase, researchModePresent: "1", researchMode: "maybe" }));
-
-    expect(result).toMatchObject({ status: "error", field: "researchMode" });
-    expect(writes).toEqual([]);
-  });
-
   it("saves nothing when the project is submitted between the status read and the write", async () => {
     statusAtWrite = "submitted";
-    const result = await updateProject(IDLE, form({ ...settingsBase, capabilityStatement: "Late edit.", researchModePresent: "1" }));
+    const result = await updateProject(IDLE, form({ ...settingsBase, capabilityStatement: "Late edit." }));
 
     expect(result.status).toBe("error");
     expect(lastUpdate).toBeNull();
@@ -93,8 +86,6 @@ describe("project record settings save", () => {
       ...settingsBase,
       capabilityStatement: "  Compiles traces into a runtime.  ",
       openSourceLicense: "  MIT  ",
-      researchModePresent: "1",
-      researchMode: "on",
     }));
 
     expect(result.status).toBe("saved");
@@ -103,7 +94,6 @@ describe("project record settings save", () => {
       title: "A project",
       capabilityStatement: "Compiles traces into a runtime.",
       openSourceLicense: "MIT",
-      researchMode: true,
     });
   });
 });

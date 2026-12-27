@@ -1,0 +1,68 @@
+/* The staff settings page only (.ulpi/design/staff-settings-compact.md). Tokens are the staff area's own (reviewer-dash/app/_ui). */
+
+.st-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.st-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: var(--hair) solid var(--border);
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.st-theme:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.st-theme:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.st-theme[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+/* --p-bg and --p-surface come from THEME_INFO previews; "System" shows both halves. */
+.st-swatch {
+  width: 10px;
+  height: 10px;
+  border: var(--hair) solid var(--control-border);
+  border-radius: 50%;
+  background: var(--p-bg);
+}
+
+.st-swatch[data-split] {
+  background: linear-gradient(90deg, var(--p-bg) 50%, var(--p-surface) 50%);
+}
+
+/* Clears the sticky top bar when a deep link scrolls here. */
+.st-anchor {
+  scroll-margin-top: 80px;
+}
+
+/* Short fields (shortcut, name) stay short. */
+.st-macros .hc-input {
+  max-width: 18rem;
+}
+
+.st-flag {
+  padding: var(--s-3) 0;
+  border-top: var(--hair) solid var(--border);
+}
+
+.st-flag:last-child {
+  padding-bottom: 0;
+}

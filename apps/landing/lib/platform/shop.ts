@@ -26,6 +26,9 @@ export type ShopItem = {
   stock?: number | null;
   offShelf?: boolean;
   personal?: boolean;
+  // The Reviewer Food Grant (food-grant.ts): only for reviewers who earned it, and never discounted. grantsLeft is set on a buyer's read.
+  reviewerGrant?: boolean;
+  grantsLeft?: number;
   // Shows under "Recently added". Set it on new entries and clear it when they stop being news.
   isNew?: boolean;
   // A level needed in one track before the item can be bought. Only the oscilloscope and the RX 9060 XT have one, and both are
@@ -186,6 +189,7 @@ export type ShopPrice = { base: number; track: Track | null; percent: number; sa
 export function priceFor(item: ShopItem, approved: TrackHours, salePercent = 0): ShopPrice {
   let track: Track | null = null;
   let level = 0;
+  if (item.reviewerGrant) return { base: item.baseOre, track, percent: 0, sale: 0, final: item.baseOre };
   for (const related of item.tracks) {
     const earned = shownDiscount(discountForHours(approved[related]));
     if (earned > level) {

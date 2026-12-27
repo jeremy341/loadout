@@ -25,7 +25,7 @@ export default async function ReviewErasurePage() {
   return (
     <div className="flex flex-col gap-6">
       <ReviewSettingsHeader active="erasure" description="Remove one person's data. Shown on a sample handle." />
-      <DataNote kind="sample">This erasure plan is a preview. Erasing an account is not available yet, so no account data is removed.</DataNote>
+      <DataNote kind="sample">This plan is a preview and nothing here removes anything. Builders ask for deletion from their own Settings.</DataNote>
       <Card padding="flush">
         <CardHeader title={`What removing @${ERASURE_SAMPLE_HANDLE} takes away`} icon="private" count={plan.length} />
         <div className="stk">

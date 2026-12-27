@@ -57,7 +57,7 @@ describe("no duplicates", () => {
   test("the team log is shown on one page only, and Reviewers links to it", () => {
     const users = walk(join(APP, DESK)).filter((file) => read(file).includes("<TeamLog"));
     expect(users).toEqual([`${DESK}/admins/page.tsx`]);
-    expect(read(`${DESK}/reviewers/page.tsx`)).toContain('href="/admins#team-log"');
+    expect(read(`${DESK}/reviewers/page.tsx`)).toContain('href="/admins?tab=log"');
     expect(read(`${DESK}/admins/page.tsx`)).toContain('id="team-log"');
   });
 
@@ -117,7 +117,7 @@ describe("the gates the people files keep", () => {
       expect(reviewer, label).toContain(label);
     }
     expect(admins).not.toContain("Edit submission<");
-    for (const title of ["Owners", "Reviewers", "Integrity reviewers", "Helpers", "Fulfillers"]) expect(admins, title).toContain(`title="${title}"`);
+    for (const title of ["Owners", "Reviewers", "Integrity reviewers", "Helpers", "Fulfillers", "Moderators", "Fulfilment leads"]) expect(admins, title).toContain(`label: "${title}"`);
   });
 
   test("Act as this builder is owner-only on the page and keeps the documented owner-or-admin gate in the action", () => {

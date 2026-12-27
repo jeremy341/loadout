@@ -12,7 +12,7 @@ import { databaseConfigured } from "@/lib/platform/db";
 import { PREVIEW_COOKIE, readViewer, viewAsRoleKey } from "@/lib/platform/session";
 import { PREVIEW_ACCOUNTS, localTestAccountsEnabled } from "@/lib/platform/local-accounts";
 import { isReviewHost } from "@/lib/reviewer/host";
-import { getAccess } from "@/reviewer-dash/lib/guard";
+import { can, getAccess } from "@/reviewer-dash/lib/guard";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/sample/availability";
 import { getStaffSettings } from "@/reviewer-dash/lib/db";
 import { navCountsSafe } from "@/reviewer-dash/lib/nav-counts";
@@ -26,6 +26,7 @@ import NavPending from "@/reviewer-dash/app/_ui/NavPending";
 import ThemeBridge from "@/reviewer-dash/app/_ui/ThemeBridge";
 import ViewAs from "@/reviewer-dash/app/_ui/ViewAs";
 import VerdictNotice from "@/reviewer-dash/app/_ui/VerdictNotice";
+import { SampleRowsProvider } from "@/reviewer-dash/app/_ui/DataScopeNote";
 import SampleDataInfo from "@/reviewer-dash/app/_ui/SampleDataInfo";
 import { buildNav } from "@/reviewer-dash/app/_ui/nav";
 import { Icon, Mono } from "@/reviewer-dash/app/_ui/ui";
@@ -91,7 +92,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
             </Link>
             {!sidebar && <TopNav nav={nav} counts={counts} countLabels={labels} />}
             <div className="rv-topbar-search">
-              <CommandPalette nav={nav} confetti={settings.confetti} sound={settings.sound} />
+              <CommandPalette nav={nav} scope={access.isOwner ? "owner" : can(access, "fulfiller") ? (access.isReviewer ? "reviewer-fulfiller" : "fulfiller") : access.isReviewer ? "reviewer" : "pages"} confetti={settings.confetti} sound={settings.sound} />
             </div>
             {/* Beside the search, not inside the end cluster: on a phone it shares the search row, so the cluster keeps its width. */}
             {viewAs && (
@@ -112,7 +113,7 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
               </span>
               {/* The page note and this control explain the reviewer sample-preview boundary. */}
               {reviewerSamplesOn() && <SampleDataInfo />}
-              <ThemeToggle />
+              <ThemeToggle key={settings.theme} settings={settings} />
               <Link href="/settings" className="hc-btn hc-btn-ghost hc-btn-sm hc-btn-icon" title="Settings" aria-label="Settings">
                 <Icon glyph="settings" size={20} />
               </Link>
@@ -129,12 +130,12 @@ export default async function ReviewerLayout({ children }: { children: React.Rea
           <div className="rv-body">
             <Sidebar nav={nav} counts={counts} countLabels={labels} />
             <main id="main" tabIndex={-1} className="hc-main rv-main rv-page">
-              <HubNavProvider nav={nav}>{children}</HubNavProvider>
+              <HubNavProvider nav={nav}><SampleRowsProvider on={reviewerSamplesOn()}>{children}</SampleRowsProvider></HubNavProvider>
             </main>
           </div>
         ) : (
           <main id="main" tabIndex={-1} className="hc-main rv-main rv-page">
-            <HubNavProvider nav={nav}>{children}</HubNavProvider>
+            <HubNavProvider nav={nav}><SampleRowsProvider on={reviewerSamplesOn()}>{children}</SampleRowsProvider></HubNavProvider>
           </main>
         )}
         </RailProvider>

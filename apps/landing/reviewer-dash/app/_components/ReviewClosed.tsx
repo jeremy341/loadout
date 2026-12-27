@@ -14,6 +14,7 @@ export function ReviewClosed({
   isReviewer,
   isFinalStage,
   ownProposal = false,
+  ownPass = false,
   noScoreComing = false,
   continueForm,
 }: {
@@ -26,6 +27,7 @@ export function ReviewClosed({
   isReviewer: boolean;
   isFinalStage: boolean;
   ownProposal?: boolean;
+  ownPass?: boolean;
   /** Telescreen is off and ships may move on without a score (fraud/config.ts). */
   noScoreComing?: boolean;
   /** The button that moves a parked ship on, for someone who may. */
@@ -81,10 +83,17 @@ export function ReviewClosed({
         {continueForm}
       </Callout>
     );
+  if (ownPass)
+    return (
+      <Callout tone="neutral" icon="clock">
+        You passed this in the first pass. Another final reviewer or an owner gives the final verdict.
+      </Callout>
+    );
   if (status === "fraud_review")
     return (
       <Callout tone="neutral" icon="clock">
         Passed the first review. Parked until Telescreen returns its fraud score; the Ore stays pending.
+        An owner can move it on from Actions.
       </Callout>
     );
   if (isFinalStage)

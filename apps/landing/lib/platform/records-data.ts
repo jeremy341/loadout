@@ -327,6 +327,23 @@ export async function grantAgeException(
   });
 }
 
+// Taking one back is a delete: the grant and the removal both stay in the audit history, and it can be added again.
+export async function removeAgeException(id: string, removedById: string): Promise<boolean> {
+  return db().$transaction(async (tx) => {
+    const row = await tx.ageException.findUnique({ where: { id } });
+    if (!row) return false;
+    await tx.ageException.delete({ where: { id } });
+    await recordAudit(tx, { actorId: removedById, action: "age_exception.remove", targetType: "person", targetId: row.personId, reason: "An owner removed an age exception.", before: { reason: row.reason, projectId: row.projectId } });
+    return true;
+  });
+}
+
+// The exception that covers this ship: one for the builder as a whole, or one for this project.
+export async function ageExceptionReason(personId: string, projectId: string): Promise<string | null> {
+  const row = await db().ageException.findFirst({ where: { personId, OR: [{ projectId: null }, { projectId }] }, select: { reason: true } });
+  return row?.reason ?? null;
+}
+
 export async function listAgeExceptions(): Promise<{ id: string; handle: string; ship: string; justification: string }[]> {
   // AgeException has a personId but no relation to Person, so the handles are read in one second query.
   const rows = await db().ageException.findMany({ orderBy: { createdAt: "asc" } });

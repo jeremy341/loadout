@@ -250,7 +250,8 @@ export default async function ReviewerPage({
             <DescriptionList
               items={[
                 ["Handle", <Mono key="id">{handle ?? slackId}</Mono>],
-                ["Added by", admin?.added_by],
+                // Role grants do not record who added them, so the row shows only when a name is known.
+                ...(admin?.added_by ? [["Added by", admin.added_by] as [string, string]] : []),
               ]}
             />
           </Card>

@@ -23,7 +23,8 @@ type CallbackStatus =
   | "invalid-state"
   | "denied"
   | "provider-failed"
-  | "in-use";
+  | "in-use"
+  | "other-account";
 
 function cookieValue(request: Request, wanted: string): string | null {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
@@ -96,7 +97,7 @@ async function completeCallback(
   });
   if (!linked.ok) {
     await deleteOAuthAttempt(consumed.attempt.id);
-    return fail(linked.code === "in-use" ? "in-use" : "provider-failed");
+    return fail(linked.code === "in-use" || linked.code === "other-account" ? linked.code : "provider-failed");
   }
   try {
     const synced = await syncPerson(viewer.id, new Date());

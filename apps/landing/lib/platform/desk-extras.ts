@@ -220,7 +220,7 @@ export async function liftProjectBan(_prev: FormState, formData: FormData): Prom
     {
       status, bannedAt: null, statusChangedAt: now, proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
       claimedBy: null, claimedAt: null, claimHeartbeatAt: null,
-      ...(toSecond ? {} : { firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null }),
+      ...(toSecond ? {} : { firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null }),
     },
     { actorId: actor.id, action: "review.ban_lift", reason: reason.reason, before: { status: "banned" }, after: { verdict: "ban_lifted", status, reviewer: viewer.displayName } },
     `Saved. The ban is lifted and the ship is back in the ${toSecond ? "second" : "first"} pass.`,

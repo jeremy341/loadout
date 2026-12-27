@@ -1,15 +1,17 @@
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
-import { listEvents, EVENT_TYPES, type DashEventRow } from "@/reviewer-dash/lib/db";
+import { pageEvents, EVENT_TYPES, type DashEventRow } from "@/reviewer-dash/lib/db";
 import { createEvent, stopEvent, deleteEvent } from "@/reviewer-dash/app/actions";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { staffName } from "@/reviewer-dash/lib/staffName";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { CreateEventForm } from "@/reviewer-dash/app/_components/CreateEventForm";
 import {
   ActionButton,
   Badge,
   Card,
   CardHeader,
+  Details,
   EmptyRow,
   Flash,
   Muted,
@@ -50,30 +52,31 @@ function fmt(iso: string): string {
 export default async function EventsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; created?: string; page?: string }>;
 }) {
   await requirePage("owner");
-  const { error, created } = await searchParams;
-  const events = await listEvents();
+  const { error, ok, created, page } = await searchParams;
+  const found = await pageEvents(page);
+  const events = found.rows;
   const names = await slackHandles(events.map((ev) => ev.created_by));
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Events"
-        count={events.length}
+        count={found.total}
         description="Events builders see on the platform. Only Show and Tell is planned, so that is the only type. All times are UTC. An event gives no Ore or Track XP."
       />
-      <Flash error={error} ok={created ? "Event created." : null} />
+      <Flash error={error} ok={created ? "Event created." : ok} />
 
-      <Card>
-        <CardHeader title="Plan an event" icon="plus" />
-        <p className="hc-caption -mt-2 mb-4 text-sm">The dates and format are still open on the participant side, so nothing here is announced.</p>
+      {/* Folded so the events come first; open when there are none yet or the last try was refused. */}
+      <Details summary="Plan an event" open={Boolean(error) || found.total === 0}>
+        <p className="hc-caption mb-4 text-sm">The dates and format are still open on the participant side, so nothing here is announced.</p>
         <CreateEventForm action={createEvent} types={EVENT_TYPES} />
-      </Card>
+      </Details>
 
       <Card padding="flush">
-        <CardHeader title="All events" icon="event-code" count={events.length} />
+        <CardHeader title="All events" icon="event-code" count={found.total} />
         <div className="stk">
         <Table headers={["Event", "Status", "Window (UTC)", <span key="actions" className="sr-only">Actions</span>]}>
           {events.map((ev) => {
@@ -145,12 +148,13 @@ export default async function EventsPage({
           })}
           {events.length === 0 && (
             <EmptyRow colSpan={4} title="No events yet" icon="event-code">
-              Plan one above.
+              Open Plan an event to add one.
             </EmptyRow>
           )}
         </Table>
         </div>
       </Card>
+      <ListPager slot={found} className="-mt-6" hrefFor={(n) => `/events?page=${n}`} />
     </div>
   );
 }

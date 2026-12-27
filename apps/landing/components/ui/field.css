@@ -56,6 +56,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion-paused="true"]) .pf .ui-switch::after { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .ui-checkbox { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .ui-checkbox:active:not(:disabled) { transform: scale(0.92); }
 }
 @media (forced-colors: active) {
   .pf .ui-input, .pf .ui-checkbox, .pf .ui-switch { border-color: ButtonText; background: Field; }

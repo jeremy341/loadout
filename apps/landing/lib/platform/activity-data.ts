@@ -21,7 +21,7 @@ export function activityModeForProfile(own: boolean): "own" | "public" {
 export async function listActivity(personId: string, now: Date, mode: "own" | "public" | "all"): Promise<{ entries: ActivityEntry[]; recent: RecentEntry[] }> {
   const since = new Date(now.getTime() - (HEATMAP_WEEKS * 7 + 7) * 86_400_000);
   const rows = await db().journalEntry.findMany({
-    where: { authorId: personId, createdAt: { gte: since }, author: { bannedAt: null } },
+    where: { authorId: personId, createdAt: { gte: since }, author: { bannedAt: null }, tracked: false },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_ROWS,
     select: { id: true, title: true, hours: true, createdAt: true, projectId: true, project: { select: { title: true, status: true, archivedAt: true, rejectedAt: true } } },

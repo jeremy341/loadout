@@ -26,14 +26,17 @@ test("an owner can grant an age exception after server validation", async ({ con
     await actAs(context, "owner");
     await page.goto("/review/age-exceptions");
     await expect(page.getByRole("heading", { name: "Age exceptions" })).toBeVisible();
-    await expect(page.locator(".rv-data-scope")).toContainText("Exception grants are saved to the database and audited.");
+    // Grants are saved for real, so no data note is drawn. The add form starts folded.
+    await expect(page.locator(".rv-data-scope")).toHaveCount(0);
+    await page.getByText("Add an exception", { exact: true }).click();
     await expect(page.getByText(/Controls on this page are read-only during staging\./)).toHaveCount(0);
 
     await page.getByLabel("Builder handle").fill(`missing-${suffix}`);
     await page.getByLabel("Justification").fill(justification);
     await page.getByRole("button", { name: "Add exception" }).click();
-    await expect(page).toHaveURL(/error=unknown-builder/);
     await expect(page.locator('.hc-callout[data-tone="danger"]')).toContainText("No builder has that handle.");
+    // A refusal keeps what was typed.
+    await expect(page.getByLabel("Justification")).toHaveValue(justification);
     const rejected = await database.query<{ count: string }>(
       'SELECT COUNT(*) AS "count" FROM "AgeException" WHERE "personId" = $1',
       [personId],
@@ -43,7 +46,7 @@ test("an owner can grant an age exception after server validation", async ({ con
     await page.getByLabel("Builder handle").fill(handle);
     await page.getByLabel("Justification").fill(justification);
     await page.getByRole("button", { name: "Add exception" }).click();
-    await expect(page).toHaveURL(/created=1/);
+    await expect(page.getByRole("status")).toContainText("Age exception added.");
     const row = page.getByRole("row").filter({ hasText: `@${handle}` });
     await expect(row).toContainText(justification);
 
@@ -63,6 +66,11 @@ test("an owner can grant an age exception after server validation", async ({ con
     const accessibility = await new AxeBuilder({ page }).include("main").analyze();
     expect(accessibility.violations).toEqual([]);
 
+    page.once("dialog", (dialog) => void dialog.accept());
+    await row.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("status")).toContainText("Age exception removed.");
+    await expect(row).toHaveCount(0);
+
     const captureDir = process.env.AGE_EXCEPTIONS_CAPTURE_DIR;
     if (captureDir) {
       mkdirSync(captureDir, { recursive: true });
@@ -78,8 +86,8 @@ test("an owner can grant an age exception after server validation", async ({ con
   } finally {
     await database.query('DELETE FROM "AgeException" WHERE "personId" = $1', [personId]);
     await database.query(
-      'DELETE FROM "AuditEvent" WHERE "action" = $1 AND "targetId" = $2',
-      ["age_exception.grant", personId],
+      'DELETE FROM "AuditEvent" WHERE "action" LIKE $1 AND "targetId" = $2',
+      ["age_exception.%", personId],
     );
     await database.query('DELETE FROM "Person" WHERE "id" = $1', [personId]);
     await database.end();

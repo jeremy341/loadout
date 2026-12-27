@@ -18,7 +18,7 @@ export default async function SpotCheckPage({ searchParams }: { searchParams: Pr
   if (!access.isOwner && !access.canSecondPass) redirect("/review");
 
   const kind = access.reviewQueues === "both" ? undefined : access.reviewQueues;
-  const source = await listSecondPassProjects(access.session.slackId, kind, { includeClaimed: true });
+  const source = await listSecondPassProjects(access.session.slackId, kind, { includeClaimed: true, hideOwnPass: !access.isOwner });
   const parked = await listSecondReviewProjects(access.session.slackId, kind, { includeClaimed: true });
   const handles = await slackHandles(parked.map((p) => p.users?.slack_id));
   const noScoreComing = approvesWithoutFraudScore();

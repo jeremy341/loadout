@@ -58,7 +58,7 @@ async function project(builder: string, over: Record<string, unknown> = {}, entr
   const row = await db().project.create({
     data: {
       ownerId: builder, title: `Shelf ${projects.length} ${RUN}`.slice(0, 60), track: "Tools", status: "submitted", submittedAt: now, firstShippedAt: now,
-      description: "A project description that is long enough for the ship check to accept it as written.", repoUrl: "https://github.com/example/shelf", ...over,
+      description: "A project description that is long enough for the ship check to accept it as written.", repoUrl: "https://github.com/example/shelf", demoUrl: "https://shelf.example.dev/demo", ...over,
     },
     select: { id: true, seq: true },
   });
@@ -163,7 +163,7 @@ describe.skipIf(!process.env.DATABASE_URL)("archive, reject and send back", () =
 
   test("a rejected project can be shipped again, which clears the rejection", async () => {
     builderId = await person("reship");
-    const ship = await project(builderId, { status: "approved", approvedMinutes: 120, isUpdate: true });
+    const ship = await project(builderId, { status: "approved", approvedMinutes: 120, isUpdate: true }, [{ authorId: builderId, minutes: 360 }]);
     viewer = owner();
     expect((await extras.setProjectRejected(IDLE, form(ship.seq, { rejected: "1" }))).status).toBe("saved");
     expect(await stored(ship.id)).toMatchObject({ status: "approved", rejectReason: REASON, rejectBy: ownerId });

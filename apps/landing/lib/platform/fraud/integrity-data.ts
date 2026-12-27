@@ -21,7 +21,7 @@ export type RealIntegrityFlag = {
 const IN_REVIEW = ["submitted", "in-review", "second-pass"];
 const CONCURRENCY = 4;
 
-// `viewerId`'s own ships and the ones they are on are left out, so nobody reads the flags raised about their own work. So are
+// `viewerId`'s own ships and the ones they are on or invited to are left out, so nobody reads the flags raised about their own work. So are
 // ships outside the viewer's review queues, which they can't open.
 export async function listRealIntegrityFlags(viewerId: string, queues: ReviewQueueScope): Promise<RealIntegrityFlag[]> {
   const all = await db().project.findMany({
@@ -29,7 +29,7 @@ export async function listRealIntegrityFlags(viewerId: string, queues: ReviewQue
       status: { in: IN_REVIEW },
       ...LIVE_PROJECT,
       ownerId: { not: viewerId },
-      collaborators: { none: { personId: viewerId, status: { in: ["accepted", "pending"] } } },
+      collaborators: { none: { personId: viewerId, status: { in: ["accepted", "invited"] } } },
     },
     select: { id: true, seq: true, title: true, status: true, track: true, owner: { select: { displayName: true } } },
     orderBy: [{ submittedAt: "asc" }, { seq: "asc" }],

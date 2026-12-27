@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { FailedCheckLine, hackatimeNoticeTone } from "./CodingHoursRow";
-import { refreshHackatimeAction, unlinkHackatimeAction } from "./hackatime-actions";
+import { refreshHackatimeAction } from "./hackatime-actions";
 import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
 
 function connectionMessage(code: string | null): string {
@@ -46,9 +46,9 @@ async function responseError(response: Response): Promise<string | null> {
 function ConsentDisclosure() {
   return (
     <div className="pf-wiz-hk-consent-copy">
-      <p>LOADOUT reads your Hackatime project names and daily time spans from the most recent 120 days. The hours shown here are summed from those spans; totals in Hackatime&apos;s project-list response are not stored. Previously synced time outside that window stays until you unlink.</p>
+      <p>LOADOUT reads your Hackatime project names and daily time spans from the most recent 120 days. The hours shown here are summed from those spans; totals in Hackatime&apos;s project-list response are not stored. Previously synced time outside that window is kept.</p>
       <p>Reviewers can see the linked projects and tracked time while checking your work. LOADOUT uses this data to match tracked work to a project and help reviewers check your project.</p>
-      <p>You can unlink here at any time. Unlink removes the LOADOUT copy and stops scheduled sync.</p>
+      <p>You can&apos;t unlink Hackatime once it is connected. Deleting your LOADOUT account removes the LOADOUT copy.</p>
     </div>
   );
 }
@@ -80,60 +80,23 @@ function ConsentPanel({
   );
 }
 
-function StoredDataUnlink({
-  updating,
-  confirming,
-  onToggle,
-  onUnlink,
-}: Readonly<{ updating: boolean; confirming: boolean; onToggle: () => void; onUnlink: () => void }>) {
-  return (
-    <div className="pf-wiz-hk-actions">
-      {!confirming ? (
-        <Button type="button" variant="danger" disabled={updating} onClick={onToggle}>Remove stored Hackatime data</Button>
-      ) : (
-        <div className="pf-wiz-hk-confirm">
-          <p>This removes the stored Hackatime projects, tokens and time from LOADOUT.</p>
-          <Button type="button" variant="danger" loading={updating} loadingLabel="Removing" onClick={onUnlink}>Confirm removal</Button>
-          <Button type="button" variant="text" disabled={updating} onClick={onToggle}>Keep data</Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function UnavailablePanel({
-  state,
-  hasStoredLink,
-  updating,
-  confirming,
-  onConfirm,
-  onUnlink,
-}: Readonly<{
-  state: "disabled" | "not-configured";
-  hasStoredLink: boolean;
-  updating: boolean;
-  confirming: boolean;
-  onConfirm: () => void;
-  onUnlink: () => void;
-}>) {
+function UnavailablePanel({ state }: Readonly<{ state: "disabled" | "not-configured" }>) {
   const copy = state === "disabled"
     ? "Hackatime is not connected in this staging environment. Project names and time are not being read."
     : "Hackatime linking is not configured. Project names and time are not being read.";
-  return (
-    <>
-      <p className="pf-hint">{copy}</p>
-      {hasStoredLink && <StoredDataUnlink updating={updating} confirming={confirming} onToggle={onConfirm} onUnlink={onUnlink} />}
-    </>
-  );
+  return <p className="pf-hint">{copy}</p>;
 }
 
 function ProjectList({
   projects,
   picked,
+  kept,
   onPick,
 }: Readonly<{
   projects: Extract<HackatimePanelData, { state: "linked" }>["projects"];
   picked: readonly string[];
+  /** Already on this project: ticked for good, since a project can't be unlinked. */
+  kept: readonly string[];
   onPick: (name: string, checked: boolean) => void;
 }>) {
   return (
@@ -143,13 +106,14 @@ function ProjectList({
           <label className="pf-wiz-hk-row">
             <input
               type="checkbox"
-              checked={picked.includes(project.name)}
+              checked={kept.includes(project.name) || picked.includes(project.name)}
+              disabled={kept.includes(project.name)}
               aria-label={`Map ${project.name} to this project`}
               onChange={(event) => onPick(project.name, event.target.checked)}
             />
             <span className="pf-wiz-hk-name">{project.name}</span>
             <span className="pf-wiz-hk-hours">{project.hours} h</span>
-            {project.mappedProjectTitle && (
+            {kept.includes(project.name) ? <span className="pf-wiz-hk-mapping">On this project.</span> : project.mappedProjectTitle && (
               <span className="pf-wiz-hk-mapping">Mapped to {project.mappedProjectTitle}. Selecting it will replace that mapping.</span>
             )}
           </label>
@@ -159,34 +123,11 @@ function ProjectList({
   );
 }
 
-function LinkActions({
-  updating,
-  confirmUnlink,
-  onRefresh,
-  onToggleRelink,
-  onConfirmUnlink,
-  onUnlink,
-}: Readonly<{
-  updating: boolean;
-  confirmUnlink: boolean;
-  onRefresh: () => void;
-  onToggleRelink: () => void;
-  onConfirmUnlink: () => void;
-  onUnlink: () => void;
-}>) {
+function LinkActions({ updating, onRefresh, onToggleRelink }: Readonly<{ updating: boolean; onRefresh: () => void; onToggleRelink: () => void }>) {
   return (
     <div className="pf-wiz-hk-actions">
       <Button type="button" variant="secondary" loading={updating} loadingLabel="Refreshing" onClick={onRefresh}>Refresh projects</Button>
       <Button type="button" variant="text" disabled={updating} onClick={onToggleRelink}>Connect a different account</Button>
-      {!confirmUnlink ? (
-        <Button type="button" variant="danger" disabled={updating} onClick={onConfirmUnlink}>Unlink Hackatime</Button>
-      ) : (
-        <div className="pf-wiz-hk-confirm">
-          <p>Unlinking deletes the stored Hackatime projects and time from LOADOUT.</p>
-          <Button type="button" variant="danger" loading={updating} loadingLabel="Unlinking" onClick={onUnlink}>Confirm unlink</Button>
-          <Button type="button" variant="text" disabled={updating} onClick={onConfirmUnlink}>Keep linked</Button>
-        </div>
-      )}
     </div>
   );
 }
@@ -194,33 +135,31 @@ function LinkActions({
 function LinkedPanel({
   data,
   picked,
+  kept,
+  pickedHint,
   relinking,
   consented,
   connecting,
   updating,
-  confirmUnlink,
   onPick,
   onConsent,
   onConnect,
   onRefresh,
   onToggleRelink,
-  onConfirmUnlink,
-  onUnlink,
 }: Readonly<{
   data: Extract<HackatimePanelData, { state: "linked" }>;
   picked: readonly string[];
+  kept: readonly string[];
+  pickedHint: string;
   relinking: boolean;
   consented: boolean;
   connecting: boolean;
   updating: boolean;
-  confirmUnlink: boolean;
   onPick: (name: string, checked: boolean) => void;
   onConsent: (value: boolean) => void;
   onConnect: () => void;
   onRefresh: () => void;
   onToggleRelink: () => void;
-  onConfirmUnlink: () => void;
-  onUnlink: () => void;
 }>) {
   return (
     <>
@@ -230,18 +169,11 @@ function LinkedPanel({
           <p className="pf-hint">Choose the Hackatime projects that belong to this LOADOUT project.</p>
           {data.projects.length === 0
             ? <p className="pf-hint">No Hackatime projects were returned yet. Track a session, then refresh.</p>
-            : <ProjectList projects={data.projects} picked={picked} onPick={onPick} />}
-          {picked.length > 0 && <p className="pf-hint">Selected projects map to this LOADOUT project when you create it.</p>}
+            : <ProjectList projects={data.projects} picked={picked} kept={kept} onPick={onPick} />}
+          {picked.length > 0 && <p className="pf-hint">{pickedHint}</p>}
         </>
       )}
-      <LinkActions
-        updating={updating}
-        confirmUnlink={confirmUnlink}
-        onRefresh={onRefresh}
-        onToggleRelink={onToggleRelink}
-        onConfirmUnlink={onConfirmUnlink}
-        onUnlink={onUnlink}
-      />
+      <LinkActions updating={updating} onRefresh={onRefresh} onToggleRelink={onToggleRelink} />
       {relinking && (
         <ConsentPanel
           accepted={consented}
@@ -260,16 +192,19 @@ export function HackatimeProjects({
   notice = null,
   picked,
   onPick,
+  kept = [],
+  pickedHint = "Selected projects map to this LOADOUT project when you create it.",
 }: Readonly<{
   data: HackatimePanelData;
   notice?: string | null;
   // Held by the caller, which posts them: this panel is rebuilt on every wizard step.
   picked: readonly string[];
   onPick: (name: string, checked: boolean) => void;
+  kept?: readonly string[];
+  pickedHint?: string;
 }>) {
   const [consented, setConsented] = useState(false);
   const [relinking, setRelinking] = useState(false);
-  const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [message, setMessage] = useState("");
@@ -325,36 +260,10 @@ export function HackatimeProjects({
     }
   }
 
-  async function unlink() {
-    setUpdating(true);
-    setMessage("");
-    try {
-      const result = await unlinkHackatimeAction();
-      if (!result.ok) {
-        setMessage(connectionMessage(result.code));
-        setUpdating(false);
-        return;
-      }
-      window.location.reload();
-    } catch {
-      setMessage("LOADOUT could not unlink Hackatime right now. Try again later.");
-      setUpdating(false);
-    }
-  }
-
   switch (data.state) {
     case "disabled":
     case "not-configured":
-      panel = (
-        <UnavailablePanel
-          state={data.state}
-          hasStoredLink={data.hasStoredLink}
-          updating={updating}
-          confirming={confirmUnlink}
-          onConfirm={() => setConfirmUnlink((value) => !value)}
-          onUnlink={unlink}
-        />
-      );
+      panel = <UnavailablePanel state={data.state} />;
       break;
     case "ready":
       panel = <ConsentPanel accepted={consented} busy={connecting} buttonLabel="Connect Hackatime" onChange={setConsented} onConnect={connect} />;
@@ -364,18 +273,17 @@ export function HackatimeProjects({
         <LinkedPanel
           data={data}
           picked={picked}
+          kept={kept}
+          pickedHint={pickedHint}
           relinking={relinking}
           consented={consented}
           connecting={connecting}
           updating={updating}
-          confirmUnlink={confirmUnlink}
           onPick={onPick}
           onConsent={setConsented}
           onConnect={connect}
           onRefresh={refresh}
           onToggleRelink={() => { setRelinking((value) => !value); setConsented(false); setMessage(""); }}
-          onConfirmUnlink={() => setConfirmUnlink((value) => !value)}
-          onUnlink={unlink}
         />
       );
   }

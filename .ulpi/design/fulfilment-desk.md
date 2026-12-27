@@ -122,7 +122,7 @@ The roster is data, not code: a fulfiller is a person with the `fulfiller` role 
 
 ## Over-budget check (rule, in code)
 
-`budgetCents = floor(totalOre × 435 / 10)` (the one rate, `USD_PER_TEN_ORE`). Marking an order Ordered with a cost above the budget is **refused** unless an owner has approved it (a `flag_cleared` event after the last `flagged` event). The refusal says by how much and points to Flag over budget. Flagging needs a note (supplier and price). While flagged, Mark ordered is refused. This is the `checkOrderedCost` rule, unit tested.
+`budgetCents = floor(totalOre × 435 / 10)` (the one rate, `USD_PER_TEN_ORE`). Marking an order Ordered with a cost above the budget is **refused**. To approve it, an owner or fulfilment lead enters the most that may be spent; a purchase above that amount is refused and can be flagged again. An approval from before an undone shipment no longer counts. Flagging needs a note (supplier and price). While flagged, Mark ordered is refused. This is the `checkOrderedCost` rule, unit tested.
 
 ## Accessibility
 

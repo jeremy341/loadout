@@ -41,7 +41,7 @@ export async function computeSnapshots(now: Date): Promise<{ day: string; rows: 
 
   const [totalBuilders, journalAuthors, hourPeople, hoursTotal, shipped, perName, hackatimeProjects, visible] = await Promise.all([
     db().person.count({ where: { handle: { not: null }, bannedAt: null, ...NOT_GUEST } }),
-    db().journalEntry.findMany({ where: { createdAt: { gte: activeFrom }, author: NOT_GUEST }, distinct: ["authorId"], select: { authorId: true } }),
+    db().journalEntry.findMany({ where: { createdAt: { gte: activeFrom }, tracked: false, author: NOT_GUEST }, distinct: ["authorId"], select: { authorId: true } }),
     db().hoursDay.findMany({ where: { day: { gte: activeFrom }, seconds: { gt: 0 }, person: NOT_GUEST }, distinct: ["personId"], select: { personId: true } }),
     db().hoursDay.aggregate({ _sum: { seconds: true } }),
     db().project.count({ where: { firstShippedAt: { not: null }, ...LIVE_PROJECT } }),

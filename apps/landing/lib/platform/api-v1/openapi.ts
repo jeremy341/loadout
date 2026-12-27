@@ -175,7 +175,7 @@ const TRACKS_DATA = {
 const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
   projects: ARRAY(OBJECT({
     id: STRING, title: STRING, description: NULLABLE_STRING, capabilityStatement: NULLABLE_STRING, openSourceLicense: NULLABLE_STRING,
-    researchMode: { type: "boolean" }, aiUseCategories: ARRAY(STRING), aiEstimatedPercent: NULLABLE_INTEGER,
+    aiUseCategories: ARRAY(STRING), aiEstimatedPercent: NULLABLE_INTEGER,
     aiGeneratedDescription: NULLABLE_STRING, track: NULLABLE_STRING, status: STRING, isUpdate: { type: "boolean" },
     approvedMinutes: INTEGER, changeNote: NULLABLE_STRING, repoUrl: NULLABLE_STRING, demoUrl: NULLABLE_STRING,
     createdAt: DATE_TIME, submittedAt: NULLABLE_DATE_TIME, firstShippedAt: NULLABLE_DATE_TIME,
@@ -227,7 +227,7 @@ const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
   ideaVotes: ARRAY(OBJECT({ ideaTitle: STRING, value: INTEGER, votedAt: DATE_TIME })),
   ideaApplications: ARRAY(OBJECT({ ideaTitle: STRING, message: STRING, status: STRING, createdAt: DATE_TIME })),
   guidelinesAcknowledged: ARRAY(OBJECT({ version: STRING, ackedAt: DATE_TIME })),
-  requisitionUses: ARRAY(OBJECT({ orderId: STRING, track: STRING, usedAt: DATE_TIME })),
+  requisitionUses: ARRAY(OBJECT({ orderId: STRING, track: STRING, usedAt: DATE_TIME, itemId: NULLABLE_STRING, savedOre: { type: ["integer", "null"] } })),
   hackatimeProjects: ARRAY(OBJECT({ name: STRING, projectId: NULLABLE_STRING, totalSeconds: INTEGER, updatedAt: DATE_TIME })),
   shopSaves: ARRAY(OBJECT({ itemId: STRING, itemName: STRING, createdAt: DATE_TIME })),
   toolbeltBlocks: ARRAY(OBJECT({ handle: NULLABLE_STRING, createdAt: DATE_TIME })),

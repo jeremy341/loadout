@@ -23,15 +23,17 @@ export type CustomOrderActionResult =
 const fail = (code: string, message: string, field?: string): CustomOrderActionResult => ({ ok: false, code, message, ...(field ? { field } : {}) });
 const emptyHours = (): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardware: 0 });
 
-type ProjectReader = Pick<Prisma.TransactionClient, "$queryRaw">;
-type RequisitionReader = Pick<Prisma.TransactionClient, "$queryRaw" | "requisitionUse">;
+type ProjectReader = Pick<Prisma.TransactionClient, "$queryRaw" | "project">;
+type RequisitionReader = Pick<Prisma.TransactionClient, "$queryRaw" | "project" | "requisitionUse">;
 
 // Approved track hours and the approved project count, from the same read the shop and track progress use (credited-progress-data.ts):
 // whoever did the work gets the minutes, a project keeps counting while its update is a draft or in review, and a banned project
 // counts nowhere. The count stays the builder's own projects with approved time; team projects do not add to a teammate's count.
-async function approvedProgress(client: ProjectReader, personId: string): Promise<{ count: number; hours: TrackHours }> {
+async function approvedProgress(client: ProjectReader, personId: string): Promise<{ count: number; flagships: number; hours: TrackHours }> {
   const projects = await creditedProjects(client, personId);
-  return { count: approvedProjectCount(projects), hours: approvedTrackHoursFromProjects(projects) };
+  // A Flagship counts once the builder's own project is approved and still in good standing.
+  const flagships = await client.project.count({ where: { ownerId: personId, flagshipAt: { not: null }, approvedMinutes: { gt: 0 }, bannedAt: null, status: { not: "banned" } } });
+  return { count: approvedProjectCount(projects), flagships, hours: approvedTrackHoursFromProjects(projects) };
 }
 
 async function availableRequisitionsFor(client: RequisitionReader, personId: string): Promise<RequisitionCounts> {
@@ -56,7 +58,7 @@ export async function customOrderRequisitionsForPerson(personId: string): Promis
 
 export async function customOrderEligibilityForPerson(personId: string): Promise<Eligibility & { approvedProjectCount: number }> {
   const progress = await approvedProgress(db(), personId);
-  return { ...requestEligibility({ approvedProjectCount: progress.count, trackHours: progress.hours }), approvedProjectCount: progress.count };
+  return { ...requestEligibility({ approvedProjectCount: progress.count, approvedFlagshipCount: progress.flagships, trackHours: progress.hours }), approvedProjectCount: progress.count };
 }
 
 async function lockPerson(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
@@ -114,7 +116,7 @@ async function queueCustomOrderAlert(orderId: string, env: Record<string, string
     const text = orderAlertText({
       number: `CO-${customOrderShortId(orderId)}`,
       lines: [{ name: `Custom Order: ${order.itemName ?? "request details removed"}`, quantity: 1 }],
-      at: order.createdAt,
+      at: new Date(),
     });
     for (const recipient of recipients) {
       await enqueue({ kind: ORDER_ALERT_KIND, slackId: recipient.slackId, text, href: null, dedupeKey: orderAlertDedupe(orderId, recipient.personId) });
@@ -135,7 +137,7 @@ export async function submitCustomOrder(
   const created = await db().$transaction(async (tx): Promise<CustomOrderActionResult> => {
     if (!(await lockPerson(tx, personId))) return fail("account_unavailable", "This account cannot submit a Custom Order right now.");
     const progress = await approvedProgress(tx, personId);
-    const eligible = requestEligibility({ approvedProjectCount: progress.count, trackHours: progress.hours });
+    const eligible = requestEligibility({ approvedProjectCount: progress.count, approvedFlagshipCount: progress.flagships, trackHours: progress.hours });
     const permission = canSubmitCustomOrder({ enabled: true, eligibility: eligible });
     if (!permission.ok) return fail(permission.code, permission.message);
     const transition = transitionCustomOrder(null, "submit");
@@ -162,7 +164,6 @@ export async function submitCustomOrder(
   if (created.ok) {
     const { title, body } = customOrderNotice({ step: "received" });
     await notifyBuilder(personId, created.id, title, body);
-    await queueCustomOrderAlert(created.id, env);
   }
   return created;
 }
@@ -289,7 +290,7 @@ export async function resubmitCustomOrder(
     const transition = transitionCustomOrder(order.status as CustomOrderStatus, "resubmit");
     if (!transition.ok) return fail(transition.code, transition.message);
     const progress = await approvedProgress(tx, input.personId);
-    const permission = canSubmitCustomOrder({ enabled: true, eligibility: requestEligibility({ approvedProjectCount: progress.count, trackHours: progress.hours }) });
+    const permission = canSubmitCustomOrder({ enabled: true, eligibility: requestEligibility({ approvedProjectCount: progress.count, approvedFlagshipCount: progress.flagships, trackHours: progress.hours }) });
     if (!permission.ok) return fail(permission.code, permission.message);
     const moved = await tx.customOrder.updateMany({
       where: { id: order.id, personId: input.personId, status: order.status },
@@ -392,8 +393,8 @@ function acceptanceTx(tx: Prisma.TransactionClient, personId: string): AcceptCus
     async createAcceptance(input) {
       await tx.customOrderAcceptance.create({ data: { customOrderId: input.orderId, personId: input.personId, quoteId: input.quoteId, totalOre: input.totalOre, requisitionTrack: input.requisitionTrack } });
     },
-    async recordRequisitionUse(buyerId, track) {
-      await tx.requisitionUse.create({ data: { personId: buyerId, track } });
+    async recordRequisitionUse(buyerId, track, savedOre) {
+      await tx.requisitionUse.create({ data: { personId: buyerId, track, savedOre } });
     },
     async appendLedger(buyerId, entry) {
       await tx.ledgerEntry.create({ data: { personId: buyerId, ...entry, confirmedAt: new Date() } });
@@ -421,6 +422,8 @@ export async function acceptCustomOrder(input: { orderId: string; personId: stri
   if (result.ok && !result.alreadyAccepted) {
     const { title, body } = customOrderNotice({ step: "accepted", totalOre: result.totalOre });
     await notifyBuilder(input.personId, input.orderId, title, body);
+    // Accepted is when there is something to claim and buy, so fulfillers hear about it now and not at submission.
+    await queueCustomOrderAlert(input.orderId, env);
     return { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: false };
   }
   return result.ok ? { ok: true, id: input.orderId, totalOre: result.totalOre, alreadyAccepted: true } : result;

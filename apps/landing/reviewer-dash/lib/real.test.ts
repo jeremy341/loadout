@@ -11,7 +11,6 @@ describe("real reviewer project row", () => {
       description: "A technical project.",
       capabilityStatement: "A compiler that turns trace data into a compact runtime.",
       openSourceLicense: "MIT",
-      researchMode: true,
       aiUseCategories: ["research-explanation", "code-generation"],
       aiEstimatedPercent: 72,
       aiGeneratedDescription: "Generated the parser tests.",
@@ -59,7 +58,6 @@ describe("real reviewer project row", () => {
     expect(projectRow(ship, () => "")).toMatchObject({
       capability_statement: "A compiler that turns trace data into a compact runtime.",
       open_source_license: "MIT",
-      research_mode: true,
       ai_use_categories: ["research-explanation", "code-generation"],
       ai_estimated_percent: 72,
       ai_generated_description: "Generated the parser tests.",

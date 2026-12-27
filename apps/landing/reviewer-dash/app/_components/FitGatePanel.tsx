@@ -18,16 +18,18 @@ export function FitGatePanel({ shipId, currentOutcome, canDecide }: Readonly<{ s
     <Card>
       <h2 className="hc-heading text-base">Stage 0: LOADOUT Fit Gate</h2>
       <p className="hc-caption mt-2">Review how this project fits the four tracks and record one outcome. This result is saved separately and does not change status or rewards.</p>
-      <p className="mt-3"><span className="hc-label">Current outcome</span><br />{selectedLabel}</p>
+      <p className="mt-3"><span className="hc-label">Current outcome</span><span className="block">{selectedLabel}</span></p>
       {canDecide ? (
-        <form action={action} className="mt-4 flex flex-col gap-3">
+        <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
           <input type="hidden" name="ship" value={shipId} />
-          <label className="hc-label" htmlFor={`fit-gate-${shipId}`}>Fit Gate outcome</label>
-          <select key={shownOutcome} className="hc-input" id={`fit-gate-${shipId}`} name="outcome" defaultValue={shownOutcome} required disabled={pending}>
-            <option value="" disabled>Choose an outcome</option>
-            {FIT_GATE_OUTCOMES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <button type="submit" className={buttonClass("primary", "md")} disabled={pending}>
+          <div className="flex min-w-56 max-w-md flex-1 flex-col gap-1">
+            <label className="hc-label" htmlFor={`fit-gate-${shipId}`}>Fit Gate outcome</label>
+            <select key={shownOutcome} className="hc-input" id={`fit-gate-${shipId}`} name="outcome" defaultValue={shownOutcome} required disabled={pending}>
+              <option value="" disabled>Choose an outcome</option>
+              {FIT_GATE_OUTCOMES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          <button type="submit" className={buttonClass("outline", "md")} disabled={pending}>
             {pending ? "Saving outcome" : "Save outcome"}
           </button>
           {state.status === "error" ? <Callout tone="danger" icon="important">{state.message}</Callout> : null}

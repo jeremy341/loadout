@@ -28,14 +28,14 @@ describe("readDeskCounts", () => {
   test("counts real rows, with active bans excluding lifted and expired ones", async () => {
     calls.length = 0;
     answers["person.count"] = 5;
-    answers["ban.count"] = 2;
+    answers["ban.findMany"] = [{ personId: "a" }, { personId: "b" }];
     const counts = await data.readDeskCounts(now);
     expect(counts.builders).toBe(5);
     expect(counts.activeBans).toBe(2);
-    expect(where("ban", "count")).toEqual({ liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] });
+    expect(where("ban", "findMany")).toEqual({ liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] });
     expect(where("violation", "count")).toEqual({ createdAt: { gte: new Date("2026-12-01T15:30:00.000Z") } });
     delete answers["person.count"];
-    delete answers["ban.count"];
+    delete answers["ban.findMany"];
   });
 });
 

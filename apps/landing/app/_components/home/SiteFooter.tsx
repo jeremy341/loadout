@@ -50,7 +50,6 @@ export function SiteFooter({ anchorBase = "" }: { anchorBase?: string }) {
             <Link href="/docs/pricing">Levels and prices</Link>
             <Link href="/docs/toolbelt">Toolbelt</Link>
             <Link href="/docs/eras">Community Eras</Link>
-            <Link href="/docs/research">Research Mode</Link>
             <Link href="/docs/custom-orders">Custom Orders</Link>
             <a href="https://hackclub.com/conduct/">Code of Conduct</a>
           </div>

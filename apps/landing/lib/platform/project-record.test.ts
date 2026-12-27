@@ -6,18 +6,15 @@ describe("checkProjectRecordInput", () => {
     expect(checkProjectRecordInput({})).toEqual({ ok: true, input: {} });
   });
 
-  test("trims project statements and preserves an explicitly unchecked Research Mode", () => {
+  test("trims project statements and the licence", () => {
     expect(checkProjectRecordInput({
       capabilityStatement: "  A compiler that turns trace data into a smaller runtime.  ",
       openSourceLicense: "  MIT  ",
-      researchModePresent: true,
-      researchMode: null,
     })).toEqual({
       ok: true,
       input: {
         capabilityStatement: "A compiler that turns trace data into a smaller runtime.",
         openSourceLicense: "MIT",
-        researchMode: false,
       },
     });
   });

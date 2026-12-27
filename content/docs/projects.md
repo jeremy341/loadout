@@ -41,10 +41,6 @@ These comparisons show what to explain when an idea is borderline:
 
 Once the work fits LOADOUT, the team considers **Originality, Technical Depth, Execution and Documentation**. A difficult implementation still needs evidence, and a polished demo still needs a contribution you can explain.
 
-## Research Mode {#research}
-
-What if your project is an investigation? Comparing algorithms, reproducing a paper or testing a hardware design can fit too. In that case, you'll need to show how you reached your answer and give other builders a way to check it. [Research Mode](/docs/research) explains what to include.
-
 ## Not sure your idea fits?
 
 Ask in [#loadout-help](https://app.slack.com/client/E09V59WQY1E/C0C6XBLM0M7) before investing weeks in it. Describe the technical problem, what you'll build yourself and how you'll show it works. A sketch or small prototype can make that conversation much easier.

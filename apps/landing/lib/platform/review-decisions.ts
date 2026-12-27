@@ -43,6 +43,8 @@ export type ShipFacts = {
   assignedTo: string | null;
   reshippedAt: Date | null;
   proposedBanBy: string | null;
+  // Who passed it at first pass: they do not also give its final verdict unless they are an owner.
+  firstPassBy?: string | null;
   // Loaded from ProjectCollaborator: accepted collaborators and pending invites. Self-review is refused against both.
   collaboratorIds: readonly string[];
   pendingInviteIds: readonly string[];
@@ -104,6 +106,13 @@ function assignmentLocked(actor: ReviewActor, ship: ShipFacts, now: Date): boole
 
 const HOLD_MESSAGE = "This ship is on hold. Release the hold before giving a verdict.";
 
+export const OWN_PASS_MESSAGE = "You passed this in the first pass, so another reviewer gives the final verdict.";
+
+/** The second pass is a second pair of eyes (Pixl's rule): only an owner may take their own first pass through it. */
+function ownFirstPass(actor: ReviewActor, ship: ShipFacts, stage: Stage): boolean {
+  return stage === "second-pass" && !actor.isOwner && ship.firstPassBy === actor.id;
+}
+
 export function mayClaim(actor: ReviewActor, ship: ShipFacts, now: Date): Checked<{ stage: Stage }> {
   const stage = stageOf(ship);
   if (stage === "closed") return deny("This project isn't awaiting review anymore.");
@@ -111,6 +120,7 @@ export function mayClaim(actor: ReviewActor, ship: ShipFacts, now: Date): Checke
   if (!own.ok) return own;
   if (ship.heldAt) return deny("This project is on hold, so it can't be claimed.");
   if (stage !== "queue" && stage !== "first-pass" && !isFinalReviewer(actor)) return deny("Only an owner or a final reviewer works spot checks.");
+  if (ownFirstPass(actor, ship, stage)) return deny(OWN_PASS_MESSAGE);
   if ((stage === "queue" || stage === "first-pass") && assignmentLocked(actor, ship, now)) {
     return deny("This project is reserved for the reviewer who requested its changes. It goes back to the shared queue if they don't review it within 3 days of the re-ship.");
   }
@@ -147,6 +157,7 @@ export function mayGiveVerdict(actor: ReviewActor, ship: ShipFacts, kind: Verdic
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (ship.heldAt) return deny(HOLD_MESSAGE);
+  if (ownFirstPass(actor, ship, stage)) return deny(OWN_PASS_MESSAGE);
   if (stage === "first-pass" && assignmentLocked(actor, ship, now)) return deny("This project is reserved for the reviewer who requested its changes.");
   if (!holdsClaim(actor, ship, now)) return deny("Start reviewing first, or reclaim this project if your lock expired.");
   // An approval recommends or confirms Ore for the builder, so it waits while they are banned. The verdict transaction checks every
@@ -193,15 +204,15 @@ export function mayHold(actor: ReviewActor, ship: ShipFacts, reason: string, now
   return placed;
 }
 
-// Moving a parked software ship on with no fraud score (fraud/config.ts approvesWithoutFraudScore), for an owner or a final
-// reviewer, as Pixl's manual skip of its fraud desk.
-export function maySkipFraudScore(actor: ReviewActor, ship: ShipFacts, available: boolean): Checked<true> {
-  if (!available) return deny("A ship can't move on without a fraud score here.");
+// Moving a parked software ship on with no fraud score, as Pixl's manual skip of its fraud desk. An owner may at any time; a final
+// reviewer only while no score can come (`noScoreComing`, fraud/config.ts approvesWithoutFraudScore).
+export function maySkipFraudScore(actor: ReviewActor, ship: ShipFacts, noScoreComing: boolean): Checked<true> {
   if (ship.status !== "fraud-review" || ship.kind !== "software") return deny("Only a software ship waiting for its fraud score can move on without one.");
   const own = authorizeShip(actor, ship);
   if (!own.ok) return own;
   if (ship.heldAt) return deny("This project is on hold. Release the hold first.");
   if (!isFinalReviewer(actor)) return deny("Only an owner or a final reviewer can move a ship on without a fraud score.");
+  if (!actor.isOwner && !noScoreComing) return deny("Only an owner can move a ship on while its fraud score may still come.");
   return yes(true);
 }
 
@@ -253,6 +264,7 @@ export function mayUnship(actor: ReviewActor, ship: ShipFacts): Checked<true> {
   if (!actor.isOwner) return deny("Only an owner can unship a ship.");
   return yes(true);
 }
+
 
 // Send a ship in the second pass back to the first pass, for an owner or a final reviewer (Pixl's sendBackToFirstPass). A ban proposal
 // is not sent back: an owner confirms or overturns it with the verdict. A held ship waits until its hold is released.

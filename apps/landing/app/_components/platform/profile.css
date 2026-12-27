@@ -170,8 +170,8 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-sp
 
 /* The account menu drops in and lifts out. */
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .pf-account-menu { transition: opacity 180ms var(--pf-ease), translate 180ms var(--pf-ease), display 180ms allow-discrete; }
-  html:not([data-motion-paused="true"]) .pf .pf-account-menu[hidden] { opacity: 0; translate: 0 -6px; pointer-events: none; transition-duration: 130ms; }
+  html:not([data-motion-paused="true"]) .pf .pf-account-menu { transition: opacity var(--pf-dur) var(--pf-ease), translate var(--pf-dur) var(--pf-ease), display var(--pf-dur) allow-discrete; }
+  html:not([data-motion-paused="true"]) .pf .pf-account-menu[hidden] { opacity: 0; translate: 0 -6px; pointer-events: none; transition-duration: var(--pf-dur-leave); }
   @starting-style {
     html:not([data-motion-paused="true"]) .pf .pf-account-menu:not([hidden]) { opacity: 0; translate: 0 -6px; }
   }

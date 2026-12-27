@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Icon from "@hackclub/icons";
 import type { NavModel } from "./nav";
 import { combineHits, isArrowKey, moveCursor, pageHits } from "./paletteSearch";
-import { PaletteFooter, PaletteResults, PaletteTrigger, searchPlaceholder } from "./PaletteParts";
+import { PaletteFooter, PaletteResults, PaletteTrigger, searchPlaceholder, type SearchScope } from "./PaletteParts";
 import ReviewCheer from "./ReviewCheer";
 import Shortcuts, { OPEN_SEARCH_EVENT, OPEN_SHORTCUTS_EVENT } from "./Shortcuts";
 import { usePaletteSearch } from "./usePaletteSearch";
@@ -18,12 +18,12 @@ function isPaletteToggle(e: KeyboardEvent): boolean {
 // /api/search; when that is absent (a 404, an HTML error page, a network failure) the palette stops asking for the rest of the session
 // and says it is searching pages only. The desk's shortcut list and the approval celebration are mounted from here because this is the one
 // client component the layout already renders.
-export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel; confetti: boolean; sound: boolean }) {
+export default function CommandPalette({ nav, scope, confetti, sound }: { nav: NavModel; scope: SearchScope; confetti: boolean; sound: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
-  const { builders, projects, remote, searching } = usePaletteSearch(q, () => setCursor(0));
+  const { builders, projects, orders, remote, searching } = usePaletteSearch(q, () => setCursor(0));
 
   function open() {
     dialog.current?.showModal();
@@ -52,7 +52,7 @@ export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel
     };
   }, []);
 
-  const hits = combineHits(pageHits(nav, q), builders, projects);
+  const hits = combineHits(pageHits(nav, q), builders, projects, orders);
 
   function go(href: string) {
     close();
@@ -78,7 +78,7 @@ export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel
 
   return (
     <>
-      <PaletteTrigger remote={remote} onOpen={open} />
+      <PaletteTrigger remote={remote} scope={scope} onOpen={open} />
 
       <dialog
         ref={dialog}
@@ -92,7 +92,7 @@ export default function CommandPalette({ nav, confetti, sound }: { nav: NavModel
           <Icon glyph="search" size={20} className="hc-muted shrink-0" aria-hidden />
           <input
             autoFocus
-            placeholder={searchPlaceholder(remote)}
+            placeholder={searchPlaceholder(remote, scope)}
             aria-label="Search"
             value={q}
             onChange={(e) => setQ(e.target.value)}

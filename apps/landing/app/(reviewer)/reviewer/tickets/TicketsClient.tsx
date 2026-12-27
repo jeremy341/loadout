@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, Input, Muted, Textarea } from "@/reviewer-dash/app/_ui/ui";
@@ -9,6 +11,7 @@ interface Ticket {
   description: string;
   status: string;
   opened_by_slack_id: string;
+  opened_by_name?: string | null;
   permalink: string | null;
 }
 
@@ -21,6 +24,8 @@ interface ThreadMsg {
 }
 
 type Status = "open" | "all" | "closed";
+
+type ListSlot = { page: number; pages: number; per: number; total: number };
 
 function relTime(slackTs: string): string {
   const d = Date.now() - parseFloat(slackTs) * 1000;
@@ -66,6 +71,16 @@ function errorText(data: Record<string, unknown>, fallback: string): string {
   return typeof data.error === "string" && data.error ? data.error : fallback;
 }
 
+// The open ticket is in the address (?t=) and its unsent reply in this tab's storage, so a reload or a shared link keeps them.
+const draftKey = (ts: string) => `loadout-ticket-draft:${ts}`;
+
+function showInAddress(value: string | null, key: "t" | "page" | "status" | "q" = "t") {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, "", url);
+}
+
 const THREAD_POLL_MS = 5000;
 const THREAD_POLL_MAX_MS = 5 * 60 * 1000;
 
@@ -76,8 +91,16 @@ const TABS: { key: Status; label: string }[] = [
 ];
 
 export function TicketsClient() {
-  const [status, setStatus] = useState<Status>("open");
-  const [search, setSearch] = useState("");
+  // The list's page is in the address, so the pager's links and a reload keep it.
+  const query = useSearchParams();
+  const page = query?.get("page") ?? "1";
+  const router = useRouter();
+  const [slot, setSlot] = useState<ListSlot | null>(null);
+  // The open ticket as its own read gives it, for when the listed page or tab does not hold it.
+  const [linked, setLinked] = useState<Ticket | null>(null);
+  // The tab and the search are in the address too, so a reload, a shared link and the pager keep them.
+  const [status, setStatus] = useState<Status>(() => TABS.find((tab) => tab.key === query?.get("status"))?.key ?? "open");
+  const [search, setSearch] = useState(() => query?.get("q") ?? "");
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [listError, setListError] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -92,7 +115,7 @@ export function TicketsClient() {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadTickets = useCallback(async () => {
-    const params = new URLSearchParams({ status });
+    const params = new URLSearchParams({ status, page });
     if (search.trim()) params.set("search", search.trim());
     try {
       const res = await fetch(`/api/tickets?${params}`);
@@ -104,12 +127,13 @@ export function TicketsClient() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await readJson(res);
       setTickets(Array.isArray(data.tickets) ? (data.tickets as Ticket[]) : []);
+      setSlot(typeof data.total === "number" ? (data as unknown as ListSlot) : null);
       setListError(false);
     } catch {
       setTickets((prev) => prev ?? []);
       setListError(true);
     }
-  }, [status, search]);
+  }, [status, search, page]);
 
   useEffect(() => {
     setTickets(null);
@@ -149,6 +173,7 @@ export function TicketsClient() {
       }
       const data = await readJson(res);
       setThread(Array.isArray(data.messages) ? (data.messages as ThreadMsg[]) : []);
+      setLinked((data.ticket as Ticket | undefined) ?? null);
       setThreadIssue(null);
       return res.status;
     } catch {
@@ -159,6 +184,14 @@ export function TicketsClient() {
       return 0;
     }
   }, []);
+
+  useEffect(() => {
+    const ts = new URL(window.location.href).searchParams.get("t");
+    if (!ts || !/^[0-9.]+$/.test(ts)) return;
+    setExpanded(ts);
+    setDraft(sessionStorage.getItem(draftKey(ts)) ?? "");
+    loadThread(ts);
+  }, [loadThread]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -205,10 +238,12 @@ export function TicketsClient() {
     if (expanded === ts) {
       setExpanded(null);
       setThread(null);
+      showInAddress(null);
       return;
     }
     setExpanded(ts);
-    setDraft("");
+    showInAddress(ts);
+    setDraft(sessionStorage.getItem(draftKey(ts)) ?? "");
     loadThread(ts);
   }
 
@@ -220,8 +255,11 @@ export function TicketsClient() {
       if (res.ok && data.ok) {
         const notice = typeof data.notice === "string" && data.notice ? data.notice : null;
         setRowStatus({ msg: notice ?? (data.alreadyClosed ? "Already resolved" : "Resolved"), kind: "ok" });
+        // The thread first: it carries the ticket, which keeps the row and this message on screen once the list drops it.
+        await loadThread(ts, true);
         loadTickets();
-        loadThread(ts, true);
+        // The header count and the figures above are drawn on the server.
+        router.refresh();
       } else {
         setRowStatus({ msg: errorText(data, "Couldn't resolve the ticket. Try again in a moment."), kind: "err" });
       }
@@ -245,6 +283,7 @@ export function TicketsClient() {
       const data = await readJson(res);
       if (res.ok && data.ok) {
         setDraft("");
+        sessionStorage.removeItem(draftKey(ts));
         setRowStatus({ msg: "Sent", kind: "ok" });
         loadThread(ts, true);
       } else {
@@ -257,7 +296,14 @@ export function TicketsClient() {
     }
   }
 
+  // The open ticket leads the list when this page of this tab does not hold it (a shared link, or one just resolved).
+  const extra = expanded && linked?.msg_ts === expanded && tickets && !tickets.some((t) => t.msg_ts === expanded) ? linked : null;
+  const shown = tickets ? (extra ? [extra, ...tickets] : tickets) : null;
+  const missing = expanded !== null && threadIssue === "gone" && tickets !== null && !tickets.some((t) => t.msg_ts === expanded);
+  const toFirstPage = () => showInAddress(null, "page");
+
   return (
+    <>
     <Card padding="flush">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4" style={{ borderBottom: "1px solid var(--border)" }}>
         <div className="hc-segmented w-fit" role="group" aria-label="Filter tickets by status">
@@ -268,7 +314,11 @@ export function TicketsClient() {
               type="button"
               aria-pressed={status === t.key}
               className="hc-segmented-item px-3"
-              onClick={() => setStatus(t.key)}
+              onClick={() => {
+                toFirstPage();
+                showInAddress(t.key === "open" ? null : t.key, "status");
+                setStatus(t.key);
+              }}
             >
               {t.label}
             </button>
@@ -283,10 +333,15 @@ export function TicketsClient() {
           <Input
             type="search"
             className="hc-input-search"
+            defaultValue={search}
             onChange={(e) => {
               const v = e.target.value;
               if (searchTimer.current) clearTimeout(searchTimer.current);
-              searchTimer.current = setTimeout(() => setSearch(v), 300);
+              searchTimer.current = setTimeout(() => {
+                toFirstPage();
+                showInAddress(v.trim() || null, "q");
+                setSearch(v);
+              }, 300);
             }}
             placeholder="Search tickets"
             aria-label="Search tickets"
@@ -302,15 +357,21 @@ export function TicketsClient() {
         </div>
       )}
 
-      {tickets === null ? (
+      {missing && (
+        <div className="p-4 pb-0">
+          <Callout tone="danger" icon="important">That ticket no longer exists.</Callout>
+        </div>
+      )}
+
+      {shown === null ? (
         <div role="status" aria-live="polite">
           <EmptyState title="Loading tickets..." icon="message-simple" />
         </div>
-      ) : tickets.length === 0 ? (
+      ) : shown.length === 0 ? (
         listError ? null : <EmptyState title="No tickets found" icon="checkmark-all" />
       ) : (
         <ul>
-          {tickets.map((t, i) => {
+          {shown.map((t, i) => {
             const open = expanded === t.msg_ts;
             return (
               <li key={t.msg_ts} style={i > 0 ? { borderTop: "1px solid var(--border)" } : undefined}>
@@ -325,7 +386,7 @@ export function TicketsClient() {
                     <span className="line-clamp-2 block text-sm font-bold break-words" title={t.description || undefined}>
                       {t.description || "[no text]"}
                     </span>
-                    <Muted className="text-xs">Opened by @{t.opened_by_slack_id}</Muted>
+                    <Muted className="text-xs">Opened by {t.opened_by_name ?? `@${t.opened_by_slack_id}`}</Muted>
                   </span>
                   <Badge tone={t.status === "open" ? "warning" : "success"}>
                     {t.status === "open" ? "Open" : "Resolved"}
@@ -385,7 +446,10 @@ export function TicketsClient() {
                       <div className="flex flex-col gap-2">
                         <Textarea
                           value={draft}
-                          onChange={(e) => setDraft(e.target.value)}
+                          onChange={(e) => {
+                            setDraft(e.target.value);
+                            sessionStorage.setItem(draftKey(t.msg_ts), e.target.value);
+                          }}
                           placeholder="Reply in the thread as you"
                           aria-label="Reply in the thread"
                           rows={2}
@@ -414,5 +478,7 @@ export function TicketsClient() {
         </ul>
       )}
     </Card>
+    {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => `/tickets?${new URLSearchParams({ ...(status === "open" ? {} : { status }), ...(search.trim() ? { q: search.trim() } : {}), page: String(n) })}`} />}
+    </>
   );
 }

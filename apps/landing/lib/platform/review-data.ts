@@ -32,6 +32,9 @@ import { PARKED_STATUS } from "./review";
 
 export const DESK_STATUSES = ["submitted", "in-review", PARKED_STATUS, "second-pass", "needs-changes", "approved", "banned"] as const;
 
+// The projects the desk lists: every ship in a desk state, and archived or rejected ones whatever their status.
+export const DESK_LISTED_WHERE = { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] };
+
 export const minutesOf = (hours: number): number => Math.round(hours * 60);
 
 export type DeskJournal = {
@@ -51,6 +54,8 @@ export type DeskJournal = {
   editedAt: Date | null;
   lapseUrl: string | null;
   lapseVerified: boolean | null;
+  /** Hackatime time added at submit (tracked-time.ts). */
+  tracked?: boolean;
 };
 
 export type DeskShip = {
@@ -60,7 +65,6 @@ export type DeskShip = {
   description: string | null;
   capabilityStatement: string | null;
   openSourceLicense: string | null;
-  researchMode: boolean | null;
   aiUseCategories: string[];
   aiEstimatedPercent: number | null;
   aiGeneratedDescription: string | null;
@@ -85,6 +89,7 @@ export type DeskShip = {
   firstPassBy: string | null;
   firstPassAt: Date | null;
   firstPassNote: string | null;
+  firstPassAiMinutes: number | null;
   firstPassMinutes: number | null;
   triage: string | null;
   triageBy: string | null;
@@ -119,8 +124,8 @@ export type DeskShip = {
 // The queue and the counts need only whose hours each entry holds. The text of every entry of every ship is read for one ship at a
 // time (loadDeskShip, loadDeskJournals), so the list does not grow with what builders have written.
 const journalOrder = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.JournalEntryOrderByWithRelationInput[];
-const journalSelect = { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true } satisfies Prisma.JournalEntrySelect;
-const listJournalSelect = { authorId: true, hours: true, keptMinutes: true } satisfies Prisma.JournalEntrySelect;
+const journalSelect = { id: true, seq: true, title: true, body: true, hours: true, status: true, reviewAction: true, keptMinutes: true, totalCutMinutes: true, reviewReason: true, authorId: true, createdAt: true, editedAt: true, lapseUrl: true, tracked: true } satisfies Prisma.JournalEntrySelect;
+const listJournalSelect = { authorId: true, hours: true, keptMinutes: true, tracked: true } satisfies Prisma.JournalEntrySelect;
 
 export type DeskListShip = Omit<DeskShip, "journals"> & { journals: { authorId: string; hours: number; minutes: number; keptMinutes: number | null }[] };
 
@@ -132,7 +137,6 @@ const baseSelect = {
   description: true,
   capabilityStatement: true,
   openSourceLicense: true,
-  researchMode: true,
   aiUseCategories: true,
   aiEstimatedPercent: true,
   aiGeneratedDescription: true,
@@ -156,6 +160,7 @@ const baseSelect = {
   firstPassBy: true,
   firstPassAt: true,
   firstPassNote: true,
+  firstPassAiMinutes: true,
   firstPassMinutes: true,
   triage: true,
   triageBy: true,
@@ -214,7 +219,7 @@ export function toDeskShip(row: DeskRow, exceptionIds: readonly string[] = [], l
   return shipFields(fields, journal.map((entry) => reviewerJournal(entry, lapseHosts)), exceptionIds);
 }
 
-function shipFields<J extends { minutes: number }>(row: ProjectFields, journals: J[], exceptionIds: readonly string[]): Omit<DeskShip, "journals"> & { journals: J[] } {
+function shipFields<J extends { minutes: number; authorId: string }>(row: ProjectFields, journals: J[], exceptionIds: readonly string[]): Omit<DeskShip, "journals"> & { journals: J[] } {
   const { collaborators, claimedBy, claimedAt, claimHeartbeatAt, ownerId, ...rest } = row;
   const team = teamFacts(collaborators);
   return {
@@ -238,7 +243,9 @@ function shipFields<J extends { minutes: number }>(row: ProjectFields, journals:
       assignedTo: row.assignedTo,
       reshippedAt: row.reshippedAt,
       proposedBanBy: row.proposedBanBy,
-      collaboratorIds: team.collaboratorIds,
+      firstPassBy: row.firstPassBy,
+      // Anyone with a journal entry counts as on the team, even after leaving it: nobody reviews their own hours.
+      collaboratorIds: [...new Set([...team.collaboratorIds, ...journals.map((entry) => entry.authorId).filter((id) => id !== ownerId)])],
       pendingInviteIds: team.pendingInviteIds,
       ownerBanned: Boolean(row.owner.bannedAt),
       shelved: shelvedOf(row),
@@ -282,7 +289,7 @@ export async function loadDeskJournals(seq: number): Promise<DeskJournal[]> {
 export async function listDeskShips(now: Date = new Date()): Promise<DeskListShip[]> {
   const rows = await db().project.findMany({
     // Archived and rejected ships stay listed whatever their status, so staff can still open and restore them.
-    where: { OR: [{ status: { in: [...DESK_STATUSES] } }, { archivedAt: { not: null } }, { rejectedAt: { not: null } }] },
+    where: DESK_LISTED_WHERE,
     select: listSelect,
     orderBy: [{ firstShippedAt: "asc" }, { submittedAt: "asc" }, { seq: "asc" }],
   });
@@ -307,6 +314,14 @@ export async function listDeskPeople(ids: readonly string[]): Promise<Map<string
   if (unique.length === 0) return new Map();
   const people = await db().person.findMany({ where: { id: { in: unique } }, select: { id: true, displayName: true, email: true } });
   return new Map(people.map((person) => [person.id, { displayName: person.displayName, email: person.email }]));
+}
+
+// Teammates' birthdays, for the age column of a team ship. Like the owner's, only the age is shown.
+export async function listDeskBirthdays(ids: readonly string[]): Promise<Map<string, Date | null>> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return new Map();
+  const people = await db().person.findMany({ where: { id: { in: unique } }, select: { id: true, birthday: true } });
+  return new Map(people.map((person) => [person.id, person.birthday]));
 }
 
 export async function pendingOreFor(projectId: string): Promise<number> {

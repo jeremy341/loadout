@@ -24,7 +24,7 @@ function LogRow({ row, ids }: { row: ReviewAuditRow; ids: Map<string, string> })
       <td className="min-w-48 whitespace-normal" data-wide>
         <AuditProject row={row} />
         <div className="hc-caption text-xs">by <AuditBuilder row={row} /></div>
-        {note && <div className="mt-1 break-words">{note}</div>}
+        {note && <div className="mt-1 whitespace-pre-wrap break-words">{note}</div>}
       </td>
       <td className="whitespace-nowrap" data-label="Checks">
         {showsChecks(row) && (

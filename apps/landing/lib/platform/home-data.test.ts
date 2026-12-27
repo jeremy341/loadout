@@ -37,6 +37,12 @@ describe("nextStepFor", () => {
     });
   });
 
+  test("a blocker a journal entry can't clear opens the project", () => {
+    for (const code of ["cover_required", "hackatime_hours", "address_required"] as const) {
+      expect(nextStepFor(project, { code, message: "Fix it." })).toEqual({ text: "Fix it.", label: "Open the project", href: "/dashboard/projects/p1" });
+    }
+  });
+
   test("with nothing blocking it is ready to ship", () => {
     expect(nextStepFor(project, null)).toMatchObject({ label: "Review and ship", href: "/dashboard/projects/p1/ship" });
   });

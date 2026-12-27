@@ -11,7 +11,7 @@ Sometimes the shop won't have the equipment your next build needs. Custom Orders
 
 ## What do I need to ask for a custom order?
 
-You'll need reviewed work and enough Ore for the quote. Some items may also need a level or request tier. We haven't set those tiers yet, so there's no number to aim for. Meeting the requirements lets you ask, but doesn't guarantee approval.
+You'll need an approved Flagship project and enough Ore for the quote. A Flagship is a project of yours that a reviewer has marked as a standout. This rule is provisional. Some items may also need a level or request tier. We haven't set those tiers yet, so there's no number to aim for. Meeting the requirements lets you ask, but doesn't guarantee approval.
 
 Explain the job the item will do. If you want a machine for a home server, tell us what you'll run on it and which requirements your current setup can't meet. That gives the team a reason to consider that machine instead of treating every expensive device as interchangeable.
 
@@ -21,6 +21,10 @@ Explain the job the item will do. If you want a machine for a home server, tell 
 2. **Let us check it.** We look at the technical use, supplier, cost and whether we can deliver it to you or provide a grant.
 3. **Read the quote.** If approved, it should name the exact item, base Ore price, discounts, Requisition eligibility and delivery terms.
 4. **Accept or decline.** You need to meet the requirements and have enough Ore before accepting. Sending the request doesn't commit you to buying it.
+
+If we can't buy an accepted item, we cancel the order before it ships. Your Ore goes back to your balance, any Requisition you used is returned, and you can read why on the order.
+
+A quote you don't answer within 14 days lapses, and you can send the request again for a new one. This rule is provisional.
 
 Wait for that quote before treating a price as agreed. A similar-looking model from another supplier can have a different total or different delivery terms.
 

@@ -51,7 +51,7 @@ export async function readSharedJournal(projectId: string, token: string): Promi
   const project = await sharedProject(projectId, token);
   if (!project) return null;
   const rows = await db().journalEntry.findMany({
-    where: { projectId: project.id, author: { bannedAt: null } },
+    where: { projectId: project.id, author: { bannedAt: null }, tracked: false },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -107,7 +107,7 @@ export async function shareToken(projectId: string): Promise<string | null> {
 export type ShareChange = "create" | "regenerate" | "revoke";
 
 // A link is made only for an approved project with at least one journal entry.
-const CAN_CREATE = { status: "approved", journal: { some: {} }, ...LIVE_PROJECT } as const;
+const CAN_CREATE = { status: "approved", journal: { some: { tracked: false } }, ...LIVE_PROJECT } as const;
 
 // What the desk needs to draw the link: the token, and whether one could be made now.
 export async function shareState(seq: number): Promise<{ projectId: string; token: string | null; canCreate: boolean } | null> {

@@ -271,15 +271,15 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect(await held(mate, ship.id)).toBe(100);
   });
 
-  test("a correction is made on one journal entry and changes only its author's Ore, never paying spent Ore twice", async () => {
+  test("a correction is made for one person and changes only their Ore, never paying spent Ore twice", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 310);
     const mateEntry = (await db().journalEntry.findFirstOrThrow({ where: { projectId: ship.id, authorId: mate }, select: { id: true } })).id;
-    // A team project needs the entry: a project-wide total cannot say whose hours changed.
+    // A team project needs the person: a project-wide total cannot say whose hours changed.
     const refused = await A.correctApprovedHours(IDLE, form(ship.seq, { hours: "5", reason: REASON }));
     expect(refused.status).toBe("error");
     await spend(mate, 40);
     // 310 minutes down to 10: 102 Ore becomes creditFor(310) = 52 Ore, so 50 Ore are due back from the teammate, who holds 12.
-    const down = await A.correctApprovedHours(IDLE, form(ship.seq, { journalId: mateEntry, hours: String(10 / 60), reason: REASON }));
+    const down = await A.correctApprovedHours(IDLE, form(ship.seq, { [`hours_${mate}`]: String(10 / 60), reason: REASON }));
     expect(down.status).toBe("saved");
     expect(await held(owner, ship.id)).toBe(50);
     expect(await held(mate, ship.id)).toBe(40);
@@ -289,10 +289,24 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     expect(after.approvedMinutes).toBe(310);
     expect((await db().journalEntry.findUniqueOrThrow({ where: { id: mateEntry }, select: { keptMinutes: true } })).keptMinutes).toBe(10);
     // Back up to 310: the teammate only gets the 12 Ore that actually came back.
-    const up = await A.correctApprovedHours(IDLE, form(ship.seq, { journalId: mateEntry, hours: String(310 / 60), reason: REASON }));
+    const up = await A.correctApprovedHours(IDLE, form(ship.seq, { [`hours_${mate}`]: String(310 / 60), reason: REASON }));
     expect(up.status).toBe("saved");
     expect(await held(mate, ship.id)).toBe(52);
     expect(await held(owner, ship.id)).toBe(50);
+  });
+
+  test("after a total was lowered, correcting one person leaves the others what they counted", async () => {
+    const owner = await person("cut-owner");
+    const mate = await person("cut-mate");
+    // Two 6 hour entries approved at 8 hours: each counts 4.
+    const ship = await project(owner, [mate], [{ authorId: owner, minutes: 360 }, { authorId: mate, minutes: 360 }], { status: "approved", approvedMinutes: 480 });
+    await db().journalEntry.updateMany({ where: { projectId: ship.id }, data: { status: "approved", totalCutMinutes: 120 } });
+    for (const id of [owner, mate]) await db().ledgerEntry.create({ data: { personId: id, projectId: ship.id, amountOre: 40, status: "confirmed", kind: "approved_hours", reason: "Approved.", confirmedAt: new Date() } });
+    const result = await A.correctApprovedHours(IDLE, form(ship.seq, { [`hours_${owner}`]: "0", reason: REASON }));
+    expect(result.status).toBe("saved");
+    expect((await db().project.findUniqueOrThrow({ where: { id: ship.id }, select: { approvedMinutes: true } })).approvedMinutes).toBe(240);
+    expect(await held(owner, ship.id)).toBe(0);
+    expect(await held(mate, ship.id)).toBe(40);
   });
 
   test("a solo project can still be corrected by its total, as before", async () => {
@@ -337,7 +351,7 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
     await toSecondPass(ship.id);
     expect((await approve(ship.seq)).status).toBe("saved");
     await spend(mate, 50);
-    const down = await A.correctApprovedHours(IDLE, form(ship.seq, { journalId: ship.entryIds[1], hours: "0", reason: REASON }));
+    const down = await A.correctApprovedHours(IDLE, form(ship.seq, { [`hours_${mate}`]: "0", reason: REASON }));
     expect(down.status).toBe("saved");
     expect(await held(mate, ship.id)).toBe(50);
     return { owner, mate, ship };
@@ -362,7 +376,7 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
 
   test("an upward correction after a short clawback never pays the team more than one person would get (S2)", async () => {
     const { owner, mate, ship } = await shortClawback();
-    const up = await A.correctApprovedHours(IDLE, form(ship.seq, { journalId: ship.entryIds[0], hours: "10", reason: REASON }));
+    const up = await A.correctApprovedHours(IDLE, form(ship.seq, { [`hours_${owner}`]: "10", reason: REASON }));
     expect(up.status).toBe("saved");
     expect(await shipTotal([owner, mate], ship.id)).toBe(100);
     expect(await held(owner, ship.id)).toBe(50);
@@ -531,11 +545,10 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
       await toSecondPass(first.id);
       // Ore that no ship holds, enough for one order each, so no clawback in the race can leave a spend short.
       for (const buyer of [x, y]) await db().ledgerEntry.create({ data: { personId: buyer, amountOre: 25, status: "confirmed", kind: "adjustment", reason: "Test float", confirmedAt: new Date() } });
-      const xEntry = third.entryIds[0];
       const outcomes = await Promise.allSettled([
         approve(first.seq),
         A.unshipProject(IDLE, form(second.seq, { reason: REASON })),
-        A.correctApprovedHours(IDLE, form(third.seq, { journalId: xEntry, hours: "0.5", reason: REASON })),
+        A.correctApprovedHours(IDLE, form(third.seq, { [`hours_${x}`]: "0.5", reason: REASON })),
         placeOrder({ personId: x, lines: [{ itemId: SPEND_ITEM, quantity: 1 }] }),
         placeOrder({ personId: y, lines: [{ itemId: SPEND_ITEM, quantity: 1 }] }),
       ]);
@@ -704,12 +717,11 @@ describe.skipIf(!HAS_DB)("team credit against the database", () => {
 
   test("while a teammate is banned their Ore is not clawed back: unship and a correction of their entry wait", async () => {
     const { owner, mate, ship } = await approvedTeam(300, 300);
-    const mateEntry = (await db().journalEntry.findFirstOrThrow({ where: { projectId: ship.id, authorId: mate }, select: { id: true } })).id;
     try {
       await banPerson(mate);
       const unship = await A.unshipProject(IDLE, form(ship.seq, { reason: REASON }));
       expect(unship).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
-      const cut = await A.correctApprovedHours(IDLE, form(ship.seq, { journalId: mateEntry, hours: "1", reason: REASON }));
+      const cut = await A.correctApprovedHours(IDLE, form(ship.seq, { [`hours_${mate}`]: "1", reason: REASON }));
       expect(cut).toMatchObject({ status: "error", message: expect.stringContaining("banned") });
       expect(await held(mate, ship.id)).toBe(50);
       expect(await held(owner, ship.id)).toBe(50);

@@ -13,7 +13,7 @@ async function account(name: string, hcaId: string | null): Promise<string> {
   return row.id;
 }
 
-const identity = (hcaId: string, email: string): HcaIdentity => ({ id: hcaId, email, displayName: "Builder", slackId: null, verificationStatus: "verified", shipTo: null });
+const identity = (hcaId: string, email: string): HcaIdentity => ({ id: hcaId, email, displayName: "Builder", slackId: null, verificationStatus: "verified", shipTo: null, hasAddress: false });
 
 describe.skipIf(!process.env.DATABASE_URL)("signing in after the Hack Club email moved", () => {
   afterAll(async () => {

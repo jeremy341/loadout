@@ -6,7 +6,7 @@ import { MIN_README_WORDS } from "./readme";
 import { kindOfTrack } from "./projects";
 import type { WizardDraft } from "./wizard";
 
-export type ChecklistState = "done" | "not-yet" | "waiting" | "optional";
+export type ChecklistState = "done" | "not-yet" | "waiting";
 export type ChecklistItem = { id: string; label: string; state: ChecklistState };
 
 // The words for each state. "Not yet" is a to do, never an error, so it has no cross and no alarm colour.
@@ -14,7 +14,6 @@ export const STATE_WORDS: Record<ChecklistState, string> = {
   done: "Done",
   "not-yet": "Not yet",
   waiting: "Waiting",
-  optional: "Optional",
 };
 
 // Provisional: the ship minimum for a description (DESCRIPTION_MIN in ship.ts) and the README word count (MIN_README_WORDS) are
@@ -48,7 +47,7 @@ export function softwareChecklist(draft: WizardDraft): ChecklistItem[] {
     { id: "description", label: "Description written", state: draft.description.trim().length >= SHIP_DESCRIPTION_MIN ? "done" : "not-yet" },
     { id: "source", label: "Source code address is a public https address", state: source === "done" ? "done" : "not-yet" },
     { id: "readme", label: `README has ${MIN_README_WORDS} words`, state: "waiting" },
-    { id: "demo", label: "Demo address is a public https address", state: demo === "empty" ? "optional" : demo },
+    { id: "demo", label: "Demo address is a public https address", state: demo === "done" ? "done" : "not-yet" },
   ];
 }
 
@@ -60,7 +59,7 @@ export function checklistFor(draft: WizardDraft): ChecklistItem[] {
 // The copy around the lists and the coding-hours row. Draft wording from the flow spec; none of it is final until the owner signs it
 // off.
 export const CHECKLIST_COPY = {
-  hardwareIntro: "Hardware projects are checked on their build files, not on a video link. You add these before you submit. None of them are needed to create the project.",
+  hardwareIntro: "Hardware projects are checked on their build files, and need a demo link too. You add these before you submit. None of them are needed to create the project.",
   checkHeading: "What the build check looks at",
   checkNote: "Creating the project does not need these. They are checked before you submit.",
 } as const;

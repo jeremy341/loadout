@@ -94,7 +94,7 @@ export default async function FulfillerPage({ params }: { params: Promise<{ id: 
       <Orders id="fulfiller-shipped" title={profile.shipped.length >= FULFILLER_HISTORY_MAX ? "Latest shipped" : "Shipped"} at="Shipped" empty="Nothing shipped yet." rows={profile.shipped} />
 
       <section className="fd-panel stk" aria-labelledby="fulfiller-payouts">
-        <h2 id="fulfiller-payouts" className="hc-heading text-base">Payouts ({profile.payouts.length})</h2>
+        <h2 id="fulfiller-payouts" className="hc-heading text-base">Payouts ({profile.payoutCount > profile.payouts.length ? `latest ${profile.payouts.length} of ${profile.payoutCount}` : profile.payoutCount})</h2>
         {profile.payouts.length === 0 ? (
           <EmptyState title="No payouts yet." icon="payment" />
         ) : (

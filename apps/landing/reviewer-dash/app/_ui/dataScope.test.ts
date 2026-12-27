@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dataScopeFor } from "./dataScope";
+import { dataScopeFor, visibleNote } from "./dataScope";
 
 describe("dataScopeFor", () => {
   test("Operations says it is saved, not sample", () => {
@@ -8,7 +8,22 @@ describe("dataScopeFor", () => {
     expect(scope?.text).toContain("audit history");
   });
 
-  test("ship pages are mixed: reviews saved, sample ships in memory", () => {
+  test("a saved page draws no note", () => {
+    for (const path of ["/operations", "/review/age-exceptions", "/fulfillers", "/news", "/shop"]) expect(visibleNote(path, true), path).toBeNull();
+  });
+
+  test("pages that can list invented rows are labelled when this server has samples, and not otherwise", () => {
+    for (const path of ["/review", "/projects", "/bans", "/reports", "/events", "/forms", "/tickets", "/players", "/no-such-page"]) {
+      expect(visibleNote(path, true)?.label, path).toBe("Sample data");
+      expect(visibleNote(path, false), path).toBeNull();
+    }
+  });
+
+  test("the Budget read-only warning about invented figures always shows", () => {
+    for (const samples of [true, false]) expect(visibleNote("/budget", samples)?.text).toContain("invented");
+  });
+
+  test("ship pages are mixed: real reviews and sample ships", () => {
     for (const path of ["/review", "/review/2041", "/review/stats", "/review/spot-check", "/projects", "/projects/2041"]) {
       expect(dataScopeFor(path)?.kind).toBe("mixed");
     }
@@ -26,7 +41,7 @@ describe("dataScopeFor", () => {
   });
 
   test("tickets and news are saved, and the Overview leaves its note to the figures", () => {
-    expect(dataScopeFor("/tickets")?.text).toContain("saved to the database");
+    expect(dataScopeFor("/tickets")?.text).toContain("sample tickets");
     expect(dataScopeFor("/news")?.kind).toBe("saved");
     expect(dataScopeFor("/")).toBeNull();
   });

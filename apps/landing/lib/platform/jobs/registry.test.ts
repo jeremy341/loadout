@@ -14,6 +14,7 @@ describe("the job registry", () => {
       "erasure",
       "fraud-precheck",
       "fraud-robert-sync",
+      "auto-tidy",
     ]);
   });
 

@@ -5,11 +5,10 @@ import SlackName from "@/reviewer-dash/app/_ui/SlackName";
 import {
   Card,
   CardHeader,
+  Details,
   EmptyRow,
   Muted,
   PageHeader,
-  Stat,
-  StatGrid,
   Table,
 } from "@/reviewer-dash/app/_ui/ui";
 import { TicketsClient } from "./TicketsClient";
@@ -57,21 +56,20 @@ export default async function TicketsPage() {
         description="Support requests from builders. Reply in the thread or resolve from here."
       />
 
-      <StatGrid>
-        <Stat label="Total" value={stats.total} icon="list-bulleted" />
-        <Stat label="Open" value={stats.open} icon="message-exclamation" />
-        <Stat label="Resolved" value={stats.resolved} icon="checkmark" />
-      </StatGrid>
-
-      <Card>
-        <CardHeader title="Tickets, last 30 days" icon="easel-analytics" action={<Muted className="text-xs">Created vs resolved per day</Muted>} />
-        <TicketsActivityChart points={activity} />
-      </Card>
-
       <TicketsClient />
 
-      {/* Helpers are added and removed on Team & roles, the one place for staff changes (owner decision, 21 Dec 2026). */}
-      <ResolverLeaderboard />
+      {/* The figures are read now and then; the list above is the daily work. */}
+      <Details summary={`Activity and top resolvers: ${stats.total} total, ${stats.open} open, ${stats.resolved} resolved`}>
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader title="Tickets, last 30 days" icon="easel-analytics" action={<Muted className="text-xs">Created vs resolved per day</Muted>} />
+            <TicketsActivityChart points={activity} />
+          </Card>
+
+          {/* Helpers are added and removed on Team & roles, the one place for staff changes (owner decision, 21 Dec 2026). */}
+          <ResolverLeaderboard />
+        </div>
+      </Details>
     </div>
   );
 }

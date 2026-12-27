@@ -91,7 +91,7 @@ function findTarget(body: OutcomeBody): Target {
 type Applied = { recorded: boolean; advanced: boolean; state: string };
 type Store = Parameters<Parameters<ReturnType<typeof db>["$transaction"]>[0]>[0];
 
-async function applyOutcome(client: Store, target: NonNullable<Target>, reading: Reading, reviewedAt: string): Promise<Applied> {
+async function applyOutcome(client: Store, target: NonNullable<Target>, reading: Reading, reviewedAt: string, note: string): Promise<Applied> {
   const project = await client.project.findFirst({ where: { seq: target.seq }, select: { id: true, seq: true, submittedAt: true } });
   if (!project) return { recorded: false, advanced: false, state: "unmatched_project" };
   if (target.externalId === null) return { recorded: false, advanced: false, state: "cycle_unknown" };
@@ -104,7 +104,7 @@ async function applyOutcome(client: Store, target: NonNullable<Target>, reading:
       status: reading.status,
       score: reading.score,
       summary: reading.summary,
-      detail: { source: "webhook", externalId: target.externalId, reviewedAt },
+      detail: { source: "webhook", externalId: target.externalId, reviewedAt, note },
     },
     client,
   );
@@ -118,13 +118,13 @@ const isDuplicate = (error: unknown) => (error as { code?: string } | null)?.cod
 // timestamp tolerance finds its signature already stored and is not processed again (L3). If applying fails, the transaction
 // rolls back the signature with it, so the sender's retry of the same request is applied instead of being called a duplicate.
 // Two identical deliveries at once: the second waits on the unique key and then sees the first one's row.
-async function applyOnce(signature: string, target: Target, reading: Reading, reviewedAt: string): Promise<Applied | "duplicate"> {
+async function applyOnce(signature: string, target: Target, reading: Reading, reviewedAt: string, note: string): Promise<Applied | "duplicate"> {
   if (!databaseConfigured()) return { recorded: false, advanced: false, state: target === null ? "unmatched" : "no_database" };
   try {
     return await db().$transaction(async (tx) => {
       await tx.webhookReplay.create({ data: { signature } });
       if (target === null) return { recorded: false, advanced: false, state: "unmatched" };
-      return applyOutcome(tx, target, reading, reviewedAt);
+      return applyOutcome(tx, target, reading, reviewedAt, note);
     });
   } catch (error) {
     if (isDuplicate(error)) return "duplicate";
@@ -132,10 +132,12 @@ async function applyOnce(signature: string, target: Target, reading: Reading, re
   }
 }
 
-function readOutcome(body: OutcomeBody): { reading: Reading; reviewedAt: string } | null {
+function readOutcome(body: OutcomeBody): { reading: Reading; reviewedAt: string; note: string } | null {
   const reviewedAt = typeof body.outcome?.reviewedAt === "string" ? body.outcome.reviewedAt : new Date().toISOString();
   const reading = verdictFor({ trustScore: Number(body.outcome?.trustScore), note: "", reviewedAt, robertState: "decided" });
-  return reading ? { reading, reviewedAt } : null;
+  // Plain text for reviewers only, cut to the length the poll keeps.
+  const note = typeof body.outcome?.reason === "string" ? body.outcome.reason.slice(0, 2000) : "";
+  return reading ? { reading, reviewedAt, note } : null;
 }
 
 // Events other than outcome.set are answered without touching anything.
@@ -162,13 +164,13 @@ export async function POST(req: Request) {
 
   const outcome = readOutcome(body);
   if (!outcome) return reply({ ok: false, error: "No usable score in the outcome." }, 400);
-  const { reading, reviewedAt } = outcome;
+  const { reading, reviewedAt, note } = outcome;
 
   // Only a verified signature is recorded, so an attacker cannot fill the replay table without the secret.
   const signature = req.headers.get(WEBHOOK_SIGNATURE_HEADER) ?? "";
   let applied: Applied | "duplicate";
   try {
-    applied = await applyOnce(signature, findTarget(body), reading, reviewedAt);
+    applied = await applyOnce(signature, findTarget(body), reading, reviewedAt, note);
   } catch (error) {
     // Nothing was kept, so the sender may retry the same request. Only the error name is logged; a message can carry row data.
     console.error("fraud-outcome: apply failed", (error as { name?: string } | null)?.name ?? "unknown");

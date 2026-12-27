@@ -1,5 +1,7 @@
 import { addDays, MEDIAN_DAYS, normaliseDays, type DayFlag } from "@/lib/platform/hackatime/rules";
 import type { LapseTimelapse } from "@/lib/platform/hackatime/lapses";
+import type { Insights, SessionCounts } from "@/lib/platform/hackatime/review-evidence";
+import { spreadSeconds } from "./hackatimeCharts";
 import { reviewerSamplesOn } from "./reviewerSamples";
 
 export type HackatimeLinkRow = {
@@ -54,6 +56,8 @@ export type HackatimeReport = {
   days: HackatimeDayEvidence[];
   // Longest first. Empty for sample evidence without stored days.
   projects: HackatimeProjectTime[];
+  // A sample ship's own languages, trust and session counts. A real report never has it: those are read live.
+  sampleDetail?: { insights: Insights; sessions: SessionCounts };
 };
 
 export type HackatimePersonReport = {
@@ -61,6 +65,32 @@ export type HackatimePersonReport = {
   name: string;
   report: HackatimeReport;
 };
+
+// Why there is no tracked figure to show. Missing data is never a zero.
+export function hackatimeMissingReason(report: HackatimeReport | undefined): string {
+  if (report?.sample) return "No sample time";
+  if (!report?.linked) return "Not connected";
+  if (report.projectNames.length === 0) return "No Hackatime project linked";
+  if (!report.syncStatus) return "Not synced yet";
+  if (report.syncStatus !== "ok") return "Last sync failed";
+  return "No time recorded";
+}
+
+/** One person's Hackatime time as a figure ("0m" for a stored zero), or why there is none. */
+export const hackatimeTimeText = (report: HackatimeReport | undefined): string =>
+  report && report.totalSeconds !== null ? formatSeconds(report.totalSeconds) : hackatimeMissingReason(report);
+
+/** A ship's Hackatime time across its people. A partial total says how many people it leaves out. */
+export function hackatimeSummaryText(people: HackatimePersonReport[]): string {
+  const known = people.flatMap((person) => (person.report.totalSeconds === null ? [] : [person.report.totalSeconds]));
+  if (known.length === 0) {
+    const reasons = [...new Set(people.map((person) => hackatimeMissingReason(person.report)))];
+    return reasons.join(", ") || hackatimeMissingReason(undefined);
+  }
+  const total = formatSeconds(known.reduce((sum, seconds) => sum + seconds, 0));
+  const missing = people.length - known.length;
+  return missing === 0 ? total : `${total} (${missing} of ${people.length} people without data)`;
+}
 
 export type HackatimeReportInput = {
   personId: string;
@@ -89,11 +119,28 @@ export function emptyHackatimeReport(sample = false, scope: HackatimeReport["sco
   };
 }
 
+export type SampleHackatimeProject = { name: string; minutes: number; sessions?: number };
+export type SampleHackatimeExtra = {
+  // The sample's journal days, "YYYY-MM-DD", with the minutes each one logs.
+  journalDays: { day: string; minutes: number }[];
+  languages: { name: string; percent: number }[];
+  trust: string;
+};
+
 export function sampleHackatimeReport(
-  projects: { name: string; minutes: number }[],
+  projects: SampleHackatimeProject[],
   env: NodeJS.ProcessEnv = process.env,
+  extra?: SampleHackatimeExtra,
 ): HackatimeReport {
   if (!reviewerSamplesOn(env) || projects.length === 0) return emptyHackatimeReport();
+  const totalSeconds = projects.reduce((sum, project) => sum + project.minutes * 60, 0);
+  const logged = [...(extra?.journalDays ?? [])].filter((row) => row.minutes > 0).sort((a, b) => a.day.localeCompare(b.day));
+  const parts = spreadSeconds(totalSeconds, logged.map((row) => row.minutes));
+  const byDay = new Map<string, number>();
+  logged.forEach((row, index) => byDay.set(row.day, (byDay.get(row.day) ?? 0) + parts[index]));
+  const days = [...byDay].map(([day, seconds]) => ({ day, seconds, flags: [] }));
+  const sessions = Object.fromEntries(projects.map((project) => [project.name, project.sessions ?? 0]));
+  const sessionTotal = Object.values(sessions).reduce((sum, count) => sum + count, 0);
   return {
     scope: "project",
     linked: true,
@@ -102,11 +149,26 @@ export function sampleHackatimeReport(
     syncStatus: "sample",
     syncError: null,
     projectNames: projects.map((project) => project.name),
-    totalSeconds: projects.reduce((sum, project) => sum + project.minutes * 60, 0),
-    days: [],
-    projects: [],
+    totalSeconds,
+    days,
+    projects: days.length === 0 ? [] : projects
+      .map((project) => ({ name: project.name, seconds: project.minutes * 60, firstDay: days[0].day, lastDay: days[days.length - 1].day }))
+      .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name)),
+    ...(extra
+      ? {
+          sampleDetail: {
+            insights: {
+              projectLanguages: extra.languages.map((row) => ({ name: row.name, percent: row.percent, seconds: Math.round((totalSeconds * row.percent) / 100) })),
+              languages: [], editors: [], operatingSystems: [], machines: [],
+              trust: { level: extra.trust, value: 0 },
+            },
+            sessions: { total: sessionTotal, longestSeconds: 0, byProject: sessions },
+          },
+        }
+      : {}),
   };
 }
+
 export function buildHackatimeReport(input: HackatimeReportInput): HackatimeReport {
   const { personId, projectId, link, mappings, hours, window } = input;
   if (!link) return emptyHackatimeReport(input.sample);

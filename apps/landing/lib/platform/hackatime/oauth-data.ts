@@ -105,7 +105,7 @@ export async function deleteOAuthAttempt(id: string): Promise<void> {
 export async function completeOAuthLink(
   input: { attemptId: string; personId: string; hackatimeUserId: string; tokens: OAuthTokens; now?: Date },
   env?: Env,
-): Promise<{ ok: true; relinked: boolean } | { ok: false; code: "invalid-state" | "missing-person" | "banned" | "invalid-id" | "in-use" }> {
+): Promise<{ ok: true; relinked: boolean } | { ok: false; code: "invalid-state" | "missing-person" | "banned" | "invalid-id" | "in-use" | "other-account" }> {
   if (!isValidHackatimeUserId(input.hackatimeUserId)) return { ok: false, code: "invalid-id" };
   const now = input.now ?? new Date();
   const accessTokenEncrypted = encryptPII(input.tokens.accessToken, env);
@@ -141,6 +141,11 @@ export async function completeOAuthLink(
 
     const existing = await tx.hackatimeLink.findUnique({ where: { personId: input.personId }, select: { hackatimeUserId: true } });
     const relinked = Boolean(existing && existing.hackatimeUserId !== input.hackatimeUserId);
+    // Switching accounts would drop the Hackatime projects already chosen for LOADOUT projects, which is unlinking them.
+    if (relinked && (await tx.hackatimeProject.count({ where: { personId: input.personId, projectId: { not: null } } })) > 0) {
+      await tx.hackatimeOAuthAttempt.deleteMany({ where: { id: input.attemptId } });
+      return { ok: false, code: "other-account" } as const;
+    }
     if (relinked) {
       await tx.hoursDay.deleteMany({ where: { personId: input.personId } });
       await tx.hackatimeProject.deleteMany({ where: { personId: input.personId } });

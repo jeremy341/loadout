@@ -57,7 +57,7 @@ describe.skipIf(!HAS_DB)("over-budget flag against the database", () => {
     expect(await payouts(fulfiller)).toBe(0);
 
     // Once an owner clears the flag, the shipment goes through and pays once.
-    expect(await clearOrderFlag(orderId, owner, "Budget checked and approved by the owner.")).toEqual({ ok: true });
+    expect(await clearOrderFlag(orderId, owner, "Budget checked and approved by the owner.", 9000)).toEqual({ ok: true });
     expect(await shipOrder(orderId, fulfiller, { trackingNumber: "TRACK-1234567890" }, false)).toEqual({ ok: true });
     expect(await statusOf(orderId)).toBe("shipped");
     expect(await payouts(fulfiller)).toBe(1);
@@ -70,10 +70,10 @@ describe.skipIf(!HAS_DB)("over-budget flag against the database", () => {
     await db().fulfiller.create({ data: { personId: owner, addedById: owner } });
     await db().fulfillmentCommitment.create({ data: { orderId, fulfillerId: owner } });
     expect(await flagOrder(orderId, owner, "The real price came in well over the budget for this item.")).toEqual({ ok: true });
-    expect(await clearOrderFlag(orderId, owner, "Approving my own flag.")).toMatchObject({ ok: false, code: "own_flag" });
+    expect(await clearOrderFlag(orderId, owner, "Approving my own flag.", 9000)).toMatchObject({ ok: false, code: "own_flag" });
     // Another owner can.
     const second = await person("owner2");
-    expect(await clearOrderFlag(orderId, second, "Budget checked and approved by the owner.")).toEqual({ ok: true });
+    expect(await clearOrderFlag(orderId, second, "Budget checked and approved by the owner.", 9000)).toEqual({ ok: true });
   });
 
   test("a discounted order may be bought up to the items' price before the discount", async () => {

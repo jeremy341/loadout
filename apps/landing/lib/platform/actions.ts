@@ -102,10 +102,6 @@ export async function updateProject(_prev: FormState, formData: FormData): Promi
   const recordInput: Parameters<typeof checkProjectRecordInput>[0] = {};
   if (formData.has("capabilityStatement")) recordInput.capabilityStatement = formData.get("capabilityStatement");
   if (formData.has("openSourceLicense")) recordInput.openSourceLicense = formData.get("openSourceLicense");
-  if (formData.get("researchModePresent") === "1") {
-    recordInput.researchModePresent = true;
-    recordInput.researchMode = formData.get("researchMode");
-  }
   const record = checkProjectRecordInput(recordInput);
   if (!record.ok) return { status: "error", field: record.field, message: record.message };
 

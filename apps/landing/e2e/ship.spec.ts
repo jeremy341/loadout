@@ -57,6 +57,7 @@ test("the Ship tab is a thin entry; a draft with gaps shows its blockers on the 
     description: "A small tool that turns a messy log file into a tidy table for quick reading.",
     // A real GitHub source with a README: other hosts fail closed in the README gate and would keep the button off.
     repoUrl: "https://github.com/jeremy341/loadout",
+    demoUrl: "https://example.com/demo",
     track: "Tools",
   });
   await openShipPage(page);
@@ -134,7 +135,7 @@ const EDGE_ENTRY = {
 // Gets a fresh draft to the point where the only thing left is the confirmation on the ship page. Returns the project's query-free URL.
 async function makeReadyDraft(page: Page, name: string) {
   await createProject(page, name);
-  await saveProjectSettings(page, { description: EDGE_DESCRIPTION, repoUrl: EDGE_REPO, track: "Tools" });
+  await saveProjectSettings(page, { description: EDGE_DESCRIPTION, repoUrl: EDGE_REPO, demoUrl: "https://example.com/demo", track: "Tools" });
   await addJournalEntryViaPage(page, EDGE_ENTRY);
   const url = page.url().split("?")[0];
   await openShipPage(page);
@@ -150,7 +151,7 @@ test("a ready draft with no source address stays blocked until one is saved", as
   const list = page.locator("#ship-checklist");
   const review = page.getByRole("button", { name: "Review submission" });
   // Fill every gate requirement except the source address: no repoUrl is passed to the wizard or saved here.
-  await saveProjectSettings(page, { description: EDGE_DESCRIPTION, track: "Tools" });
+  await saveProjectSettings(page, { description: EDGE_DESCRIPTION, demoUrl: "https://example.com/demo", track: "Tools" });
   await addJournalEntryViaPage(page, EDGE_ENTRY);
   await openShipPage(page);
 

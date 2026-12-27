@@ -9,6 +9,7 @@ export interface VerdictCounts {
   firstPass: number;
   changes: number;
   rejected: number;
+  banProposed: number;
 }
 
 export interface VerdictWindow {
@@ -32,6 +33,7 @@ const BUCKETS: { key: keyof VerdictCounts; label: string; fill: CSSProperties }[
     label: "Changes requested",
     fill: { background: "repeating-linear-gradient(135deg, var(--st-warn) 0 1.5px, transparent 1.5px 7px)", boxShadow: "inset 0 0 0 1px var(--st-warn)" },
   },
+  { key: "banProposed", label: "Ban proposed", fill: { boxShadow: "inset 0 0 0 2px var(--st-err)" } },
   {
     key: "rejected",
     label: "Rejected",

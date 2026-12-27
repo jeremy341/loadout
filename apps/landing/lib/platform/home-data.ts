@@ -8,6 +8,7 @@ import { journalOpen } from "./journal";
 import { listJournal } from "./journal-data";
 import { ledgerBalances } from "./ledger-data";
 import { shipJournals } from "./media-data";
+import { pendingTracked, trackedShipJournals } from "./tracked-time";
 import { getOwnProfile } from "./profile-data";
 import { trackProgressForPerson } from "./progress-data";
 import { approvedHoursByTrack } from "./progress";
@@ -17,11 +18,14 @@ import { lockFor, priceFor } from "./shop";
 import { shopItemFromDb } from "./shop-data";
 import { checkShip, firstTriggerBlocker, type ShipBlocker } from "./ship-gate";
 import { shipSources } from "./ship-sources";
+import { activeSalePercent } from "./shop-sale-data";
 import { uploadsEnabled } from "./uploads";
 import { listSaved } from "./wishlist-data";
 
 // Ship blockers a builder clears by editing the project's details, so the step opens Settings and not the journal.
-const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_invalid"];
+const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_required", "demo_invalid", "demo_is_repo", "design_demo_invalid", "build_demo_video_required", "repo_not_git", "repo_not_found", "demo_unreachable"];
+// Blockers a journal entry cannot clear: the project page holds the image control and the rest are fixed outside LOADOUT.
+const NOT_FIXED_BY_JOURNAL: readonly string[] = ["cover_required", "hackatime_hours", "address_required"];
 
 export type NextStep = { text: string; label: string; href: string };
 
@@ -40,6 +44,7 @@ export function nextStepFor(project: { id: string; status: string }, blocker: Sh
   if (status === "needs-changes") return { text: "A reviewer asked for changes.", label: "See what to change", href: `${base}/ship` };
   if (!blocker) return { text: "Ready to ship.", label: "Review and ship", href: `${base}/ship` };
   if (FIXED_IN_SETTINGS.includes(blocker.code)) return { text: blocker.message, label: "Edit project details", href: projectTabHref(base, "settings") };
+  if (NOT_FIXED_BY_JOURNAL.includes(blocker.code)) return { text: blocker.message, label: "Open the project", href: base };
   return { text: blocker.message, label: "New journal entry", href: `${base}/journal/new` };
 }
 
@@ -61,7 +66,7 @@ export async function homeNextStep(viewer: { id: string; email: string }): Promi
   let blocker: ShipBlocker | null = null;
   if (journalOpen(project.status) && parseStatus(project.status) !== "needs-changes") {
     const [entries, refusal, sources] = await Promise.all([listJournal(project.id), eligibilityRefusal(viewer), shipSources(project)]);
-    const ship = checkShip(project, await shipJournals(entries), new Date(), {
+    const ship = checkShip(project, [...(await shipJournals(entries)), ...trackedShipJournals(await pendingTracked(db(), project, new Date()))], new Date(), {
       uploadsOn: uploadsEnabled(),
       eligibilityRefusal: refusal,
       priorApprovedMinutes: project.approvedMinutes,
@@ -73,11 +78,12 @@ export async function homeNextStep(viewer: { id: string; email: string }): Promi
 }
 
 export async function homeSummary(personId: string) {
-  const [profile, balances, tracks, saved] = await Promise.all([
+  const [profile, balances, tracks, saved, sale] = await Promise.all([
     getOwnProfile(personId),
     ledgerBalances(personId),
     trackProgressForPerson(personId),
     listSaved(personId),
+    activeSalePercent(),
   ]);
 
   // The first saved item that is still in the shop, at this builder's price.
@@ -86,7 +92,7 @@ export async function homeSummary(personId: string) {
   for (const id of saved) {
     const item = await shopItemFromDb(id);
     if (!item) continue;
-    const price = priceFor(item, approved);
+    const price = priceFor(item, approved, sale);
     goal = { item, price, lock: lockFor(item, approved), ...towards(balances.confirmed, price.final) };
     break;
   }

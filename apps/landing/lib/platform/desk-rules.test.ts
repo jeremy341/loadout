@@ -34,6 +34,17 @@ describe("submission deadline", () => {
     expect(submissionsClosedFor(asked(5, { submittedAt: at(1) }), at(6), deadline)).toBe(true);
     expect(submissionsClosedFor(ship({ deadlineExtendedUntil: at(24) }), at(1), deadline)).toBe(false);
   });
+
+  test("the note to the builder gives the date an extension allows", () => {
+    const late = { submittedAt: at(1) };
+    expect(resubmitNotice(ship(late), at(6), deadline)).toContain("can't be shipped again");
+    expect(resubmitNotice(ship({ ...late, deadlineExtendedUntil: at(72) }), at(6), deadline)).toContain("ship again until 13 Jan at 12:00 UTC");
+    // An extension that has ended changes nothing.
+    expect(resubmitNotice(ship({ ...late, deadlineExtendedUntil: at(5) }), at(6), deadline)).toContain("can't be shipped again");
+    // The later of the ordinary window and the extension.
+    expect(resubmitNotice(ship({ submittedAt: at(-30), deadlineExtendedUntil: at(72) }), at(6), deadline)).toContain("until 13 Jan at 12:00 UTC");
+    expect(resubmitNotice(ship({ submittedAt: at(-30), deadlineExtendedUntil: at(12) }), at(6), deadline)).toContain("until 11 Jan at 18:00 UTC");
+  });
 });
 
 describe("ending score", () => {

@@ -23,7 +23,7 @@ export async function loadWriter(viewerId: string, projectId: string, entryId?: 
   if (!project) return null;
   const entry = entryId
     ? await db().journalEntry.findFirst({
-        where: { id: entryId, projectId: project.id, authorId: viewerId },
+        where: { id: entryId, projectId: project.id, authorId: viewerId, tracked: false },
         select: { id: true, title: true, body: true, hours: true, lapseUrl: true, createdAt: true },
       })
     : null;

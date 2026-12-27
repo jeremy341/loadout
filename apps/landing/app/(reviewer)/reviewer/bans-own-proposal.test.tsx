@@ -25,7 +25,7 @@ mock.module("@/reviewer-dash/lib/guard", () => ({
   requirePage: async () => ({ session: { slackId: me, personId: me, name: "Jane Doe" }, isOwner: true }),
   can: () => true,
 }));
-mock.module("@/reviewer-dash/lib/db", () => ({ ...realDb, listBanProposals: async () => rows }));
+mock.module("@/reviewer-dash/lib/db", () => ({ ...realDb, pageBanProposals: async () => ({ rows, page: 1, pages: 1, per: 50, total: rows.length, skip: 0 }) }));
 mock.module("@/reviewer-dash/lib/slack", () => ({ ...realSlack, slackHandles: async (ids: string[]) => new Map(ids.map((id) => [id, id === "cm-owner-one" ? "Jane Doe" : id])) }));
 
 afterAll(() => {

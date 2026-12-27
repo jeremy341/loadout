@@ -8,38 +8,42 @@ import {
   DESK_SORTS,
   DESK_STAGE_LABEL,
   DESK_STAGES,
+  OPEN_STAGES,
+  stagePreset,
   deskHref,
   idleDays,
   formatUsd,
   parseDeskFilters,
   type DeskFilters,
-  type StageFilter,
-  type TypeFilter,
 } from "@/lib/platform/fulfilment-desk";
 import { listDeskRows, rosterName, type DeskRow } from "@/lib/platform/fulfilment-desk-data";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
+import { FilterFold, FilterMenu, FilterOptions } from "./FilterPanel";
 import { StageBadge } from "./parts";
 import "./desk.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Fulfilment" };
 
-const STAGE_CHIPS: { key: StageFilter; label: string }[] = [
-  { key: "open", label: "Open" },
-  ...DESK_STAGES.map((stage) => ({ key: stage as StageFilter, label: DESK_STAGE_LABEL[stage] })),
-  { key: "all", label: "All" },
-];
-const TYPE_CHIPS: { key: TypeFilter; label: string }[] = [
-  { key: "all", label: "Shop and Custom" },
+const STAGE_OPTIONS = DESK_STAGES.map((stage) => ({ key: stage, label: DESK_STAGE_LABEL[stage] }));
+const TYPE_OPTIONS = [
   { key: "shop", label: "Shop" },
   { key: "custom", label: "Custom" },
 ];
+
+// The closed panel names one or two stages and counts more.
+function stageSummary(stages: DeskFilters["stages"]): string {
+  const preset = stagePreset(stages);
+  if (preset) return preset === "all" ? "All" : "Open";
+  return stages.length > 2 ? `${stages.length} stages` : stages.map((stage) => DESK_STAGE_LABEL[stage]).join(", ");
+}
 
 function emptyTitle(filters: DeskFilters): string {
   if (filters.q) return `No orders match "${filters.q}".`;
   if (filters.mine) return "Nothing in your queue.";
   if (filters.flagged) return "Nothing flagged over budget.";
-  if (filters.stage === "placed") return "Nothing waiting to be claimed.";
-  if (filters.stage === "open") return "No open orders.";
+  if (filters.stages.join() === "placed") return "Nothing waiting to be claimed.";
+  if (stagePreset(filters.stages) === "open") return "No open orders.";
   return "No orders here.";
 }
 
@@ -57,6 +61,7 @@ function Claimer({ row }: { row: DeskRow }) {
   if (row.kind === "custom" && !row.stage) return <span className="hc-muted">n/a</span>;
   if (row.claimedByViewer) return <strong>You</strong>;
   if (row.claimerName) return <span>{row.claimerName}</span>;
+  if (row.handledByName && (row.stage === "shipped" || row.stage === "delivered")) return <span className="hc-muted">{row.handledByName}</span>;
   // A claim closes when the order ships or is cancelled, so only a placed order is waiting for one.
   return <span className="hc-muted">{row.stage === "placed" ? "Unclaimed" : "No open claim"}</span>;
 }
@@ -91,17 +96,18 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
     );
   }
 
-  const [{ rows, hasNext }, fulfillerName] = await Promise.all([
+  const [found, fulfillerName] = await Promise.all([
     listDeskRows(filters, viewer),
     filters.fulfiller ? rosterName(filters.fulfiller) : Promise.resolve(null),
   ]);
+  const { rows } = found;
   const title = filters.mine ? "My queue" : "Fulfilment";
 
   return (
     <div className="fd-page">
       <PageHeader
         title={title}
-        description="Claim an order, source it within budget, order it, ship it. Staging only: no real orders are sent from here yet."
+        description="Staging only: no real orders are sent from here."
         actions={
           <>
             <Link
@@ -123,46 +129,26 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
       <section className="fd-tools" aria-label="Find orders">
         <form action="/fulfillment" method="get" role="search" className="fd-search">
-          {filters.stage !== "open" ? <input type="hidden" name="stage" value={filters.stage} /> : null}
-          {filters.type !== "all" ? <input type="hidden" name="type" value={filters.type} /> : null}
           {filters.mine ? <input type="hidden" name="mine" value="1" /> : null}
           {filters.flagged ? <input type="hidden" name="flagged" value="1" /> : null}
           {filters.fulfiller ? <input type="hidden" name="fulfiller" value={filters.fulfiller} /> : null}
-          {filters.sort !== "newest" ? <input type="hidden" name="sort" value={filters.sort} /> : null}
           <label htmlFor="fd-q" className="sr-only">Search orders</label>
           <input id="fd-q" name="q" type="search" className="hc-input" defaultValue={filters.q} maxLength={100} placeholder="Order number, item or handle" />
           <button type="submit" className={buttonClass("outline", "sm")}>Search</button>
+          {/* The key remounts the menus after a navigation, so they close and their ticks follow the address. */}
+          <div className="fd-menus" key={deskHref(filters)}>
+            <FilterMenu label="Stage" summary={stageSummary(filters.stages)} multiple>
+              <FilterFold name="stage" label="Open orders" options={STAGE_OPTIONS.filter((option) => OPEN_STAGES.includes(option.key))} selected={filters.stages} />
+              <FilterFold name="stage" label="Finished" options={STAGE_OPTIONS.filter((option) => !OPEN_STAGES.includes(option.key))} selected={filters.stages} />
+            </FilterMenu>
+            <FilterMenu label="Type" summary={filters.type === "all" ? "Shop and Custom" : filters.type === "shop" ? "Shop" : "Custom"} multiple>
+              <FilterOptions name="type" options={TYPE_OPTIONS} selected={filters.type === "all" ? ["shop", "custom"] : [filters.type]} multiple />
+            </FilterMenu>
+            <FilterMenu label="Sort" summary={DESK_SORT_LABEL[filters.sort]}>
+              <FilterOptions name="sort" options={DESK_SORTS.map((sort) => ({ key: sort, label: DESK_SORT_LABEL[sort] }))} selected={[filters.sort]} />
+            </FilterMenu>
+          </div>
         </form>
-        <div className="fd-chip-row">
-          <span className="fd-chip-label" aria-hidden="true">Stage</span>
-          <nav className="fd-chips" aria-label="Filter by stage">
-            {STAGE_CHIPS.map((chip) => (
-              <Link key={chip.key} href={deskHref(filters, { stage: chip.key })} className="fd-chip" aria-current={filters.stage === chip.key ? "page" : undefined}>
-                {chip.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="fd-chip-row">
-          <span className="fd-chip-label" aria-hidden="true">Type</span>
-          <nav className="fd-chips" aria-label="Filter by type">
-            {TYPE_CHIPS.map((chip) => (
-              <Link key={chip.key} href={deskHref(filters, { type: chip.key })} className="fd-chip" aria-current={filters.type === chip.key ? "page" : undefined}>
-                {chip.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="fd-chip-row">
-          <span className="fd-chip-label" aria-hidden="true">Sort</span>
-          <nav className="fd-chips" aria-label="Sort orders">
-            {DESK_SORTS.map((sort) => (
-              <Link key={sort} href={deskHref(filters, { sort })} className="fd-chip" aria-current={filters.sort === sort ? "page" : undefined}>
-                {DESK_SORT_LABEL[sort]}
-              </Link>
-            ))}
-          </nav>
-        </div>
         {filters.fulfiller ? (
           <p className="fd-active-filter">
             Orders claimed or shipped by <strong>{fulfillerName ?? "a former fulfiller"}</strong>.{" "}
@@ -173,7 +159,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
 
       {rows.length === 0 ? (
         <EmptyState title={emptyTitle(filters)} icon="package">
-          {filters.q || filters.mine || filters.flagged || filters.fulfiller || filters.type !== "all" || filters.stage !== "open" ? (
+          {filters.q || filters.mine || filters.flagged || filters.fulfiller || filters.type !== "all" || stagePreset(filters.stages) !== "open" ? (
             <Link href="/fulfillment" className="hc-link">Back to open orders</Link>
           ) : (
             "New orders appear here as builders place them."
@@ -231,15 +217,7 @@ export default async function FulfilmentListPage({ searchParams }: { searchParam
         </>
       )}
 
-      {filters.page > 1 || hasNext ? (
-        <nav className="fd-pager" aria-label="Pages">
-          <span className="hc-muted">Page {filters.page}</span>
-          <span className="fd-pager-links">
-            {filters.page > 1 ? <Link href={deskHref(filters, { page: filters.page - 1 })} className={buttonClass("outline", "sm")}>Previous</Link> : null}
-            {hasNext ? <Link href={deskHref(filters, { page: filters.page + 1 })} className={buttonClass("outline", "sm")}>Next</Link> : null}
-          </span>
-        </nav>
-      ) : null}
+      <ListPager slot={found} hrefFor={(n) => deskHref(filters, { page: n })} />
     </div>
   );
 }

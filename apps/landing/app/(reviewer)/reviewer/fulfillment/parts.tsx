@@ -1,8 +1,9 @@
 // The order page's pieces (brief: .ulpi/design/fulfilment-desk.md). Server components; the forms post through DeskForm.
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Badge, Card, CardHeader, Checkbox, Details, Field, Icon, Input, Textarea, buttonClass, formatDate, type Tone } from "@/reviewer-dash/app/_ui/ui";
-import { DESK_STAGE_LABEL, DESK_STEPS, formatUsd, type AddressState, type DeskStage, type NextStep } from "@/lib/platform/fulfilment-desk";
+import { CARRIER_SUGGESTIONS, DESK_STAGE_LABEL, DESK_STEPS, formatUsd, supplierFromUrl, type AddressState, type DeskStage, type NextStep } from "@/lib/platform/fulfilment-desk";
+import { COST_PATTERN } from "@/reviewer-dash/lib/amounts";
 import type { DeskEvent, DeskShopOrder } from "@/lib/platform/fulfilment-desk-data";
 import { DELIVERY_NOTE_MAX, DELIVERY_VALUE_MAX } from "@/lib/platform/delivery-code";
 import { shipToLines, type ShipTo } from "@/lib/platform/ship-to";
@@ -23,6 +24,8 @@ import {
   unfulfilDeskOrder,
 } from "./actions";
 import { DeskForm } from "./DeskForm";
+
+export const ALREADY_BOUGHT = "Already bought: cancel the supplier order or keep the item.";
 
 const STAGE_TONE: Record<DeskStage, Tone> = {
   placed: "warning",
@@ -174,14 +177,17 @@ const EVENT_LABEL: Record<string, string> = {
   unfulfilled: "Shipment undone",
 };
 
+// Closed by default: the steps above already say where the order is, so this is for who did what.
 export function History({ events }: { events: DeskEvent[] }) {
   return (
-    <section className="fd-panel" aria-labelledby="fd-history-title">
-      <h2 id="fd-history-title" className="hc-heading text-base">History</h2>
+    <Details summary={`History (${events.length})`}>
       <ol className="fd-history">
         {events.map((event, index) => (
           <li key={index}>
-            <span>{EVENT_LABEL[event.status] ?? event.status}</span>
+            <span>
+              {EVENT_LABEL[event.status] ?? event.status}
+              {event.approvedCents !== null ? `, up to ${formatUsd(event.approvedCents)}` : ""}
+            </span>
             <span className="hc-caption">
               {event.actor ? `${event.actor} · ` : ""}
               {formatDate(event.at)}
@@ -189,7 +195,7 @@ export function History({ events }: { events: DeskEvent[] }) {
           </li>
         ))}
       </ol>
-    </section>
+    </Details>
   );
 }
 
@@ -217,8 +223,54 @@ function DeliveryFields() {
   );
 }
 
+// Every step other than the primary one, behind one disclosure.
+export function OtherActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="fd-other">
+      <Details summary="Other actions">
+        <div className="fd-secondary">{children}</div>
+      </Details>
+    </div>
+  );
+}
+
+export function CostField({ label, hint, name = "cost", required = true }: { label: string; hint: string; name?: string; required?: boolean }) {
+  return (
+    <Field label={label} hint={hint}>
+      <Input name={name} required={required} inputMode="decimal" pattern={COST_PATTERN} placeholder={required ? "0.00" : undefined} />
+    </Field>
+  );
+}
+
+export function CarrierField({ defaultValue = "" }: { defaultValue?: string }) {
+  const list = useId();
+  return (
+    <Field label="Carrier">
+      <Input name="carrier" maxLength={60} list={list} autoComplete="off" defaultValue={defaultValue} placeholder="For example DHL" />
+      <datalist id={list}>
+        {CARRIER_SUGGESTIONS.map((carrier) => (
+          <option key={carrier} value={carrier} />
+        ))}
+      </datalist>
+    </Field>
+  );
+}
+
+function ApproveForm({ order, variant }: { order: DeskShopOrder; variant?: "outline" }) {
+  return (
+    <DeskForm action={approveDeskBudget} submit="Approve over budget" pending="Approving…" variant={variant}>
+      <OrderField order={order} />
+      <CostField name="amount" label="Most that may be spent, in US dollars" hint={`The budget is ${formatUsd(order.budgetCents)}. A purchase above this amount is refused.`} />
+    </DeskForm>
+  );
+}
+
 export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: NextStep }) {
   const budget = formatUsd(order.budgetCents);
+  const limit = formatUsd(Math.max(order.budgetCents, order.approvedCents ?? 0));
+  const paidHint = limit === budget ? `Budget ${budget}.` : `Approved up to ${limit} (budget ${budget}).`;
+  // Where the team priced it, as a starting point the fulfiller can change.
+  const supplier = order.supplier ?? order.lines.map((line) => supplierFromUrl(line.priceSourceUrl)).find(Boolean) ?? "";
   const primary = (() => {
     switch (next.primary) {
       case "claim":
@@ -228,22 +280,18 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
           <DeskForm action={markDeskOrdered} submit="Mark ordered" pending="Saving…">
             <OrderField order={order} />
             <Field label="Bought from">
-              <Input name="supplier" maxLength={80} placeholder="Shop or website" />
+              <Input name="supplier" maxLength={80} placeholder="Shop or website" defaultValue={supplier} />
             </Field>
-            <Field label="What you paid, in US dollars" hint={`Budget ${budget}. Shipping included.`}>
-              <Input name="cost" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00" />
-            </Field>
+            <CostField label="What you paid, in US dollars" hint={`${paidHint} Shipping included.`} />
           </DeskForm>
         );
       case "approve_budget":
-        return <DeskForm action={approveDeskBudget} submit="Approve over budget" pending="Approving…"><OrderField order={order} /></DeskForm>;
+        return <ApproveForm order={order} />;
       case "mark_shipped":
         return (
           <DeskForm action={markDeskShipped} submit="Mark shipped" pending="Saving…">
             <OrderField order={order} />
-            <Field label="Carrier">
-              <Input name="carrier" maxLength={60} placeholder="For example DHL" />
-            </Field>
+            <CarrierField />
             <Field label="Tracking number">
               <Input name="tracking" required maxLength={120} className="font-mono" />
             </Field>
@@ -257,9 +305,7 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
             <OrderField order={order} />
             <DeliveryFields />
             {order.status === "placed" ? (
-              <Field label="What you paid, in US dollars" hint={`Budget ${budget}.`}>
-                <Input name="cost" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" placeholder="0.00" />
-              </Field>
+              <CostField label="What you paid, in US dollars" hint={paidHint} />
             ) : null}
           </DeskForm>
         );
@@ -274,9 +320,11 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
       <CardHeader title="Next step" />
       <p className="fd-next-sentence">{next.sentence}</p>
       {order.flagged && order.flagNote ? <p className="hc-caption">Flag note: {order.flagNote}</p> : null}
+      {order.claim ? <p className="hc-caption">Claimed by {order.claim.name} since {formatDate(order.claim.since)}.</p> : null}
+      {!order.claim && order.handledByName && (order.stage === "shipped" || order.stage === "delivered") ? <p className="hc-caption">Handled by {order.handledByName}.</p> : null}
       {primary}
       {anySecondary ? (
-        <div className="fd-secondary">
+        <OtherActions>
           {next.flag ? (
             <Secondary summary="Flag over budget">
               <DeskForm action={flagDeskOrder} submit="Flag for an owner" pending="Flagging…" variant="outline">
@@ -289,7 +337,7 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
           ) : null}
           {next.approve ? (
             <Secondary summary="Approve over budget">
-              <DeskForm action={approveDeskBudget} submit="Approve over budget" pending="Approving…" variant="outline"><OrderField order={order} /></DeskForm>
+              <ApproveForm order={order} variant="outline" />
             </Secondary>
           ) : null}
           {next.takeOver ? (
@@ -332,10 +380,10 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
                 <OrderField order={order} />
                 <input type="hidden" name="expectedStatus" value={order.status} />
                 <input type="hidden" name="confirm" value="yes" />
-                <Field label="Carrier"><Input name="carrier" maxLength={60} defaultValue={order.tracking?.carrier ?? ""} /></Field>
+                <CarrierField defaultValue={order.tracking?.carrier ?? ""} />
                 <Field label="Tracking number"><Input name="tracking" maxLength={120} defaultValue={order.tracking?.number ?? ""} className="font-mono" /></Field>
                 <Field label="Bought from"><Input name="supplier" maxLength={80} defaultValue={order.supplier ?? ""} /></Field>
-                <Field label="Cost in US dollars" hint="Leave blank to keep it."><Input name="cost" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" /></Field>
+                <CostField label="Cost in US dollars" hint="Leave blank to keep it." required={false} />
                 <Field label="Why"><Textarea name="reason" required minLength={10} maxLength={500} rows={2} /></Field>
               </DeskForm>
             </Secondary>
@@ -343,7 +391,9 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
           {next.cancel ? (
             <Secondary summary="Cancel and refund">
               <p className="hc-caption">Refunds {order.totalOre.toLocaleString("en-GB")} Ore, puts the stock back and deletes the address.</p>
-              <DeskForm action={cancelDeskOrder} submit="Cancel and refund" pending="Cancelling…" variant="danger">
+              {order.status === "packed" ? <p className="hc-caption"><strong>{ALREADY_BOUGHT}</strong></p> : null}
+              {order.claim ? <p className="hc-caption">{order.claim.name} is told.</p> : null}
+              <DeskForm action={cancelDeskOrder} submit="Cancel and refund" pending="Cancelling…" variant="danger" confirm={order.status === "packed" ? `${ALREADY_BOUGHT} Cancel and refund anyway?` : undefined}>
                 <OrderField order={order} />
                 <input type="hidden" name="expectedStatus" value={order.status} />
                 <Field label="Reason" hint="The buyer reads this.">
@@ -353,7 +403,7 @@ export function NextStepPanel({ order, next }: { order: DeskShopOrder; next: Nex
               </DeskForm>
             </Secondary>
           ) : null}
-        </div>
+        </OtherActions>
       ) : null}
     </Card>
   );

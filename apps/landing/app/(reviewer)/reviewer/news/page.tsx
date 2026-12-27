@@ -4,6 +4,7 @@ import {
   ActionButton,
   Card,
   CardHeader,
+  Details,
   EmptyState,
   Field,
   Flash,
@@ -13,7 +14,9 @@ import {
   Textarea,
 } from "@/reviewer-dash/app/_ui/ui";
 import { NEWS_BODY_MAX, NEWS_TITLE_MAX } from "@/lib/platform/content-data";
-import { listNews } from "@/lib/platform/community-data";
+import { countNews, listNews } from "@/lib/platform/community-data";
+import { pageSlot } from "@/reviewer-dash/lib/paging";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 
 export const dynamic = "force-dynamic";
 
@@ -24,23 +27,23 @@ export const dynamic = "force-dynamic";
 export default async function NewsAdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; page?: string }>;
 }) {
   await requirePage("owner");
-  const { error, created } = await searchParams;
-  const items = await listNews();
+  const { error, created, page } = await searchParams;
+  const slot = pageSlot(page, await countNews());
+  const items = await listNews(slot.per, slot.skip);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="News"
-        count={items.length}
+        count={slot.total}
         description="Publish plain-text program updates to Community News."
       />
       <Flash error={error} ok={created ? "News published." : null} />
 
-      <Card>
-        <CardHeader title="Write a note" icon="notification" />
+      <Details summary="Write a note" open={Boolean(error) || slot.total === 0}>
         <form action={publishNews} className="flex flex-col gap-3">
           <Field label="Title">
             <Input name="title" required maxLength={NEWS_TITLE_MAX} placeholder="How Community Eras are meant to work" />
@@ -52,13 +55,13 @@ export default async function NewsAdminPage({
             <ActionButton pendingLabel="Publishing...">Publish</ActionButton>
           </div>
         </form>
-      </Card>
+      </Details>
 
       <Card>
-        <CardHeader title="Published notes" icon="notification" count={items.length} />
+        <CardHeader title="Published notes" icon="notification" count={slot.total} />
         {items.length === 0 ? (
           <EmptyState title="No published notes" icon="notification">
-            Write a note above to post the first update.
+            Open Write a note to post the first update.
           </EmptyState>
         ) : (
           <ul className="flex flex-col">
@@ -80,6 +83,7 @@ export default async function NewsAdminPage({
           </ul>
         )}
       </Card>
+      <ListPager slot={slot} className="-mt-6" hrefFor={(n) => `/news?page=${n}`} />
     </div>
   );
 }

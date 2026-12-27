@@ -42,3 +42,22 @@
 .sp-detail-top { grid-template-columns: 48px minmax(0, 1fr); }
 .sp-personal .hc-table td:first-child { min-width: 16rem; }
 .sp-personal .hc-table td:not(:first-child) { white-space: nowrap; }
+
+/* The real catalogue: one compact line per item, opening to its forms. */
+.sp-rows { display: flex; flex-direction: column; gap: 6px; list-style: none; padding: 0; }
+.sp-row > summary { padding-block: var(--s-2); min-height: 44px; }
+.sp-row-line { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 7rem 7rem; gap: 12px; align-items: center; }
+.sp-row-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.sp-row-figure { white-space: nowrap; text-align: end; }
+.sp-row-body { display: flex; flex-direction: column; gap: 16px; padding: 4px var(--s-4) var(--s-4); }
+.sp-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sp-filters > .hc-input { flex: 1 1 15rem; width: auto; }
+.sp-filters > .hc-native-select { width: auto; max-width: 100%; }
+/* The result of a save stays in view wherever the row is. */
+.sp-page .sp-notice { position: sticky; top: 8px; z-index: 5; }
+.sp-notice:empty { margin-bottom: -16px; }
+
+@media (max-width: 640px) {
+  .sp-row-line { grid-template-columns: auto auto; justify-content: start; }
+  .sp-row-name { grid-column: 1 / -1; }
+}

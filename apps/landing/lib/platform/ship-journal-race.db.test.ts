@@ -34,7 +34,7 @@ async function submitForm(projectId: string): Promise<FormData> {
 // A Tools project with one entry that passes the ship check on its own.
 async function shippableProject(label: string): Promise<{ projectId: string; entryId: string }> {
   const project = await db().project.create({
-    data: { ownerId: personId, title: `Race ${label}`, description: DESCRIPTION, track: "Tools", repoUrl: "https://github.com/example/race", status: "draft" },
+    data: { ownerId: personId, title: `Race ${label}`, description: DESCRIPTION, track: "Tools", repoUrl: "https://github.com/example/race", demoUrl: "https://race.example.dev/demo", status: "draft" },
     select: { id: true },
   });
   projectIds.push(project.id);

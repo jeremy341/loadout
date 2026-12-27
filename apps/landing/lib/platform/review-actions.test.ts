@@ -37,7 +37,9 @@ const tx = {
     findUnique: mock(async (args: unknown) => { record("evidenceFlagDismissal.findUnique", [args]); return null; }),
     create: mock(async (args: unknown) => { record("evidenceFlagDismissal.create", [args]); return {}; }),
   },
-  reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }) },
+  reviewPayout: { create: mock(async (args: unknown) => { record("reviewPayout.create", [args]); return {}; }), findMany: mock(async () => []) },
+  // No owner has saved pay, so the verdicts use the default rates (pay-settings.ts).
+  paySetting: { findUnique: mock(async () => null) },
   ledgerEntry: {
     aggregate: mock(async (args: unknown) => { record("ledgerEntry.aggregate", [args]); return { _sum: { amountOre: 0 } }; }),
     create: mock(async (args: unknown) => { record("ledgerEntry.create", [args]); return {}; }),
@@ -214,6 +216,14 @@ describe("claim, pick up, release and heartbeat", () => {
     const result = await A.releaseClaim(IDLE, form({}));
     expect(result.status).toBe("saved");
     expect(auditActions()).toContain("review.release_claim");
+  });
+
+  it("claimShip takes over a claim past its hard limit even while its heartbeat is fresh", async () => {
+    ship = makeShip({ facts: { claimedBy: "someone-else", claimedAt: ago(5 * 3_600_000), claimHeartbeatAt: ago(1000) } });
+    const result = await A.claimShip(IDLE, form({}));
+    expect(result.status).toBe("saved");
+    const where = JSON.stringify((call("project.updateMany")?.args[0] as { where: unknown }).where);
+    expect(where).toContain('"claimedAt":{"lte"');
   });
 });
 
@@ -691,6 +701,82 @@ describe("per-person deflation on a team ship", () => {
     const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:stranger": "0" }));
     expect(result.status).toBe("saved");
     expect(callsOf("journalEntry.updateMany").filter((entry) => (entry.args[0] as { where: { id?: string } }).where.id !== undefined)).toHaveLength(0);
+  });
+
+  it("keeps the reason of a cut made by hand, so a person's box can't make it undoable", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    Object.assign((ship.journals as object[])[1], { reviewAction: "partial", keptMinutes: 240, reviewReason: "Setup time only." });
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "2" }))).status).toBe("saved");
+    const cut = callsOf("journalEntry.updateMany").map((entry) => entry.args[0] as { where: { id?: string }; data: { keptMinutes?: number; reviewReason?: string } }).find((args) => args.where.id === "j2");
+    expect(cut?.data).toMatchObject({ keptMinutes: 120, reviewReason: "Setup time only." });
+  });
+
+  it("applies the person boxes when an approval overturns a ban proposal", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    Object.assign(ship, { proposedBanBy: "other", facts: { ...(ship.facts as object), proposedBanBy: "other", claimedBy: "rev" } });
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "2" }))).status).toBe("saved");
+    const written = callsOf("project.updateMany").map((entry) => entry.args[0] as { data: { firstPassMinutes?: number } }).find((args) => args.data.firstPassMinutes !== undefined);
+    expect(written?.data.firstPassMinutes).toBe(720);
+  });
+
+  it("lets a later pass give back what a person's box took off, and keeps their AI hours", async () => {
+    viewer = makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+    ship = teamShip();
+    Object.assign((ship.journals as object[])[1], { reviewAction: "partial", keptMinutes: 120, reviewReason: "Lowered for this person at the verdict." });
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personHours:mate": "5", "personAi:mate": "0" }))).status).toBe("saved");
+    const back = callsOf("journalEntry.updateMany").map((entry) => entry.args[0] as { where: { id?: string }; data: { keptMinutes?: number; reviewAction?: string } }).find((args) => args.where.id === "j2");
+    expect(back?.data).toMatchObject({ reviewAction: "approve-all", keptMinutes: 300 });
+    const verdict = callsOf("auditEvent.create").map((entry) => (entry.args[0] as { data: { action: string; after: Record<string, unknown> } }).data).find((data) => data.action === "review.verdict");
+    expect(verdict?.after).toMatchObject({ approvedMinutes: 900, aiMinutes: 0, personAiMinutes: { mate: 0 } });
+    ship = teamShip();
+    expect((await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), "personAi:mate": "6" }))).status).toBe("error");
+  });
+});
+
+describe("a lowered total is shared between the entries once", () => {
+  const owner = () => makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
+  const entry = (seq: number, authorId: string, minutes: number, over: Record<string, unknown> = {}) => ({
+    id: `j${seq}`, seq, title: "", body: "Work", hours: minutes / 60, minutes, status: "logged", reviewAction: null, keptMinutes: null, reviewReason: null, authorId, createdAt: ago(60_000), ...over,
+  });
+  const teamShip = (journals: ReturnType<typeof entry>[], over: Record<string, unknown> = {}) =>
+    makeShip({ status: "second-pass", journals, facts: { status: "second-pass", collaboratorIds: ["mate"] }, ...over });
+  const approve = (fields: Record<string, string>) => A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote(), ...fields }));
+  // What each entry was written: the decision on it (keptMinutes) or its share of the lowered total (totalCutMinutes), never both.
+  const written = () => Object.fromEntries(
+    callsOf("journalEntry.updateMany")
+      .map((item) => item.args[0] as { where: { id?: string }; data: { keptMinutes?: number; totalCutMinutes?: { increment: number } } })
+      .filter((args) => args.where.id)
+      .map((args) => [args.where.id, args.data]),
+  );
+
+  it("records a lowered total as each entry's share and leaves its decision alone", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 300), entry(2, "mate", 300)]);
+    expect((await approve({ approvedHours: "5" })).status).toBe("saved");
+    expect(written()).toEqual({ j1: { totalCutMinutes: { increment: 150 } }, j2: { totalCutMinutes: { increment: 150 } } });
+  });
+
+  it("leaves the entries alone when the first pass lowers the total", async () => {
+    viewer = makeViewer();
+    ship = makeShip();
+    expect((await approve({ approvedHours: "5" })).status).toBe("saved");
+    expect(written()).toEqual({});
+  });
+
+  it("counts an update ship's earlier hours as they were credited, so a new cut applies", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 600, { status: "approved", reviewAction: "partial", keptMinutes: 300 }), entry(2, "builder", 600)], { approvedMinutes: 300 });
+    expect(await approve({ approvedHours: "11" })).toMatchObject({ status: "saved" });
+    expect(written()).toEqual({ j2: { totalCutMinutes: { increment: 240 } } });
+  });
+
+  it("does not treat a person's prefilled hours, rounded to a tenth, as a cut", async () => {
+    viewer = owner();
+    ship = teamShip([entry(1, "builder", 140), entry(2, "mate", 300)]);
+    expect((await approve({ "personHours:builder": "2.3", "personHours:mate": "5", auditNote: fullAuditNote({ "DEFLATION REASON": "" }) })).status).toBe("saved");
+    expect(written()).toEqual({});
   });
 });
 

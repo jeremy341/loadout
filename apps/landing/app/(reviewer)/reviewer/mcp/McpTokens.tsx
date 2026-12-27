@@ -1,14 +1,12 @@
 "use client";
 
-// Ported from Pixl's app/mcp/McpTokens.tsx. LOADOUT changes: the import path, a "Connect an app" card with setup text for
-// several MCP clients where Pixl shows one Claude Code command (reviewer-dash/lib/mcp/clients.ts), and the words about what a token can do
-// (it reads what the role can open; owners can also propose and lift bans after a confirm step).
+// Ported from Pixl's app/mcp/McpTokens.tsx. LOADOUT changes: the import path, a "Connect your agent" card (SetupGuide.tsx) where Pixl
+// shows one Claude Code command, and the words about what a token can do.
 
 import { useState, useTransition } from "react";
 import { createMcpToken, revokeMcpToken } from "./actions";
-import Tabs from "@/reviewer-dash/app/_ui/Tabs";
-import { TOKEN_PLACEHOLDER, mcpClientSetups } from "@/reviewer-dash/lib/mcp/clients";
-import { Badge, Button, Card, CardHeader, Field, Input, Muted } from "@/reviewer-dash/app/_ui/ui";
+import { Badge, Button, Callout, Card, CardHeader, Details, Field, Input, Muted } from "@/reviewer-dash/app/_ui/ui";
+import { CopyBlock, SetupGuide } from "./SetupGuide";
 
 export interface TokenView {
   id: number;
@@ -53,6 +51,7 @@ export function McpTokens({
   activeLimit,
   maxDays,
   isOwner,
+  children,
 }: {
   mine: TokenView[];
   everyone: TokenView[];
@@ -60,10 +59,12 @@ export function McpTokens({
   activeLimit: number;
   maxDays: number;
   isOwner: boolean;
+  children?: React.ReactNode;
 }) {
   const [label, setLabel] = useState("");
   const [days, setDays] = useState(30);
   const [error, setError] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const active = mine.filter((t) => t.state === "active").length;
@@ -79,36 +80,39 @@ export function McpTokens({
     });
   const revoke = (id: number) => {
     if (!window.confirm("Revoke this token? Anything using it stops working.")) return;
-    start(async () => void (await revokeMcpToken(id)));
+    start(async () => {
+      setRevokeError(null);
+      try {
+        const res = await revokeMcpToken(id);
+        if (!res.ok) setRevokeError("That token was not revoked. It may be revoked already. Reload the page and check.");
+      } catch {
+        setRevokeError("That token was not revoked. Try again.");
+      }
+    });
   };
 
   return (
-    <>
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
       <Card>
-        <CardHeader title="Create a token" />
+        <CardHeader title="1. Create a token" />
         <div className="flex flex-col gap-4">
-          <Muted>
-            A token acts as you. It reads what your role can open, never shows builder personal details, and stops working the moment
-            your role does. Owners can also propose and lift bans through it, each after a confirm step. You can hold {activeLimit} active
-            tokens; yours expire after at most {maxDays} days.
-          </Muted>
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Name" hint="so you can tell tokens apart">
+            <Field label="Name" className="w-56 max-w-full">
               <Input value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} placeholder="my laptop" />
             </Field>
-            <Field label="Days">
+            <Field label="Days" className="w-20">
               <Input type="number" min={1} max={maxDays} value={days} onChange={(e) => setDays(Number(e.target.value))} />
             </Field>
             <Button disabled={pending || !label.trim() || active >= activeLimit} onClick={create}>
               Create token
             </Button>
           </div>
+          {active >= activeLimit && <Muted>You hold {activeLimit} active tokens. Revoke one to make another.</Muted>}
           {error && <p role="alert">{error}</p>}
           {fresh && (
-            <div className="flex flex-col gap-2" role="status">
-              <strong>Copy it now. It will not be shown again.</strong>
-              <code className="hc-mono break-all">{fresh}</code>
-              <Muted>The setup steps below already include it.</Muted>
+            <div className="flex flex-col gap-2">
+              <strong role="status">Copy it now. It will not be shown again.</strong>
+              <CopyBlock name="token" text={fresh} />
               <div>
                 <Button variant="outline" size="sm" onClick={() => setFresh(null)}>
                   I have copied it
@@ -116,32 +120,28 @@ export function McpTokens({
               </div>
             </div>
           )}
+          <Details summary="What a token can do">
+            <Muted>
+              A token acts as you. It reads what your role can open and stops working the moment your role does. It shows no builder
+              personal details, except that an owner can look up one builder&apos;s Slack id at a time, which is recorded. Moderators and
+              owners can also propose bans through it. Owners can also lift bans, give or take back Ore and message a builder. Every
+              change is previewed first and applied only when confirmed. You can hold {activeLimit} active tokens; yours expire after at
+              most {maxDays} days.
+            </Muted>
+          </Details>
+        </div>
+        <div className="mt-5">
+          <SetupGuide endpoint={endpoint} token={fresh} />
         </div>
       </Card>
 
-      <Card>
-        <CardHeader title="Connect an app" />
-        <div className="flex flex-col gap-4">
-          <Muted>
-            {fresh
-              ? "Pick your app. The text includes your new token, so keep it to yourself."
-              : `Pick your app. Create a token first, then put it where the text says ${TOKEN_PLACEHOLDER}.`}
-          </Muted>
-          <Tabs
-            tabs={mcpClientSetups(endpoint, fresh).map((client) => ({
-              key: client.key,
-              label: client.label,
-              content: (
-                <div className="flex flex-col gap-2 pt-3">
-                  <span>{client.how}</span>
-                  <pre className="hc-mono whitespace-pre-wrap break-all">{client.text}</pre>
-                  {client.note && <Muted>{client.note}</Muted>}
-                </div>
-              ),
-            }))}
-          />
-        </div>
-      </Card>
+      <div className="flex min-w-0 flex-col gap-4">
+
+      {revokeError && (
+        <Callout tone="danger" icon="important">
+          {revokeError}
+        </Callout>
+      )}
 
       <Card>
         <CardHeader title="Your tokens" count={mine.length} />
@@ -157,8 +157,7 @@ export function McpTokens({
       </Card>
 
       {isOwner && (
-        <Card>
-          <CardHeader title="Everyone else's active tokens" count={everyone.length} />
+        <Details summary={`Everyone else's active tokens (${everyone.length})`}>
           {everyone.length === 0 ? (
             <Muted>None.</Muted>
           ) : (
@@ -168,8 +167,10 @@ export function McpTokens({
               ))}
             </ul>
           )}
-        </Card>
+        </Details>
       )}
-    </>
+      {children}
+      </div>
+    </div>
   );
 }

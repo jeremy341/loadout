@@ -11,14 +11,16 @@
 //   heartbeat                    ship, awayMinutes (5 or more releases the claim)
 //   decideJournal                ship, journalId (or journalSeq), action (approve-all | partial | clarify | reject), keptMinutes or hours, reason
 //   sendBackShip / unshipProject also take voidPayout ("on": remove the first-pass reviewer's pending pay, payout-removal.ts)
-//   skipFraudScore               ship (only while approvesWithoutFraudScore; fraud-review to second-pass with no score)
+//   skipFraudScore               ship reason (fraud-review to second-pass with no score; an owner any time, a final reviewer only while approvesWithoutFraudScore)
 //   reviewVerdict                ship, verdict (approved | needs_changes | ban), note, reasonCode, auditNote, repoOpened ...,
 //                                revealName and notifyOnResubmit ("1" when ticked; review-notify.ts sends what they ask for)
 //   placeHold / releaseHold      ship, reason
-//   correctApprovedHours         ship, journalId (or journalSeq), hours (the entry's corrected approved hours), reason. A solo
-//                                ship may instead send only hours, the corrected approved total, as before team credit.
+//   correctApprovedHours         ship, hours_<personId> (that person's new total; blank leaves them alone), reason. A ship only its
+//                                builder wrote on may send just hours.
 //   unshipProject                ship, reason
 //   addReviewNote                ship, body
+import { payFor, type PayKind, type PayStage } from "./pay-settings";
+import { loadPaySettings, settleShipPay } from "./pay-settings-data";
 import { revalidatePath } from "next/cache";
 import { parseAuditNote } from "@/reviewer-dash/lib/auditNote";
 import type { Prisma } from "../generated/prisma/client";
@@ -65,12 +67,12 @@ import {
   CLAIM_AWAY_RELEASE_MINUTES,
   CLAIM_LOCK_MINUTES,
   CLAIM_MAX_MINUTES,
+  cleanNote,
   cleanSeconds,
   correctionDelta,
   creditFor,
   journalDecision,
   keptTotal,
-  reviewPayoutFor,
   tenthsOfHour,
   turnedNineteenSinceShipping,
   unshipFrom,
@@ -80,7 +82,6 @@ import {
   type AuditSections,
   type JournalActionKind,
   type JournalForVerdict,
-  type ReviewPayoutKind,
 } from "./review-rules";
 import { requireAccess } from "./session";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
@@ -93,7 +94,7 @@ import { syncPerson } from "./hackatime/data";
 import { payoutRemovalNote, removeFirstPassPayout, type PayoutRemoval } from "./payout-removal";
 import { actorFor } from "./self-review";
 import { resubmitNotice, submissionDeadline } from "./submission-deadline";
-import { capAuthorMinutes, correctionPay, creditEntries, teamApprovalPay, totalCut } from "./team-credit";
+import { allocateOre, capAuthorMinutes, PERSON_CUT_REASON, correctionPay, creditedByPerson, creditEntries, teamApprovalPay, totalCut } from "./team-credit";
 import { fieldsForTrack, readFieldAnswers } from "./review-fields";
 import { listReviewFields } from "./review-fields-data";
 import { clearJournalDecisions } from "./journal-decisions";
@@ -234,11 +235,12 @@ async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, peop
   return releasePendingFor(tx, ship, people, why, now, { holdBanned: true });
 }
 
-// One ReviewPayout row for the reviewer who gave a verdict (owner decision, 22 Nov 2026: 2 Ore approval or confirmed ban, 1 Ore needs
-// changes). Written in the verdict's own transaction, so a verdict that loses its race pays nothing.
-async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id">, kind: ReviewPayoutKind): Promise<void> {
-  const row = reviewPayoutFor(kind);
-  await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind: row.kind, amountOre: row.amountOre, status: row.status } });
+// One ReviewPayout row for the reviewer who gave a verdict, at the rate and bonus the owners have set for that pass
+// (pay-settings.ts). Written in the verdict's own transaction, so a verdict that loses its race pays nothing.
+async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id" | "title">, kind: PayKind, stage: PayStage): Promise<void> {
+  const amountOre = payFor(await loadPaySettings(tx), kind, stage, new Date());
+  await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind, amountOre, status: "pending" } });
+  if (kind !== "first-pass-approve") await settleShipPay(tx, ship.id, ship.title, new Date());
 }
 
 // Minutes as hours to one decimal ("1.7"), the same 0.1 hour rounding the Ore uses, for reasons and notes.
@@ -270,6 +272,7 @@ async function activeClaimCount(reviewerId: string, now: Date, excludeShipId: st
     where: {
       id: { not: excludeShipId },
       claimedBy: reviewerId,
+      claimedAt: { gt: new Date(now.getTime() - CLAIM_MAX_MINUTES * 60_000) },
       OR: [{ claimHeartbeatAt: { gte: cutoff } }, { claimHeartbeatAt: null, claimedAt: { gte: cutoff } }],
     },
   });
@@ -301,7 +304,7 @@ export async function claimShip(_prev: FormState, formData: FormData): Promise<F
         where: {
           id: ship.id, status: ship.status, heldAt: null, ...LIVE_PROJECT,
           assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt,
-          OR: [{ claimedBy: null }, { claimedBy: actor.id }, { claimedAt: null }, { claimHeartbeatAt: { lt: cutoff } }, { claimHeartbeatAt: null, claimedAt: { lt: cutoff } }],
+          OR: [{ claimedBy: null }, { claimedBy: actor.id }, { claimedAt: null }, { claimedAt: { lte: new Date(now.getTime() - CLAIM_MAX_MINUTES * 60_000) } }, { claimHeartbeatAt: { lt: cutoff } }, { claimHeartbeatAt: null, claimedAt: { lt: cutoff } }],
         },
         data: { claimedBy: actor.id, claimedAt: now, claimHeartbeatAt: now },
       });
@@ -338,7 +341,7 @@ async function pickUp(reviewer: { id: string; displayName: string }, ship: DeskS
         await tx.project.updateMany({
           // The assignment a re-ship earned is part of the guard: if it changed after the gate read, this write matches nothing.
           where: { id: ship.id, status: "submitted", heldAt: null, ...LIVE_PROJECT, assignedTo: ship.assignedTo, reshippedAt: ship.reshippedAt },
-          data: { status: "in-review", statusChangedAt: now, claimedBy: reviewer.id, claimedAt: now, claimHeartbeatAt: now, firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, proposedBanBy: null, proposedBanReason: null, secondPassChecks: [] },
+          data: { status: "in-review", statusChangedAt: now, claimedBy: reviewer.id, claimedAt: now, claimHeartbeatAt: now, firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, proposedBanBy: null, proposedBanReason: null, secondPassChecks: [] },
         }),
       );
       // The fresh cycle clears the first-pass recommendation, so any pending Ore left from an earlier one goes with it.
@@ -476,11 +479,15 @@ function keptNow(entry: DeskShip["journals"][number]): number {
   return decided.ok ? decided.value.keptMinutes : 0;
 }
 
-// Per-person deflation on a team ship: the form's "personHours:<person id>" boxes, one per author of this cycle's entries. Each is
-// that person's hours to credit, at most what their entries keep now. The cuts become decisions on their entries (capAuthorMinutes),
-// so the split, the second pass and a later update ship all read them. Returns the new kept minutes per entry seq.
+// Per-person hours on a team ship: the form's "personHours:<person id>" boxes, one per author of this cycle's entries. Each is that
+// person's hours to credit, at most what their entries held before any earlier box cut them, so a later pass can lower or raise
+// them again. The cuts become decisions on their entries (capAuthorMinutes), so the split and a later update ship read them.
+// Returns the new kept minutes of every entry that changes, per entry seq.
 function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][number][]): { ok: true; value: Map<number, number> } | { ok: false; message: string } {
-  const entries = fresh.map((entry) => ({ seq: entry.seq, authorId: entry.authorId, keptMinutes: keptNow(entry) }));
+  const entries = fresh.map((entry) => {
+    const now = keptNow(entry);
+    return { seq: entry.seq, authorId: entry.authorId, now, keptMinutes: entry.reviewReason === PERSON_CUT_REASON ? Math.max(0, entry.minutes) : now };
+  });
   const authors = new Set(entries.filter((entry) => entry.keptMinutes > 0).map((entry) => entry.authorId));
   const out = new Map<number, number>();
   for (const [key, raw] of formData.entries()) {
@@ -490,7 +497,33 @@ function personCaps(formData: FormData, fresh: readonly DeskShip["journals"][num
     if (value === "" || !authors.has(authorId)) continue;
     const hours = Number(value);
     if (!Number.isFinite(hours) || hours < 0) return { ok: false, message: "Each person's hours must be a number of 0 or more." };
-    for (const [seq, kept] of capAuthorMinutes(entries, authorId, Math.round(hours * 10) * 6)) out.set(seq, kept);
+    const own = entries.filter((entry) => entry.authorId === authorId);
+    // The box is prefilled to a tenth of an hour, so the figure it opened with is no change.
+    const tenths = Math.round(hours * 10);
+    if (tenths === tenthsOfHour(own.reduce((sum, entry) => sum + entry.now, 0))) continue;
+    const most = own.reduce((sum, entry) => sum + entry.keptMinutes, 0);
+    const caps = capAuthorMinutes(entries, authorId, tenths >= tenthsOfHour(most) ? most : tenths * 6);
+    for (const entry of own) {
+      const kept = caps.get(entry.seq) ?? entry.keptMinutes;
+      if (kept !== entry.now) out.set(entry.seq, kept);
+    }
+  }
+  return { ok: true, value: out };
+}
+
+// The form's "personAi:<person id>" boxes: each person's AI-assisted hours. Evidence for the next pass, like "AI hours".
+function personAi(formData: FormData, fresh: readonly DeskShip["journals"][number][]): { ok: true; value: Record<string, number> } | { ok: false; message: string } {
+  const out: Record<string, number> = {};
+  for (const [key, raw] of formData.entries()) {
+    if (!key.startsWith("personAi:")) continue;
+    const authorId = key.slice("personAi:".length);
+    const value = text(raw).trim();
+    const own = fresh.filter((entry) => entry.authorId === authorId);
+    if (value === "" || own.length === 0) continue;
+    const hours = Number(value);
+    const have = own.reduce((sum, entry) => sum + Math.max(0, entry.minutes), 0);
+    if (!Number.isFinite(hours) || hours < 0 || hours * 60 > have + 3) return { ok: false, message: "A person's AI hours can't be more than their hours." };
+    out[authorId] = Math.min(have, Math.round(hours * 60));
   }
   return { ok: true, value: out };
 }
@@ -501,7 +534,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   if (!ship) return error(NOT_FOUND);
   const kind = verdictKindOf(text(formData.get("verdict")));
   if (!kind) return error("That verdict is not known.");
-  const note = text(formData.get("note")).replace(/\s+/g, " ").trim();
+  const note = cleanNote(text(formData.get("note")));
   if (!note) return error("Feedback is required for every verdict.", "note");
   if (note.length > NOTE_MAX) return error(`Keep the feedback under ${NOTE_MAX} characters.`, "note");
   const now = new Date();
@@ -513,13 +546,15 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const { stage, final, proposal, reroute } = plan.value;
   // Around the submission deadline the builder's note also says until when they can ship again (submission-deadline.ts).
   const notice = kind === "needs_changes" ? resubmitNotice(ship, now, submissionDeadline()) : null;
-  const builderNote = notice ? `${note} ${notice}` : note;
-  if (builderNote.length > NOTE_MAX) return error(`Keep the feedback under ${NOTE_MAX - (notice?.length ?? 0) - 1} characters: the resubmit date is added to it.`, "note");
+  const builderNote = notice ? `${note}\n\n${notice}` : note;
+  if (builderNote.length > NOTE_MAX) return error(`Keep the feedback under ${NOTE_MAX - (notice?.length ?? 0) - 2} characters: the resubmit date is added to it.`, "note");
   const reasonCode = reasonCodeOf(formData.get("reasonCode"));
   // The claim, as in Pixl's journals: the time approved before (whatever it was credited at), plus this cycle's entries, an untouched
   // entry in full and a cut one at what the reviewer kept. claimNow is the same before any cut, for the deflation-reason rule.
-  const caps = kind === "approve" && !reroute ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
+  const caps = kind === "approve" ? personCaps(formData, ship.journals.filter((entry) => entry.status !== "approved")) : { ok: true as const, value: new Map<number, number>() };
   if (!caps.ok) return error(caps.message);
+  const personAiMinutes = personAi(formData, ship.journals.filter((entry) => entry.status !== "approved"));
+  if (!personAiMinutes.ok) return error(personAiMinutes.message);
   // A per-person cut is a decision on that person's entries, applied here so the totals and the split below read it.
   const cutShip: DeskShip = caps.value.size === 0 ? ship : {
     ...ship,
@@ -534,6 +569,12 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const credited = creditedMinutesOf(formData.get("approvedHours"), journalMinutes);
   if (!credited.ok) return error(credited.message, "approvedHours");
   const keptMinutes = credited.value ?? journalMinutes;
+  // The form's "AI hours": evidence for the next pass. The credit is the hours box, never worked out from this.
+  const aiRaw = text(formData.get("aiHours")).trim();
+  const aiHours = aiRaw === "" ? null : Number(aiRaw);
+  if (aiHours !== null && !(Number.isFinite(aiHours) && aiHours >= 0 && aiHours * 60 <= claimNow + 3)) return error("AI hours can't be more than the hours claimed.", "aiHours");
+  const people = Object.values(personAiMinutes.value);
+  const aiMinutes = people.length > 0 ? people.reduce((sum, minutes) => sum + minutes, 0) : aiHours === null ? null : Math.min(claimNow, Math.round(aiHours * 60));
   const journals = forVerdict(cutShip);
   const effect = reroute ? null : verdictEffect(kind === "approve" ? { kind } : kind === "needs_changes" ? { kind, reason: note, reasonCode } : { kind, reason: note }, journals, { stage: stage === "first-pass" ? "first-pass" : "second-pass", priorApprovedMinutes: ship.approvedMinutes, creditedMinutes: keptMinutes });
   if (effect && !effect.ok) return error(effect.message);
@@ -562,6 +603,8 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   }
   const credit = updateShipCredit({ priorApprovedMinutes: ship.approvedMinutes, totalMinutes: keptMinutes });
   const evidence = {
+    aiMinutes,
+    ...(people.length > 0 ? { personAiMinutes: personAiMinutes.value } : {}),
     auditNote: auditNoteRaw,
     repoOpened: text(formData.get("repoOpened")) === "1",
     demoOpened: text(formData.get("demoOpened")) === "1",
@@ -574,7 +617,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
   const fieldAnswers = answers.value.length === 0 ? {} : { fieldAnswers: answers.value };
   // A final-pass verdict on a ship that never got its fraud score says so in the audit record.
   const unscored = stage !== "first-pass" && (await noFraudScore(db(), ship));
-  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}), ...(unscored ? { fraudScore: SCORE_NOT_RUN } : {}) };
+  const base = { claimedMinutes: ship.claimedMinutes, approvedMinutes: keptMinutes, priorApprovedMinutes: ship.approvedMinutes, reviewer: viewer.displayName, ...evidence, ...personMinutes, ...fieldAnswers, ...(selfReviewed ? { selfReview: true } : {}), ...(unscored ? { fraudScore: SCORE_NOT_RUN } : {}) };
   const guard = { id: ship.id, status: ship.status, claimedBy: actor.id, heldAt: null, ...LIVE_PROJECT };
   // A verdict also ends a sent-back ship's place at the front of the queue.
   const reviewedAs = { statusChangedAt: now, revertedAt: null, ...CLEAR_CLAIM };
@@ -601,13 +644,13 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         if (kept === undefined) continue;
         must(await tx.journalEntry.updateMany({
           where: { id: entry.id, projectId: ship.id, status: { not: "approved" }, reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
-          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : "Lowered for this person at the verdict." },
+          data: { reviewAction: kept >= entry.minutes ? "approve-all" : "partial", keptMinutes: kept, reviewReason: kept >= entry.minutes ? null : entry.reviewReason || PERSON_CUT_REASON },
         }));
       }
       if (reroute) {
         // Overturning a ban proposal with an approval: back to the second pass for the approval. The overturner's approval is now the
         // first pass, with their note and hours, so the proposer is not shown as having approved.
-        must(await tx.project.updateMany({ where: guard, data: { firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs } }));
+        must(await tx.project.updateMany({ where: guard, data: { firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, firstPassAiMinutes: aiMinutes, proposedBanBy: null, proposedBanReason: null, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs } }));
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "ban_overturned", status: "second-pass" } });
         return;
       }
@@ -618,13 +661,13 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         must(
           await tx.project.updateMany({
             where: guard,
-            data: { status: parked, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
+            data: { status: parked, firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: keptMinutes, firstPassAiMinutes: aiMinutes, reviewNote: null, reviewReason: null, ...reviewedAs },
           }),
         );
         for (const pay of split.pays) {
           if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "pending", kind: "approved_hours", reason: `Pending: ${hoursText(pay.newMinutes)} approved hours recommended at the first pass on ${ship.title}.`, now });
         }
-        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "first-pass-approve");
+        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "first-pass-approve", "first-pass");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_approved", status: parked, pendingOre: ore, ...team } });
         return;
       }
@@ -650,7 +693,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         for (const pay of split.pays) {
           if (pay.ore > 0) await ledgerRow(tx, { personId: pay.personId, projectId: ship.id, amountOre: pay.ore, status: "confirmed", kind: "approved_hours", reason: `Approved: ${hoursText(pay.newMinutes)} new hours on ${ship.title}.`, now });
         }
-        await reviewerPay(tx, actor.id, ship, "approve");
+        await reviewerPay(tx, actor.id, ship, "approve", "final");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "approved", status: "approved", ore, newMinutes: credit.newMinutes, ...team } });
         return;
       }
@@ -666,7 +709,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
           }),
         );
         await releasePending(tx, ship, people, "Pending Ore released: changes were requested.", now);
-        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "needs-changes");
+        if (!selfReviewed) await reviewerPay(tx, actor.id, ship, "needs-changes", stage === "first-pass" ? "first-pass" : "final");
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "needs_changes", status: "needs-changes", reasonCode, ...(text(formData.get("notifyOnResubmit")) === "1" ? { notifyOnResubmit: true } : {}) } });
         return;
       }
@@ -675,7 +718,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
         must(
           await tx.project.updateMany({
             where: guard,
-            data: { status: "second-pass", firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: null, proposedBanBy: actor.id, proposedBanReason: note, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs },
+            data: { status: "second-pass", firstPassBy: actor.id, firstPassAt: now, firstPassNote: note, firstPassMinutes: null, firstPassAiMinutes: null, proposedBanBy: actor.id, proposedBanReason: note, triage: null, triageBy: null, triageNote: null, triageAt: null, ...reviewedAs },
           }),
         );
         await audit(tx, { actorId: actor.id, action: "review.verdict", ship, reason: note, before, after: { ...base, verdict: "first_pass_banned", status: "second-pass", proposedBy: actor.id } });
@@ -685,7 +728,7 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
       // Bans, erasure and privacy): confirmed Ore stays with whoever holds it, and pending Ore stays pending, neither reversed nor confirmed. The
       // project's hours stop counting toward progress (credited-progress-data.ts).
       must(await tx.project.updateMany({ where: guard, data: { status: "banned", bannedAt: now, proposedBanReason: note, assignedTo: null, reshippedAt: null, ...reviewedAs } }));
-      await reviewerPay(tx, actor.id, ship, "ban");
+      await reviewerPay(tx, actor.id, ship, "ban", "final");
       await audit(tx, { actorId: actor.id, action: "review.ban", ship, reason: note, before, after: { ...base, verdict: "banned", status: "banned" } });
     });
     // A final approval makes the public journal link, for the auditors (journal-share-data.ts). It cannot undo the verdict.
@@ -715,18 +758,24 @@ export async function reviewVerdict(_prev: FormState, formData: FormData): Promi
 
 // ---- Hold ----
 
-// A parked software ship moves to the second pass with no fraud score, while the switch for it is on and Telescreen is off.
+// A parked software ship moves to the second pass with no fraud score. While the switch for it is on and Telescreen is off, the
+// record gives that as the reason. At any other time it is an owner's own call, so they write why, and the reason also goes in the
+// ship's notes, where the final reviewer reads it.
 export async function skipFraudScore(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
   if (!ship) return error(NOT_FOUND);
-  const gate = maySkipFraudScore(actor, ship.facts, approvesWithoutFraudScore());
+  const noScoreComing = approvesWithoutFraudScore();
+  const gate = maySkipFraudScore(actor, ship.facts, noScoreComing);
   if (!gate.ok) return error(gate.message);
+  const given = noScoreComing ? { ok: true as const, reason: SKIP_REASON } : checkReason(formData.get("reason"));
+  if (!given.ok) return error(given.message, "reason");
   const now = new Date();
   return run(async () => {
     await db().$transaction(async (tx) => {
       must(await tx.project.updateMany({ where: { id: ship.id, status: PARKED_STATUS, submittedAt: ship.submittedAt, heldAt: null, ...LIVE_PROJECT }, data: { status: "second-pass", statusChangedAt: now, ...CLEAR_CLAIM } }));
-      await audit(tx, { actorId: actor.id, action: FRAUD_SKIP_ACTION, ship, reason: SKIP_REASON, before: { status: PARKED_STATUS }, after: { status: "second-pass", fraudScore: SCORE_NOT_RUN, reviewer: viewer.displayName } });
+      await audit(tx, { actorId: actor.id, action: FRAUD_SKIP_ACTION, ship, reason: given.reason, before: { status: PARKED_STATUS }, after: { status: "second-pass", fraudScore: SCORE_NOT_RUN, reviewer: viewer.displayName } });
+      if (!noScoreComing) await audit(tx, { actorId: actor.id, action: "review.note", ship, reason: given.reason, after: { body: `Moved to Spot check without a fraud score: ${given.reason}`, reviewer: viewer.displayName } });
     });
     refresh(ship);
     return { status: "saved", message: "Moved to Spot check. No fraud score was run." };
@@ -776,84 +825,101 @@ export async function releaseHold(_prev: FormState, formData: FormData): Promise
 // ---- After approval ----
 
 // A correction after approval pays or claws back only the difference from what was already credited. Raising is allowed.
-// Hours are corrected per journal entry (owner decision, 10 Dec 2026): the whole change in Ore belongs to that entry's author.
-// A ship whose approved entries were all written by its builder may still send only the corrected total, as before.
+// Hours are corrected per person, as Pixl does: the change in Ore belongs to the person whose hours changed.
 export async function correctApprovedHours(_prev: FormState, formData: FormData): Promise<FormState> {
   const { viewer, actor } = await context();
   const ship = await shipFrom(formData);
   if (!ship) return error(NOT_FOUND);
   const gate = mayCorrect(actor, ship.facts);
   if (!gate.ok) return error(gate.message);
-  const rawHours = text(formData.get("hours")).trim();
-  if (rawHours === "") return error("Corrected hours must be a number from 0 to 2000.", "hours");
-  const hours = Number(rawHours);
-  if (!Number.isFinite(hours) || hours < 0 || hours > 2000) return error("Corrected hours must be a number from 0 to 2000.", "hours");
   const reason = checkReason(formData.get("reason"));
   if (!reason.ok) return error(reason.message, "reason");
-  const entries = creditEntries(ship.journals);
-  const journalId = text(formData.get("journalId")).trim();
-  const journalSeq = Number(text(formData.get("journalSeq")).trim());
-  const byEntry = journalId !== "" || (Number.isSafeInteger(journalSeq) && journalSeq > 0);
-  const entry = byEntry ? ship.journals.find((item) => (journalId ? item.id === journalId : item.seq === journalSeq)) : undefined;
-  if (byEntry && !entry) return error("That journal entry was not found on this project.", "journalId");
-  if (entry && entry.status !== "approved") return error("Only an approved journal entry can have its hours corrected.", "journalId");
-  if (!entry && entries.some((item) => item.authorId !== ship.owner.id)) {
-    return error("This is a team project, so pick the journal entry whose hours you are correcting.", "journalId");
+
+  // Pixl's way: a new total per person, blank leaves them alone. A ship only its builder wrote on may send just `hours`.
+  const people = creditedByPerson({ ownerId: ship.owner.id, approvedMinutes: ship.approvedMinutes, journals: ship.journals });
+  const team = people.size > 1;
+  const changes: { personId: string; from: number; to: number }[] = [];
+  let given = 0;
+  for (const [personId, person] of people) {
+    const raw = (text(formData.get(`hours_${personId}`)) || (!team ? text(formData.get("hours")) : "")).trim();
+    if (raw === "") continue;
+    const hours = Number(raw);
+    if (!Number.isFinite(hours) || hours < 0 || hours > 2000) return error("Corrected hours must be a number from 0 to 2000.", "hours");
+    const to = minutesOf(hours);
+    // A teammate keeps at most what they claimed; a builder working alone may be raised, as a spot check can find more work.
+    if (team && to > person.claimed) return error(`They claimed ${hoursText(person.claimed)} hours, so they can keep at most that.`, "hours");
+    given += 1;
+    if (to !== person.now) changes.push({ personId, from: person.now, to });
   }
-  // An entry keeps at most what it claimed, the same limit its review decision had.
-  const keptBefore = entry ? (entry.reviewAction ? (entry.keptMinutes ?? 0) : entry.minutes) : 0;
-  const keptAfter = entry ? minutesOf(hours) : 0;
-  if (entry && keptAfter > entry.minutes) return error(`This entry claimed ${hoursText(entry.minutes)} hours, so it can keep at most that.`, "hours");
-  const correctedMinutes = entry ? Math.max(0, ship.approvedMinutes - keptBefore + keptAfter) : minutesOf(hours);
-  const recipient = entry ? entry.authorId : ship.owner.id;
-  const delta = correctionDelta({ previouslyCreditedOre: creditFor({ approvedMinutes: ship.approvedMinutes }), correctedOre: creditFor({ approvedMinutes: correctedMinutes }) });
-  if (!delta.ok) return error(delta.message);
+  if (given === 0) return error(team ? "Fill in the new hours for at least one person." : "Corrected hours must be a number from 0 to 2000.", "hours");
+  // Cuts first, so Ore they free is there for a raise in the same save.
+  changes.sort((a, b) => a.to - a.from - (b.to - b.from));
+  const finalMinutes = changes.reduce((sum, change) => sum + change.to - change.from, ship.approvedMinutes);
   return run(async () => {
     const now = new Date();
-    let clawback = 0;
-    let shortfall = 0;
-    let applied = delta.value.deltaOre;
+    let shortfallAll = 0;
+    let clawedAll = 0;
+    let appliedAll = 0;
     await db().$transaction(async (tx) => {
-      // A downward correction is a clawback, so it reads the author's confirmed balance. Lock every affected Person row first, as
+      // A downward correction is a clawback, so it reads the person's confirmed balance. Lock every affected Person row first, as
       // placeOrder does, so the balance and the ledger row written from it cannot interleave with a concurrent spend.
-      const people = await lockShipPeople(tx, ship);
-      await refuseIfFrozen(tx, ship, [recipient], "Correct these hours once the ban is lifted.");
-      must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes, ...LIVE_PROJECT }, data: { approvedMinutes: correctedMinutes } }));
-      if (entry) {
-        // The entry keeps its corrected minutes, so a later update ship counts them, guarded on the decision just read.
-        must(await tx.journalEntry.updateMany({
-          where: { id: entry.id, projectId: ship.id, status: "approved", reviewAction: entry.reviewAction, keptMinutes: entry.keptMinutes },
-          data: { reviewAction: keptAfter >= entry.minutes ? "approve-all" : "partial", keptMinutes: keptAfter },
-        }));
+      const locked = await lockShipPeople(tx, ship);
+      await refuseIfFrozen(tx, ship, changes.length ? changes.map((change) => change.personId) : [ship.owner.id], "Correct these hours once the ban is lifted.");
+      must(await tx.project.updateMany({ where: { id: ship.id, status: "approved", approvedMinutes: ship.approvedMinutes, ...LIVE_PROJECT }, data: { approvedMinutes: finalMinutes } }));
+      let total = ship.approvedMinutes;
+      const journals = ship.journals.map((journal) => ({ ...journal }));
+      for (const change of changes) {
+        const before = total;
+        total += change.to - change.from;
+        const delta = correctionDelta({ previouslyCreditedOre: creditFor({ approvedMinutes: before }), correctedOre: creditFor({ approvedMinutes: total }) });
+        if (!delta.ok) throw new Error(delta.message);
+        const entries = creditEntries(journals);
+        // A team member's entries keep their new total between them, in proportion to what each claimed, so a later update ship
+        // and progress both count exactly this.
+        if (team) {
+          const theirs = journals.filter((journal) => journal.authorId === change.personId && journal.status === "approved");
+          const shares = allocateOre(change.to, theirs.map((journal) => ({ personId: journal.id, minutes: journal.minutes })), "");
+          for (const journal of theirs) {
+            const kept = Math.min(journal.minutes, shares.get(journal.id) ?? 0);
+            const reviewAction = kept >= journal.minutes ? "approve-all" : "partial";
+            must(await tx.journalEntry.updateMany({
+              where: { id: journal.id, projectId: ship.id, status: "approved", reviewAction: journal.reviewAction, keptMinutes: journal.keptMinutes },
+              data: { reviewAction, keptMinutes: kept, totalCutMinutes: 0 },
+            }));
+            Object.assign(journal, { reviewAction, keptMinutes: kept, totalCutMinutes: 0 });
+          }
+        }
+        let applied = delta.value.deltaOre;
+        let clawback = 0;
+        let shortfall = 0;
+        if (delta.value.deltaOre > 0) {
+          applied = correctionPay({ ownerId: ship.owner.id, authorId: change.personId, priorApprovedMinutes: before, correctedMinutes: total, entries, held: await heldByPerson(tx, ship.id, locked) });
+        }
+        if (delta.value.deltaOre < 0) {
+          const held = await tx.ledgerEntry.aggregate({ where: { personId: change.personId, status: "confirmed" }, _sum: { amountOre: true } });
+          const plan = clawbackPlan({ netEarnedOre: -delta.value.deltaOre, confirmedBalanceOre: held._sum.amountOre ?? 0 });
+          clawback = plan.clawbackOre;
+          shortfall = plan.shortfallOre;
+          applied = -clawback;
+        }
+        if (applied !== 0) {
+          // The shortfall is already-spent Ore: it is named in the ledger reason and the audit row as well as the message.
+          const tail = shortfall > 0 ? `: ${clawback} of ${-delta.value.deltaOre} Ore taken back, ${shortfall} Ore already spent.` : "";
+          await ledgerRow(tx, { personId: change.personId, projectId: ship.id, amountOre: applied, status: "confirmed", kind: "adjustment", reason: `Hours corrected on ${ship.title} from ${hoursText(change.from)} to ${hoursText(change.to)}: ${reason.reason}${tail}`, now });
+        }
+        appliedAll += applied;
+        clawedAll += clawback;
+        shortfallAll += shortfall;
+        await audit(tx, { actorId: actor.id, action: "review.correction", ship, reason: reason.reason, before: { approvedMinutes: before }, after: { approvedMinutes: total, deltaOre: applied, shortfallOre: shortfall, reviewer: viewer.displayName, personId: change.personId, keptMinutesBefore: change.from, keptMinutesAfter: change.to } });
       }
-      if (delta.value.deltaOre > 0) {
-        applied = correctionPay({ ownerId: ship.owner.id, authorId: recipient, priorApprovedMinutes: ship.approvedMinutes, correctedMinutes, entries, held: await heldByPerson(tx, ship.id, people) });
-      }
-      if (delta.value.deltaOre < 0) {
-        const held = await tx.ledgerEntry.aggregate({ where: { personId: recipient, status: "confirmed" }, _sum: { amountOre: true } });
-        const plan = clawbackPlan({ netEarnedOre: -delta.value.deltaOre, confirmedBalanceOre: held._sum.amountOre ?? 0 });
-        clawback = plan.clawbackOre;
-        shortfall = plan.shortfallOre;
-        applied = -clawback;
-      }
-      const from = entry ? keptBefore : ship.approvedMinutes;
-      const to = entry ? keptAfter : correctedMinutes;
-      const what = entry ? `${ship.title} journal entry ${entry.seq}` : ship.title;
-      if (applied !== 0) {
-        // The shortfall is already-spent Ore: it is named in the ledger reason and the audit row as well as the message.
-        const tail = shortfall > 0 ? `: ${clawback} of ${-delta.value.deltaOre} Ore taken back, ${shortfall} Ore already spent.` : "";
-        await ledgerRow(tx, { personId: recipient, projectId: ship.id, amountOre: applied, status: "confirmed", kind: "adjustment", reason: `Hours corrected on ${what} from ${hoursText(from)} to ${hoursText(to)}: ${reason.reason}${tail}`, now });
-      }
-      const which = entry ? { journalSeq: entry.seq, personId: recipient, keptMinutesBefore: keptBefore, keptMinutesAfter: keptAfter } : {};
-      await audit(tx, { actorId: actor.id, action: "review.correction", ship, reason: reason.reason, before: { approvedMinutes: ship.approvedMinutes }, after: { approvedMinutes: correctedMinutes, deltaOre: applied, shortfallOre: shortfall, reviewer: viewer.displayName, ...which } });
     });
     refresh(ship);
-    const before = entry ? keptBefore : ship.approvedMinutes;
-    const after = entry ? keptAfter : correctedMinutes;
-    if (after !== before) await hoursCorrected({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, { recipientId: recipient, fromHours: hoursText(before), toHours: hoursText(after), reason: reason.reason }, now);
-    const message = shortfall > 0
-      ? `Saved. ${clawback > 0 ? `Clawed back ${clawback} Ore; ` : ""}${shortfall} Ore was already spent and could not be taken back.`
-      : applied === 0 ? "Saved. The Ore is unchanged." : `Saved. ${applied > 0 ? "Paid" : "Clawed back"} ${Math.abs(applied)} Ore.`;
+    for (const change of changes) {
+      await hoursCorrected({ id: ship.id, title: ship.title, ownerId: ship.owner.id }, { recipientId: change.personId, fromHours: hoursText(change.from), toHours: hoursText(change.to), reason: reason.reason }, now);
+    }
+    const message = shortfallAll > 0
+      ? `Saved. ${clawedAll > 0 ? `Clawed back ${clawedAll} Ore; ` : ""}${shortfallAll} Ore was already spent and could not be taken back.`
+      : appliedAll === 0 ? "Saved. The Ore is unchanged." : `Saved. ${appliedAll > 0 ? "Paid" : "Clawed back"} ${Math.abs(appliedAll)} Ore.`;
     return { status: "saved", message };
   });
 }
@@ -862,7 +928,7 @@ export async function correctApprovedHours(_prev: FormState, formData: FormData)
 function verdictReset() {
   return {
     reviewNote: null, reviewReason: null, approvedMinutes: 0, eraBaseMinutes: 0, eraBaseStartedAt: null, isUpdate: false, reshippedAt: null, revertedAt: null,
-    firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
+    firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
     assignedTo: null, assignmentRemindedAt: null, proposedBanBy: null, proposedBanReason: null, heldAt: null, heldBy: null, holdReason: null, secondPassChecks: [], ...CLEAR_CLAIM,
   };
 }
@@ -1006,7 +1072,7 @@ export async function sendBackShip(_prev: FormState, formData: FormData): Promis
           where: { id: ship.id, status: "second-pass", heldAt: null, proposedBanBy: null, ...LIVE_PROJECT },
           data: {
             status: "submitted", statusChangedAt: now,
-            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, secondPassChecks: [], ...CLEAR_CLAIM,
+            firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null, secondPassChecks: [], ...CLEAR_CLAIM,
           },
         }),
       );
@@ -1067,8 +1133,12 @@ export async function dismissEvidenceFlag(_prev: FormState, formData: FormData):
   const reason = checkReason(formData.get("reason"));
   if (!reason.ok) return error(reason.message, "reason");
   const key = text(formData.get("key")).trim().slice(0, 200);
-  const loaded = await flagInputFor(db(), ship.id);
-  const flag = loaded ? evidenceFlags(loaded.input).find((item) => item.key === key) : undefined;
+  // A flagged check is dismissed by its own row ("check:<id>", or "check:<id>:<finding>"); anything else is an evidence flag.
+  const [, checkId] = /^check:([^:]+)/.exec(key) ?? [];
+  const loaded = checkId ? null : await flagInputFor(db(), ship.id);
+  const flag = checkId
+    ? await db().fraudCheck.findFirst({ where: { id: checkId, projectId: ship.id, status: "flagged", kind: { in: ["double-dip", "fraudy", "precheck"] } }, select: { kind: true } })
+    : loaded ? evidenceFlags(loaded.input).find((item) => item.key === key) : undefined;
   if (!flag) return error("That flag is not on this ship any more.");
   return run(async () => {
     await db().$transaction(async (tx) => {
@@ -1117,4 +1187,25 @@ export async function addReviewNote(_prev: FormState, formData: FormData): Promi
   // A note that was not written leaves no file behind.
   if (image && result.status !== "saved") await removeImage(image).catch(() => {});
   return result;
+}
+
+// Only the writer can change a note. The change is a new audit row beside the note, which itself is never rewritten.
+export async function editReviewNote(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { viewer, actor: staff } = await context();
+  const ship = await shipFrom(formData);
+  if (!ship) return error(NOT_FOUND);
+  const actor = await actorFor(staff, ship.facts);
+  const own = mayAddNote(actor, ship.facts);
+  if (!own.ok) return error(own.message);
+  const body = text(formData.get("body")).trim().slice(0, 2000);
+  if (!body) return error("Write the note first.", "body");
+  const noteId = text(formData.get("note"));
+  return run(async () => {
+    const written = noteId ? await db().auditEvent.findFirst({ where: { id: noteId, targetType: "project", targetId: ship.id, action: "review.note", actorId: actor.id }, select: { id: true } }) : null;
+    if (!written) return error("You can only edit your own notes.");
+    await db().$transaction(async (tx) => {
+      await audit(tx, { actorId: actor.id, action: "review.note_edit", ship, reason: body, after: { noteId, body, reviewer: viewer.displayName } });
+    });
+    return { status: "saved", message: "Saved." };
+  });
 }

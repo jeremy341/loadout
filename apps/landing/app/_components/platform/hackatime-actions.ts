@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { databaseConfigured } from "@/lib/platform/db";
-import { manualRefresh, unlinkHackatime } from "@/lib/platform/hackatime/data";
+import { manualRefresh } from "@/lib/platform/hackatime/data";
 import { hackatimeLinkEnabled, hackatimeOAuthConfig } from "@/lib/platform/hackatime/oauth";
 import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
 
@@ -23,17 +23,6 @@ export async function refreshHackatimeAction(): Promise<HackatimeActionResult> {
     if (result.code === "not-linked") return { ok: false, code: "not-linked" };
     return { ok: false, code: "provider-error" };
   }
-  revalidatePath("/dashboard/projects/new");
-  return { ok: true };
-}
-
-export async function unlinkHackatimeAction(): Promise<HackatimeActionResult> {
-  if (!databaseConfigured()) return { ok: false, code: "not-configured" };
-  const viewer = await readViewer();
-  if (!viewer) return { ok: false, code: "not-authenticated" };
-  if (!canWriteAsViewer(viewer)) return { ok: false, code: "read-only" };
-  // With LOADOUT_IMPERSONATION_WRITES on, the audit row names the staff member, not the builder.
-  await unlinkHackatime(viewer.id, viewer.impersonation?.actorId ?? viewer.id);
   revalidatePath("/dashboard/projects/new");
   return { ok: true };
 }

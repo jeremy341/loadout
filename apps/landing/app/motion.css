@@ -38,3 +38,9 @@ html[data-theme-fading]::view-transition-old(root), html[data-theme-fading]::vie
     html:not([data-motion-paused="true"]) .a11y-dialog:not([open])::backdrop { opacity: 0; transition: opacity 130ms ease, overlay 130ms allow-discrete, display 130ms allow-discrete; }
   }
 }
+
+/* The accessibility dialog's groups: the opened group's choices fade in. Height is not animated on the participant surfaces. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .a11y-settings-group[open] > .a11y-group-body { animation: a11y-group-in 180ms cubic-bezier(.22, 1, .36, 1) backwards; }
+}
+@keyframes a11y-group-in { from { opacity: 0; translate: 0 -4px; } }

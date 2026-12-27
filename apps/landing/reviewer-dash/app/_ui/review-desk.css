@@ -41,6 +41,52 @@
   flex-shrink: 0;
 }
 
+.rv-journal-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.rv-journal-photos li {
+  max-width: min(14rem, calc(50% - var(--s-2) / 2));
+}
+
+.rv-journal-photos img {
+  display: block;
+  width: auto;
+  height: 8rem;
+  max-width: 100%;
+  object-fit: cover;
+  border-radius: var(--r-control, 8px);
+  background: var(--sunken);
+}
+
+/* A closed past review shows the start of its note to the builder on a line of its own. */
+.rv-review summary {
+  flex-wrap: wrap;
+}
+
+.rv-review-preview {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-review[open] .rv-review-preview {
+  display: none;
+}
+
+/* The fraud note stands apart from the first-pass line above it. */
+.rv-fraud-note {
+  margin-block: var(--s-2);
+}
+
+/* The "Set" status takes no dot until it has something to say. */
+.rv-evidence .hc-save-status:empty::before {
+  display: none;
+}
+
 /* Commits, on the desk and on the project page: the table is the part that scrolls, between its caption and its pager, with the heads
    pinned. */
 .rv-commits {
@@ -73,6 +119,24 @@
   top: 0;
   z-index: 2;
   background-color: var(--surface);
+}
+
+.rv-commit-bar,
+.rv-commit-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: var(--hair) solid var(--border);
+}
+
+.rv-commit-bar {
+  justify-content: space-between;
+}
+
+.rv-commit-bar > .hc-input {
+  width: min(16rem, 100%);
 }
 
 /* A column too narrow for six cells stacks each commit instead of cutting the last ones off: the message first, the rest under it.
@@ -219,8 +283,10 @@
     scrollbar-width: thin;
   }
 
+  /* The left column reaches 2px past the grid on each side (its focus ring needs the room), so the panel does too. */
   .rv-desk-panel {
     min-height: 0;
+    margin-block: -2px;
     overflow-y: auto;
   }
 
@@ -229,8 +295,20 @@
     flex-shrink: 0;
   }
 
+  /* The evidence card takes the rest of the column, and at least 28rem of it, so a short project description gives it more room.
+     Its list scrolls inside. */
   .rv-desk-main .rv-evidence {
+    flex: 1 1 0;
+    min-height: min(28rem, 100cqh);
     max-height: 100cqh;
+  }
+
+  .rv-desk-main .rv-evidence > [role="tabpanel"]:not([hidden]) {
+    flex: 1 1 auto;
+  }
+
+  .rv-desk-main .rv-commits > .hc-table-wrap {
+    flex: 1 1 0;
   }
 
   .rv-desk-main .rv-evidence iframe {
@@ -266,4 +344,17 @@
     position: relative;
     top: auto;
   }
+}
+
+/* The folded first pass on a final review: its summary line already names the card. */
+.rv-desk .rv-first-pass .hc-card {
+  padding-block: 0;
+}
+
+.rv-desk .rv-first-pass .hc-card > .hc-heading:first-child {
+  display: none;
+}
+
+.rv-desk-panel .rv-first-pass .hc-details {
+  box-shadow: inset 0 0 0 1px var(--border);
 }

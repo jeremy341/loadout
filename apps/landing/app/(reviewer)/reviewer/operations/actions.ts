@@ -66,6 +66,7 @@ export const controlOperation = guardedAction("controlOperation", "owner", async
   if (status === "Ended") back(slug, "This operation has already ended.");
   // A Scheduled operation has not started: ending it now would erase a schedule with nothing to report.
   if (action === "end" && status === "Scheduled") back(slug, "A scheduled operation cannot be ended before it starts.");
+  if (action === "pause" && status === "Scheduled") back(slug, "A scheduled operation cannot be paused before it starts.");
   const checkedReason = checkReason(field(form, "note"));
   if (!checkedReason.ok) back(slug, checkedReason.message);
 

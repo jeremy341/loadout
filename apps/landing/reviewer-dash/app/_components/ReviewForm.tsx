@@ -11,42 +11,37 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { serverIsNewer } from "@/reviewer-dash/lib/draftChoice";
+import { aiAfter, creditAfter, cutReason, type Overlap } from "@/reviewer-dash/lib/overlap";
+import { BY_HAND, aiReasonByHand, type AiSuggestion, personCredit, teamAiReason } from "@/reviewer-dash/lib/aiSuggestion";
 import { REVIEW_MACROS, MAX_REVIEW_NOTE_LENGTH, expandMacro, hasUnfilledMacroPlaceholder, showReviewMacroPrompt, type CustomReviewMacro } from "@/reviewer-dash/lib/reviewMacros";
 import { dismissReviewerMacroPrompt } from "@/reviewer-dash/app/actions";
 import { reviewProject, applySubmissionEdits, saveReviewDraft, claimForReview, endReviewClaim, sendVerdictOnLeave } from "@/reviewer-dash/app/actions";
 import { redirectErrorMessage, redirectTarget } from "@/reviewer-dash/lib/redirectTarget";
 import { implicitSubmitKey } from "@/reviewer-dash/lib/reviewKeys";
 import { mayShowBan } from "@/reviewer-dash/lib/reviewGates";
-import { isRealReviewId } from "@/reviewer-dash/lib/reviewerSamples";
 import { settleLeftVerdict } from "@/reviewer-dash/lib/verdictLeave";
 import { staffName } from "@/reviewer-dash/lib/staffName";
 import { announceVerdict } from "@/reviewer-dash/app/_ui/VerdictNotice";
 import {
   CHANGE_REASONS,
   CHANGE_REASON_LABELS,
-  ORE_PER_HOUR,
-  QUALITY_DIMENSIONS,
-  TRACK_XP_PER_HOUR,
-  USD_PER_TEN_ORE,
   creditFor,
   type ChangeReason,
 } from "@/lib/platform/review";
 import { TECHNICAL_FEATURES_MIN } from "@/reviewer-dash/lib/auditNote";
-import { ActionButton, Badge, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Button, ButtonLink, Callout, Checkbox, Details, Field, buttonClass, formatDateTime, Input, NativeSelect, Textarea } from "@/reviewer-dash/app/_ui/ui";
 import { ANSWER_MAX, FIELD_PREFIX, type ReviewField } from "@/lib/platform/review-fields";
 import { TextareaExpand } from "@/reviewer-dash/app/_ui/TextareaExpand";
 import { ReviewVerdictBar, UNDO_SECONDS } from "./ReviewVerdictBar";
 import "@/reviewer-dash/app/_ui/review-form.css";
 import { actionErrorMessage, isStaleDeployError } from "@/reviewer-dash/app/_ui/actionError";
-import { round1 } from "@/reviewer-dash/lib/hours";
+import { hoursAndMinutes, round1 } from "@/reviewer-dash/lib/hours";
+import { UPDATE_MIN_HOURS } from "@/lib/platform/review-rules";
+import { publishTeamCredit } from "@/reviewer-dash/lib/teamCredit";
+import NoteWording, { type ShownFinding } from "./NoteWording";
+import { AiCutLine, OverlapLine, TeamHours, personAiOf, personCreditOf, type PersonHours, type PersonValue } from "./TeamHours";
 import { clearReviewCheer, markReviewCheer } from "@/reviewer-dash/app/_ui/cheerFlag";
-
-// One person on a team ship, for per-person deflation: their hours this cycle as the journals keep them now.
-export interface PersonHours {
-  personId: string;
-  name: string;
-  hours: number;
-}
 
 type Draft = Record<string, string | number>;
 
@@ -57,6 +52,7 @@ const FIELD_LABEL: Record<string, string> = {
   approvedHours: "Hours to credit",
   technicalFeatures: "Technical features",
   deflationReason: "Why lower the hours?",
+  aiHours: "AI hours",
   ageJustification: "Age justification",
   notes: "Additional notes",
   note: "Note to the builder",
@@ -81,7 +77,7 @@ function AuditTextarea(props: ComponentPropsWithRef<"textarea">) {
 type ServerSave = "idle" | "saving" | "saved" | "local" | "error" | "stale";
 
 const SAVE_LABELS: Record<ServerSave, string> = {
-  idle: "Autosaves as you type",
+  idle: "",
   saving: "Saving draft…",
   saved: "Draft saved",
   local: "Draft kept in this browser",
@@ -95,6 +91,7 @@ function saveTone(save: ServerSave): "danger" | "success" | undefined {
 }
 
 /** The hint beside the hours field: what was already deflated in journals and on this form. */
+/** Hours typed by a reviewer, held between 0 and what can be credited and rounded to tenths. */
 function hoursHint(journalDeflatedHours: number, deflatedNow: number): string {
   const parts = [
     journalDeflatedHours > 0 ? `${journalDeflatedHours}h deflated in journals` : null,
@@ -103,7 +100,6 @@ function hoursHint(journalDeflatedHours: number, deflatedNow: number): string {
   return parts.length > 0 ? parts.join(" · ") : "Decrease only";
 }
 
-/** Hours typed by a reviewer, held between 0 and what can be credited and rounded to tenths. */
 function clampHours(input: string | number, max: number): number {
   return round1(Math.min(max, Math.max(0, Number(input) || 0)));
 }
@@ -116,53 +112,46 @@ function fillBlanksFromServer(draft: Draft, server: Draft | null | undefined): v
   }
 }
 
-function PayoutRow({ label, value, strong = false }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <span className={strong ? "font-bold" : "hc-muted"}>{label}</span>
-      <span className={strong ? "font-bold" : ""}>{value}</span>
-    </div>
-  );
+type Verdict = { verdict: string; value: (name: string) => string; checked: (name: string) => boolean };
+
+type Missing = { name: string; message: string };
+type Needs = Verdict & { needsDeflationReason: boolean; ageFlag: boolean; reviewFields: ReviewField[] };
+
+/** Every field the verdict still needs, going down the form as it is laid out. */
+export function missingFields({ verdict, value, checked, needsDeflationReason, ageFlag, reviewFields }: Needs): Missing[] {
+  const empty = (name: string) => !value(name).trim();
+  const missing: Missing[] = [];
+  const need = (name: string, message: string) => missing.push({ name, message });
+  // Every verdict needs the note. The rest only matters to an approval: hours are only credited then.
+  const note = () => {
+    if (empty("note")) need("note", "Write a note to the builder before deciding.");
+  };
+  if (verdict !== "approved") {
+    note();
+    return missing;
+  }
+  for (const field of reviewFields.filter((f) => f.required)) {
+    const name = `${FIELD_PREFIX}${field.id}`;
+    if (field.kind === "checkbox" ? !checked(name) : empty(name))
+      need(name, field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.`);
+  }
+  if (value("technicalFeatures").trim().length < TECHNICAL_FEATURES_MIN)
+    need("technicalFeatures", `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.`);
+  if (needsDeflationReason && (empty("deflationReason") || value("deflationReason").endsWith(BY_HAND) || value("deflationReason").endsWith(BY_HAND.trim()))) need("deflationReason", "Say why you're lowering the hours before deciding.");
+  if (ageFlag && empty("ageJustification")) need("ageJustification", "Age justification is required before deciding.");
+  if (empty("notes")) need("notes", "Additional notes is required before approving.");
+  note();
+  return missing;
 }
 
-/**
- * The ship's one track plus what the credited hours become, worked out live so a reviewer never has to do the arithmetic. A
- * project has exactly one track (picked by the builder, locked on submit): all Track XP goes to it, so there is nothing to
- * set here. The rates come from lib/platform/review.ts (ORE_PER_HOUR, USD_PER_TEN_ORE, TRACK_XP_PER_HOUR).
- */
-function TrackAndCredit({ hours, track }: { hours: number; track: string }) {
-  const credit = creditFor(hours * 60);
-  return (
-    <div className="hc-panel flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="hc-label">Track</span>
-        <Badge tone="info">{track}</Badge>
-      </div>
-      <p className="hc-caption text-xs">
-        Track: {track}. All Track XP from this ship goes to this track. If the work does not fit it, request changes with the
-        reason Does not fit the track.
-      </p>
-      <Details
-        summary={
-          <span className="tabular-nums">
-            Credit: {credit.ore.toLocaleString()} Ore · ${credit.usd.toFixed(2)} · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
-          </span>
-        }
-      >
-        <div className="flex flex-col gap-1 text-sm tabular-nums">
-          <PayoutRow label={`This ship · ${hours}h × ${ORE_PER_HOUR} Ore/h`} value={`${credit.ore.toLocaleString()} Ore`} />
-          <PayoutRow label={`Worth (ten Ore = $${USD_PER_TEN_ORE.toFixed(2)})`} value={`$${credit.usd.toFixed(2)}`} />
-          <PayoutRow
-            label={`Track XP · ${hours}h × ${TRACK_XP_PER_HOUR} per hour`}
-            value={`${round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} to ${track}`}
-          />
-        </div>
-        <p className="hc-caption text-xs">
-          Credit is for approved hours only. Pending hours are not counted, and nothing here is credited until a final verdict.
-        </p>
-      </Details>
-    </div>
-  );
+/** The first of those, or null when nothing is missing. */
+export function firstMissingField(needs: Needs): Missing | null {
+  return missingFields(needs)[0] ?? null;
+}
+
+/** A field inside a folded block cannot take focus: open the blocks around it. */
+function unfold(field: HTMLElement) {
+  for (let block = field.closest("details"); block; block = block.parentElement?.closest("details") ?? null) block.open = true;
 }
 
 function InlineNumber({
@@ -185,17 +174,15 @@ function InlineNumber({
   );
 }
 
-// Per-person deflation on a team ship (lib/platform/review-actions.ts personCaps): lowering one person's hours cuts their journal
-// entries only, so their teammates keep what they earned.
 // One of the owners' review questions. Required ones are checked before an approve only, so no input is marked required here:
 // sending a ship back never needs them.
-function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: () => void }) {
+function ReviewFieldInput({ field, answer = "", onChange }: { field: ReviewField; answer?: string; onChange: () => void }) {
   const name = `${FIELD_PREFIX}${field.id}`;
   const label = field.required ? `${field.label} (required to approve)` : field.label;
   if (field.kind === "checkbox") {
     return (
       <div className="flex flex-col gap-1">
-        <Checkbox name={name} value="1" label={label} onChange={onChange} />
+        <Checkbox name={name} value="1" label={label} defaultChecked={answer === "yes"} onChange={onChange} />
         {field.help && <span className="hc-label-hint">{field.help}</span>}
       </div>
     );
@@ -203,43 +190,21 @@ function ReviewFieldInput({ field, onChange }: { field: ReviewField; onChange: (
   return (
     <Field label={label} hint={field.help || undefined}>
       {field.kind === "select" ? (
-        <NativeSelect name={name} defaultValue="" onChange={onChange}>
+        <NativeSelect name={name} defaultValue={field.options.includes(answer) ? answer : ""} onChange={onChange}>
           <option value="">Choose…</option>
           {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
         </NativeSelect>
       ) : field.kind === "number" ? (
-        <Input name={name} type="number" step="any" onChange={onChange} className="w-40" />
+        <Input name={name} type="number" step="any" defaultValue={answer} onChange={onChange} className="w-40" />
       ) : (
-        <Textarea name={name} rows={2} maxLength={ANSWER_MAX} onChange={onChange} />
+        <Textarea name={name} rows={2} maxLength={ANSWER_MAX} defaultValue={answer} onChange={onChange} />
       )}
     </Field>
   );
 }
 
 const NOTE_HINT_ID = "review-note-hint";
-
-function PersonHoursInput({ person, onCut }: { person: PersonHours; onCut: (cutHours: number) => void }) {
-  const [value, setValue] = useState(String(person.hours));
-  return (
-    <InlineNumber label={`${person.name}'s hours to credit`} hint={`At most ${person.hours}h, their journal time this ship`}>
-      <Input
-        name={`personHours:${person.personId}`}
-        type="number"
-        step="0.1"
-        min="0"
-        max={person.hours}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={() => {
-          const kept = Math.min(person.hours, Math.max(0, Math.round((Number(value) || 0) * 10) / 10));
-          setValue(String(kept));
-          onCut(round1(person.hours - kept));
-        }}
-        className="w-28"
-      />
-    </InlineNumber>
-  );
-}
+const REASON_HELP_ID = "review-reason-help";
 
 // Title/image/links/description edits. Applies on its own, independent of the
 // verdict form below.
@@ -339,17 +304,25 @@ export function ReviewForm({
   repoUrl,
   demoUrl,
   claimedHours,
+  claimedMinutes,
   defaultHours,
   journalDeflatedHours = 0,
   secondPass = false,
   proposedBan = false,
   track,
-  researchMode = false,
   kind = "software",
   ageFlag = false,
   team = [],
+  priorHours = 0,
   reviewFields = [],
+  firstAnswers = {},
   firstPass,
+  aiSuggestion,
+  overlap,
+  findings = [],
+  aiStart,
+  aiCheck,
+  aiMax,
   currentName,
   currentDescription,
   currentImageUrl,
@@ -359,6 +332,7 @@ export function ReviewForm({
   defaultRevealName = true,
   defaultNotifyOnResubmit = false,
   initialReviewMacros = [],
+  teamMacros = [],
   initialMacroPromptDismissed = false,
   serverDraft,
   claimed = false,
@@ -369,6 +343,8 @@ export function ReviewForm({
   repoUrl: string | null;
   demoUrl: string | null;
   claimedHours: number;
+  /** The claim to the minute, for showing. A sample ship has none. */
+  claimedMinutes?: number;
   defaultHours?: number;
   /** Hours the credited total already lost to per-journal-entry deflation
    * (Journals tab / setJournalHours), shown apart from what this form lowers. */
@@ -378,17 +354,31 @@ export function ReviewForm({
   proposedBan?: boolean;
   /** The project's one track (Tools, Systems, Compute or Hardware). All Track XP from this ship goes to it. */
   track: string;
-  /** Research Mode is a modifier: expect a question, a method, measurements and a write-up. It earns no extra XP. */
-  researchMode?: boolean;
   /** Hardware ships are reviewed with Lapse recordings and the bill of materials. */
   kind?: "software" | "hardware";
   ageFlag?: boolean;
   /** A real team ship's people, for per-person deflation; empty on a solo or sample ship. */
   team?: PersonHours[];
+  /** Hours approved on an earlier ship of an update; a team's total starts from them. */
+  priorHours?: number;
   /** The owners' extra questions for this ship (Review settings, Review fields). Real ships only. */
   reviewFields?: ReviewField[];
+  /** The first pass's answers to them, by field id. */
+  firstAnswers?: Record<string, string>;
   /** The first pass's own audit note + builder note, so the final reviewer
    * starts from what was already written instead of a blank form. */
+  /** Set when the AI time check found AI-assisted time. */
+  aiSuggestion?: AiSuggestion;
+  /** Hours another approval already covered (overlap.ts). Solo ships on their first approval. */
+  overlap?: Overlap;
+  /** What the automated checks flagged on this ship, with any dismissal. */
+  findings?: ShownFinding[];
+  /** What the "AI hours" box opens with: the earlier pass's figure, or the time check's. */
+  aiStart?: number;
+  /** The time check's AI hours, shown while the box is empty. */
+  aiCheck?: number;
+  /** The new hours on this ship; hours approved earlier are not counted again. */
+  aiMax?: number;
   firstPass?: {
     technicalFeatures: string;
     deflationReason: string;
@@ -411,6 +401,8 @@ export function ReviewForm({
   defaultNotifyOnResubmit?: boolean;
   /** Personal text macros saved on this reviewer\'s account. */
   initialReviewMacros?: CustomReviewMacro[];
+  /** Shortcuts the owners added for every reviewer. */
+  teamMacros?: CustomReviewMacro[];
   initialMacroPromptDismissed?: boolean;
   /** The shared server-side draft (saveReviewDraft). Used only when this
    * browser has no local draft of its own to restore. */
@@ -457,23 +449,61 @@ export function ReviewForm({
   // The default can come from an earlier reviewer (first or second-pass pass), so
   // it may predate a journal deflation that has since lowered claimedHours. Never
   // start above what can actually be credited (the input's own max).
-  const baseHours = round1(Math.min(defaultHours ?? claimedHours, claimedHours));
-  const [hours, setHours] = useState(baseHours);
+  // Time another approval already covered is off from the start, unless an earlier reviewer put it back.
+  const overlapHours = overlap && team.length <= 1 && priorHours <= 0 ? round1(Math.min(overlap.hours, claimedHours)) : 0;
+  const overlapWhere = overlap?.where ?? "";
+  const autoAi = overlapHours > 0 ? aiAfter(aiSuggestion?.aiHours ?? 0, claimedHours, overlapHours) : 0;
+  const baseHours = overlapHours > 0 && !secondPass ? creditAfter(claimedHours, overlapHours, autoAi) : round1(Math.min(defaultHours ?? claimedHours, claimedHours));
+  const startOverlap = overlapHours > 0 && (!secondPass || Math.abs(baseHours - creditAfter(claimedHours, overlapHours, aiStart ?? 0)) < 0.05);
+  const [overlapOn, setOverlapOn] = useState(startOverlap);
+  const off = overlapOn ? overlapHours : 0;
+  /** What the hours box holds with `ai` AI hours and the overlap on or off. */
+  const creditWith = (ai: number, cut = off) => creditAfter(claimedHours, cut, ai);
+  const reasonWith = (ai: number, cut = off) => cutReason({ claimed: claimedHours, off: cut, where: overlapWhere, ai, paid: priorHours });
+  const [soloHours, setHours] = useState(baseHours);
   const [hoursInput, setHoursInput] = useState(String(baseHours));
   // Why changes were asked for (a CHANGE_REASONS code). "track" tells the builder they may change the track.
   const [changeReason, setChangeReason] = useState<ChangeReason | "">("");
-  const deflated = hours < claimedHours;
+  // A team ship is credited person by person, and its total is their sum. An entry here is what is typed for one person.
+  const isTeam = team.length > 1;
+  // A total cut saved without per-person figures is shared out, so the boxes start at what was decided.
+  const teamKept = team.reduce((sum, person) => sum + person.hours, 0);
+  const share = defaultHours !== undefined && teamKept > 0 && defaultHours - priorHours < teamKept - 0.15 ? Math.max(0, defaultHours - priorHours) / teamKept : 1;
+  const startFor = (person: PersonHours): PersonValue => {
+    const ai = person.aiStart ?? 0;
+    // A first pass nobody has started opens at the check's figure; a later one at what the entries keep.
+    const credit = !secondPass && ai > 0 ? personCredit(person.claimed, ai, person.hours) : round1(person.hours * share);
+    return { ai: ai > 0 ? String(ai) : "", credit: String(credit) };
+  };
+  // Keyed by the person and their hours: a journal cut changes them without remounting the form, so their boxes start again.
+  const [typed, setTyped] = useState<Record<string, PersonValue>>({});
+  const keyOf = (person: PersonHours) => `${person.personId}:${person.hours}`;
+  const values: Record<string, PersonValue> = Object.fromEntries(team.map((person) => [person.personId, typed[keyOf(person)] ?? startFor(person)]));
+  const totalOf = (all: Record<string, PersonValue>) => round1(priorHours + team.reduce((sum, person) => sum + personCreditOf(person, all[person.personId]), 0));
+  const hours = isTeam ? totalOf(values) : soloHours;
+  // The team table on the left follows these boxes.
+  useEffect(() => {
+    if (isTeam) publishTeamCredit(projectId, Object.fromEntries(team.map((person) => [person.personId, { hours: personCreditOf(person, values[person.personId]), ai: personAiOf(person, values[person.personId]) }])));
+  });
+  const teamClaimed = round1(priorHours + team.reduce((sum, person) => sum + person.claimed, 0));
+  const teamReason = (all: Record<string, PersonValue>) =>
+    teamAiReason(
+      team.map((person) => {
+        const ai = personAiOf(person, all[person.personId]);
+        const credit = personCreditOf(person, all[person.personId]);
+        const expected = ai > 0 ? personCredit(person.claimed, ai, person.most) : person.hours;
+        return { name: person.name, aiHours: ai, ...(Math.abs(credit - expected) >= 0.05 ? { byHand: credit } : {}) };
+      }),
+      totalOf(all),
+      teamClaimed,
+      priorHours,
+    );
+  const deflated = isTeam ? hours < teamClaimed - 0.05 : hours < claimedHours;
   // claimedHours is already post-journal-deflation (payoutHours on the page),
   // so a journal-only deflation would leave `deflated` false and skip the
   // required reason. Count journal-level deflation too, and show the true
   // pre-journal total in the label.
-  // Per-person cuts on a team ship, in hours, by person: any cut needs the deflation reason too.
-  const [teamCuts, setTeamCuts] = useState<Record<string, number>>({});
-  // Keyed by the person and their journal hours: a journal cut changes the hours without remounting the form, so the input starts
-  // again from the new figure and a cut typed against the old one no longer counts.
-  const cutKey = (person: PersonHours) => `${person.personId}:${person.hours}`;
-  const teamCut = round1(team.reduce((sum, person) => sum + (teamCuts[cutKey(person)] ?? 0), 0));
-  const needsDeflationReason = deflated || journalDeflatedHours > 0 || teamCut > 0;
+  const needsDeflationReason = deflated || journalDeflatedHours > 0;
   const rawClaimedHours = round1(claimedHours + journalDeflatedHours);
 
   // Deflating a journal entry revalidates this page without remounting, so
@@ -486,6 +516,111 @@ export function ReviewForm({
       setHoursInput(String(baseHours));
     }
   }, [baseHours]);
+  useEffect(() => {
+    if (soloHours > claimedHours) {
+      setHours(claimedHours);
+      setHoursInput(String(claimedHours));
+    }
+  }, [claimedHours, soloHours]);
+
+  // On an update the box holds the new hours; what is sent is still the ship's total.
+  const [newText, setNewText] = useState<string | null>(null);
+  const maxNew = round1(Math.max(0, claimedHours - priorHours));
+  const setTotal = (total: number) => {
+    hoursEditedRef.current = true;
+    setHours(total);
+    setHoursInput(String(total));
+    dropStaleAiReason(total);
+    saveDraft({ hours: total });
+  };
+  // AI-assisted hours count one third: typing them sets the hours to credit and the reason. Typing the hours leaves them alone.
+  const [aiInput, setAiInput] = useState(startOverlap && !secondPass ? String(autoAi) : aiStart === undefined ? "" : String(aiStart));
+  const aiLimit = round1(Math.max(0, aiMax ?? claimedHours));
+  const aiValue = Math.min(aiLimit, Math.max(0, Number(aiInput) || 0));
+  const lastAiReason = useRef(startOverlap ? reasonWith(secondPass ? (aiStart ?? 0) : autoAi) : (aiSuggestion?.reason ?? ""));
+  const onAiHours = (raw: string) => {
+    setAiInput(raw);
+    hoursEditedRef.current = true;
+    const ai = round1(Math.min(aiLimit, Math.max(0, Number(raw) || 0)));
+    const next = creditWith(ai);
+    setHours(next);
+    setHoursInput(String(next));
+    const reason = reasonWith(ai);
+    const box = deflationReasonRef.current;
+    // A reason the reviewer wrote themselves stays.
+    if (box) {
+      if (!box.value.trim() || box.value === lastAiReason.current) box.value = reason;
+    } else if (reason) pendingDraft.current = { deflationReason: reason };
+    lastAiReason.current = reason;
+    saveDraft({ hours: next, aiHours: raw });
+  };
+
+  // The filled-in reason quotes a total. Once the hours are typed to something else it says so, and asks why.
+  const dropStaleAiReason = (next: number) => {
+    const box = deflationReasonRef.current;
+    if (!box || box.value !== lastAiReason.current || !lastAiReason.current) return;
+    const byHand = aiValue > 0 ? aiReasonByHand(aiValue, round1(next - priorHours)) : off > 0 ? `Changed by hand to ${next}h, ${BY_HAND}` : "";
+    const reason = next === creditWith(aiValue) ? reasonWith(aiValue) : [off > 0 ? reasonWith(0) : "", byHand].filter(Boolean).join(" ");
+    box.value = reason;
+    lastAiReason.current = reason;
+  };
+
+  // The filled-in reason follows the boxes; one the reviewer wrote themselves stays.
+  const followReason = (reason: string) => {
+    const box = deflationReasonRef.current;
+    if (box) {
+      if (!box.value.trim() || box.value === lastAiReason.current) box.value = reason;
+    } else if (reason) pendingDraft.current = { deflationReason: reason };
+    lastAiReason.current = reason;
+  };
+  // Taking the overlap off or putting it back leaves the AI share as it was.
+  const onOverlap = (on: boolean) => {
+    const cut = on ? overlapHours : 0;
+    const full = round1(Math.min(aiLimit, aiCheck || aiSuggestion?.aiHours || 0));
+    const ai = aiValue <= 0 ? 0 : Math.abs(aiValue - aiAfter(full, claimedHours, off)) < 0.05 ? aiAfter(full, claimedHours, cut) : aiAfter(aiValue, claimedHours - off, cut - off);
+    const next = creditWith(ai, cut);
+    setOverlapOn(on);
+    hoursEditedRef.current = true;
+    setAiInput(ai > 0 ? String(ai) : "");
+    setHours(next);
+    setHoursInput(String(next));
+    followReason(reasonWith(ai, cut));
+    saveDraft({ hours: next, aiHours: ai > 0 ? String(ai) : "", overlapOn: on });
+  };
+  // A journal deflation changes the hours the AI share applies to. The share stays, so the AI hours and, unless the reviewer
+  // typed their own figure, the credited hours follow the new claim.
+  const claimBefore = useRef(claimedHours);
+  useEffect(() => {
+    const before = claimBefore.current;
+    claimBefore.current = claimedHours;
+    if (isTeam || before === claimedHours || aiValue <= 0 || before - priorHours <= 0) return;
+    const ai = round1(Math.max(0, (aiValue * (claimedHours - priorHours)) / (before - priorHours)));
+    setAiInput(String(ai));
+    if (Math.abs(hours - creditAfter(before, off, aiValue)) >= 0.05 && hoursEditedRef.current) return;
+    const next = creditWith(ai);
+    setHours(next);
+    setHoursInput(String(next));
+    followReason(reasonWith(ai));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a changed claim moves these.
+  }, [claimedHours]);
+
+  const putPerson = (person: PersonHours, next: PersonValue, fromAi: boolean) => {
+    const all = { ...values, [person.personId]: next };
+    setTyped((before) => ({ ...before, [keyOf(person)]: next }));
+    // A change by hand keeps the AI split in the reason and asks why.
+    if (fromAi || deflationReasonRef.current?.value === lastAiReason.current) followReason(teamReason(all));
+    saveDraft({ team: all });
+  };
+  const onPersonAi = (person: PersonHours, raw: string) => {
+    const ai = personAiOf(person, { ai: raw, credit: "" });
+    putPerson(person, { ai: raw, credit: String(personCredit(person.claimed, ai, person.most)) }, true);
+  };
+  const onPersonCredit = (person: PersonHours, raw: string) => putPerson(person, { ...values[person.personId], credit: raw }, false);
+  const onPersonDone = (person: PersonHours) => {
+    const now = values[person.personId];
+    const next = { ai: now.ai === "" ? "" : String(personAiOf(person, now)), credit: String(personCreditOf(person, now)) };
+    if (next.ai !== now.ai || next.credit !== now.credit) setTyped((before) => ({ ...before, [keyOf(person)]: next }));
+  };
 
   // The audit note is the one hard-to-redo part of a review, so it autosaves
   // to localStorage (this browser) and, debounced, to the project itself (any
@@ -561,10 +696,6 @@ export function ReviewForm({
     // exist, so every further save would fail the same way (one per keystroke).
     // Stop trying and ask for a reload instead; the local copy carries over.
     if (staleDeploy.current) return;
-    if (isRealReviewId(projectId)) {
-      setServerSave("local");
-      return;
-    }
     // Notes of a ship this reviewer does not hold stay in this browser only: they must not overwrite the draft of whoever does.
     if (claimRefused.current || !claimedRef.current) return;
     setServerSave("saving");
@@ -586,7 +717,7 @@ export function ReviewForm({
     } catch {
       draft = null;
     }
-    if (draft) {
+    if (draft && !serverIsNewer(draft, serverDraft?.draft)) {
       // A local copy is saved on any edit (hours, notes...), so it can hold a
       // blank text box; see fillBlanksFromServer.
       fillBlanksFromServer(draft, serverDraft?.draft);
@@ -603,6 +734,13 @@ export function ReviewForm({
       draft = { ...firstPass };
       setDraftSource("firstPass");
     }
+    // Nobody has written anything yet and the box starts at the suggestion, so its reason starts filled in too.
+    if (!draft && startOverlap && !secondPass) pendingDraft.current = { deflationReason: lastAiReason.current };
+    else if (!draft && aiSuggestion && baseHours === aiSuggestion.hours) pendingDraft.current = { deflationReason: aiSuggestion.reason };
+    if (!draft && isTeam && !secondPass && teamReason(values)) {
+      lastAiReason.current = teamReason(values);
+      pendingDraft.current = { deflationReason: lastAiReason.current };
+    }
     if (!draft) return;
     if (typeof draft.technicalFeatures === "string" && technicalFeaturesRef.current) {
       technicalFeaturesRef.current.value = draft.technicalFeatures;
@@ -612,6 +750,14 @@ export function ReviewForm({
       ageJustificationRef.current.value = draft.ageJustification;
     if (typeof draft.notes === "string" && notesRef.current) notesRef.current.value = draft.notes;
     if (typeof draft.note === "string" && noteRef.current) noteRef.current.value = draft.note;
+    for (const field of reviewFields) {
+      const name = `${FIELD_PREFIX}${field.id}`;
+      const saved = draft[name];
+      const input = formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      if (typeof saved !== "string" || !input) continue;
+      if (field.kind === "checkbox") input.checked = saved === "1";
+      else input.value = saved;
+    }
     // The deflation reason box only renders once `deflated` is true, which
     // depends on the hours this draft is about to set, so fill it in later.
     pendingDraft.current = draft;
@@ -622,6 +768,22 @@ export function ReviewForm({
       hoursEditedRef.current = true;
       setHours(draft.hours);
       setHoursInput(String(draft.hours));
+      const restored = typeof draft.overlapOn === "number" ? draft.overlapOn === 1 && overlapHours > 0 : overlapOn;
+      setOverlapOn(restored);
+      if (typeof draft.aiHours === "string") {
+        setAiInput(draft.aiHours);
+        // So a restored reason that was filled in still follows the box.
+        lastAiReason.current = reasonWith(Number(draft.aiHours) || 0, restored ? overlapHours : 0);
+      }
+    }
+    if (isTeam) {
+      const saved = team.flatMap((person) => {
+        const credit = draft[`personHours:${person.personId}:${person.hours}`];
+        const ai = draft[`personAi:${person.personId}:${person.hours}`];
+        return typeof credit === "string" && typeof ai === "string" ? [[keyOf(person), { ai, credit }] as const] : [];
+      });
+      setTyped(Object.fromEntries(saved));
+      lastAiReason.current = teamReason({ ...values, ...Object.fromEntries(saved.map(([key, value]) => [key.slice(0, key.lastIndexOf(":")), value])) });
     }
     if (typeof draft.changeReason === "string" && (CHANGE_REASONS as readonly string[]).includes(draft.changeReason)) setChangeReason(draft.changeReason as ChangeReason);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -639,17 +801,35 @@ export function ReviewForm({
   // Callers that just called setHours pass the new value, since
   // state hasn't updated yet inside the same handler.
   const serverDraftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveDraft = (overrides?: { hours?: number; changeReason?: string }) => {
+  const saveDraft = (overrides?: { hours?: number; aiHours?: string; overlapOn?: boolean; changeReason?: string; team?: Record<string, PersonValue> }) => {
     onEdit();
     const snapshot = {
+      savedAt: Date.now(),
       hours: overrides?.hours ?? hours,
+      aiHours: overrides?.aiHours ?? aiInput,
       baseHours,
+      overlapOn: (overrides?.overlapOn ?? overlapOn) ? 1 : 0,
       changeReason: overrides?.changeReason ?? changeReason,
       technicalFeatures: technicalFeaturesRef.current?.value ?? "",
       deflationReason: deflationReasonRef.current?.value ?? "",
       ageJustification: ageJustificationRef.current?.value ?? "",
       notes: notesRef.current?.value ?? "",
       note: noteRef.current?.value ?? "",
+      ...Object.fromEntries(
+        reviewFields.map((field) => {
+          const name = `${FIELD_PREFIX}${field.id}`;
+          const input = formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+          return [name, field.kind === "checkbox" ? (input?.checked ? "1" : "") : (input?.value ?? "")];
+        }),
+      ),
+      ...(isTeam
+        ? Object.fromEntries(
+            team.flatMap((person) => {
+              const value = (overrides?.team ?? values)[person.personId];
+              return [[`personHours:${keyOf(person)}`, value.credit], [`personAi:${keyOf(person)}`, value.ai]];
+            }),
+          )
+        : {}),
     };
     try {
       localStorage.setItem(draftKey, JSON.stringify(snapshot));
@@ -673,6 +853,7 @@ export function ReviewForm({
   // Submission, audit notes and verdict all sit on one scrolling form, so
   // nothing has to be opened or clicked through before judging.
   const [stepError, setStepError] = useState("");
+  const [asking, setAsking] = useState(false);
   // Focus target for errors that are not about one field (a failed or bounced submit).
   const errorRef = useRef<HTMLDivElement>(null);
   const verdictRowRef = useRef<HTMLDivElement>(null);
@@ -772,6 +953,34 @@ export function ReviewForm({
     };
   }, []);
 
+  const control = (name: string) => formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+  const needsFor = (verdict: string): Needs => ({
+    verdict,
+    value: (name) => control(name)?.value ?? "",
+    checked: (name) => control(name)?.checked ?? false,
+    needsDeflationReason,
+    ageFlag,
+    reviewFields,
+  });
+
+  // What Approve still needs, listed above the buttons. The fields are uncontrolled, so this reads them after each render (a
+  // restored draft, lowered hours) and on each keystroke. Before the first read it is the list for an empty form.
+  const [needed, setNeeded] = useState(() =>
+    missingFields({ verdict: "approved", value: () => "", checked: () => false, needsDeflationReason, ageFlag, reviewFields }).map((m) => m.name),
+  );
+  const refreshNeeded = () => {
+    const next = missingFields(needsFor("approved")).map((m) => m.name);
+    setNeeded((now) => (now.join() === next.join() ? now : next));
+  };
+  useEffect(refreshNeeded);
+  const needs = needed.map((name) => ({ name, label: FIELD_LABEL[name] ?? reviewFields.find((f) => `${FIELD_PREFIX}${f.id}` === name)?.label ?? name }));
+  const goToField = (name: string) => {
+    const field = control(name);
+    if (!field) return;
+    unfold(field);
+    field.focus();
+  };
+
   // Technical features / additional notes are only required for approve
   // (reviewProject relaxes them for needs_changes and ban too). The verdict bar is
   // pinned, so the fields can be far above it when it is clicked: this checks
@@ -792,6 +1001,7 @@ export function ReviewForm({
     const fail = (field: HTMLElement | null | undefined, message: string) => {
       setStepError(message);
       if (field) {
+        unfold(field);
         field.setAttribute("aria-invalid", "true");
         field.setAttribute("aria-describedby", STEP_ERROR_ID);
         field.focus();
@@ -810,27 +1020,13 @@ export function ReviewForm({
       el?.removeAttribute("aria-invalid");
       el?.removeAttribute("aria-describedby");
     }
+    if (verdict !== "needs_changes") setAsking(false);
     if (claim.state === "refused") return fail(null, claim.message);
     if (verdict === "needs_changes" && hasUnfilledMacroPlaceholder(noteRef.current?.value ?? "")) {
       return fail(noteRef.current, "Specify what's missing from the README before requesting changes.");
     }
-    // Hours are only credited on an approve, so only an approve needs the reason.
-    if (verdict === "approved" && needsDeflationReason && !deflationReasonRef.current?.value.trim())
-      return fail(deflationReasonRef.current, "Say why you're lowering the hours before deciding.");
-    if (verdict === "approved" && ageFlag && !ageJustificationRef.current?.value.trim())
-      return fail(ageJustificationRef.current, "Age justification is required before deciding.");
-    if (verdict === "approved") {
-      for (const field of reviewFields.filter((f) => f.required)) {
-        const el = formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${FIELD_PREFIX}${field.id}"]`);
-        const answered = el instanceof HTMLInputElement && el.type === "checkbox" ? el.checked : Boolean(el?.value.trim());
-        if (!answered) return fail(el ?? null, field.kind === "checkbox" ? `Tick "${field.label}" to approve.` : `Answer "${field.label}" to approve.`);
-      }
-    }
-    if (required) {
-      if ((technicalFeaturesRef.current?.value.trim().length ?? 0) < TECHNICAL_FEATURES_MIN)
-        return fail(technicalFeaturesRef.current, `Technical features needs at least ${TECHNICAL_FEATURES_MIN} characters.`);
-      if (!notesRef.current?.value.trim()) return fail(notesRef.current, "Additional notes is required before approving.");
-    }
+    const missing = firstMissingField(needsFor(verdict));
+    if (missing) return fail(control(missing.name), missing.message);
     // Anything else the browser would reject (an hours value off the 0.1 step,
     // above the cap, ...): named here, since its own bubble can be scrolled
     // out of view.
@@ -839,6 +1035,13 @@ export function ReviewForm({
     );
     if (invalid) return fail(invalid, `${fieldLabel(invalid.name)}: ${invalid.validationMessage}`);
     setStepError("");
+    // Request changes takes two presses: the first offers the preset reasons, the second sends. A press still takes the claim.
+    if (verdict === "needs_changes" && !asking) {
+      onEdit();
+      setAsking(true);
+      return false;
+    }
+    setAsking(false);
     return true;
   };
 
@@ -881,13 +1084,44 @@ export function ReviewForm({
   }, [undoWindowOpen]);
 
   const [undone, setUndone] = useState(false);
+
+  // The reason step, between the first and second press of Request changes.
+  const reasonRef = useRef<HTMLDivElement>(null);
+  const reasonOpen = asking && pendingVerdict === null && claim.state !== "refused";
+  useEffect(() => {
+    if (!reasonOpen) return;
+    const group = reasonRef.current;
+    (group?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? group?.querySelector("button"))?.focus();
+  }, [reasonOpen]);
+  const closeReason = () => {
+    setAsking(false);
+    verdictRowRef.current?.querySelector<HTMLButtonElement>('button[value="needs_changes"]')?.focus();
+  };
+  useEffect(() => {
+    if (!reasonOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      ev.preventDefault();
+      closeReason();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [reasonOpen]);
+
   const undoVerdict = () => {
     pendingFd.current = null;
     setUndoLeft(null);
     setPendingVerdict(null);
     setUndone(true);
     // The Undo button is about to unmount: put focus back on the verdict buttons (they re-enable on this render).
-    requestAnimationFrame(() => verdictRowRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
+    // With another tab open the form is hidden and cannot take focus, so it goes to the open tab instead.
+    requestAnimationFrame(() => {
+      const button = verdictRowRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      button?.focus();
+      if (document.activeElement !== button)
+        formRef.current?.closest("[data-review-panel]")?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    });
   };
 
   // Escape cancels a verdict that is counting down, for a keyboard user who never reaches the Undo button.
@@ -912,8 +1146,8 @@ export function ReviewForm({
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const fd = new FormData(e.currentTarget, submitter);
     // Ensure approvedHours in the submitted payload is rounded to tenths
-    const roundedHours = clampHours(hoursInput, claimedHours);
-    fd.set("approvedHours", String(roundedHours));
+    // A team's total is its people's boxes, so no total is sent and nothing is rounded twice.
+    if (!isTeam) fd.set("approvedHours", String(clampHours(hoursInput, claimedHours)));
     const verdict = String(fd.get("verdict") ?? "");
     setSubmitError("");
     setUndone(false);
@@ -990,18 +1224,63 @@ export function ReviewForm({
     });
   };
 
-  const credit = creditFor(hours * 60);
+  // Hours approved on an earlier ship were paid then.
+  const newHours = round1(Math.max(0, hours - priorHours));
+  const ore = Math.max(0, creditFor(hours * 60).ore - creditFor(priorHours * 60).ore);
+  const creditFigures = `${ore.toLocaleString()} Ore`;
+  const creditHours = priorHours > 0 ? `${newHours} new h (${hours}h total)` : `${hours}h`;
   const creditLine = proposedBan ? (
     <>Overturning returns the ship to Spot check. Nothing is credited yet.</>
   ) : secondPass ? (
     <>
-      Approving credits <span className="font-bold">{hours}h</span> · {credit.ore.toLocaleString()} Ore · {round1(hours * TRACK_XP_PER_HOUR).toLocaleString()} Track XP
+      Approving credits <span className="font-bold">{creditHours}</span> · {creditFigures}
     </>
   ) : (
     <>
-      Proposes <span className="font-bold">{hours}h</span> for the final pass
+      Proposes <span className="font-bold">{creditHours}</span> · {creditFigures} for the final pass
     </>
   );
+
+  const reasonStep = reasonOpen ? (
+    <div className="rf-reason">
+      <p id={REASON_HELP_ID} className="hc-label-hint">
+        Why? Optional. Press Request changes again to send, or Esc to go back.
+      </p>
+      <div ref={reasonRef} className="rf-reason-options" role="group" aria-label="Reason for requesting changes" aria-describedby={REASON_HELP_ID}>
+        {CHANGE_REASONS.map((code) => (
+          <button
+            key={code}
+            type="button"
+            className="hc-btn hc-btn-outline hc-btn-sm"
+            aria-pressed={changeReason === code}
+            data-active={changeReason === code ? true : undefined}
+            onClick={() => {
+              const next = changeReason === code ? "" : code;
+              setChangeReason(next);
+              saveDraft({ changeReason: next });
+            }}
+          >
+            {CHANGE_REASON_LABELS[code]}
+          </button>
+        ))}
+        <button type="button" className="hc-btn hc-btn-ghost hc-btn-sm" onClick={closeReason}>
+          Cancel
+        </button>
+      </div>
+      {changeReason === "track" && (
+        <p className="hc-caption text-xs">
+          The builder is told the work does not fit {track} and that they may change the track. Type /track in the note to add that message.
+        </p>
+      )}
+    </div>
+  ) : null;
+
+  // A refused verdict that the form itself explains above the buttons or at its top, repeated for a reviewer on another tab.
+  const awayError =
+    stepError ||
+    submitError ||
+    (claim.state === "refused" ? `Can't claim this ship. ${claim.message}` : "") ||
+    (serverSave === "stale" ? "A new version of the dashboard was deployed. Reload, then submit again." : "");
 
   // The claim line sits above the form, outside it (Stop reviewing is its own form).
   const claimRow = (
@@ -1032,14 +1311,7 @@ export function ReviewForm({
         </>
       ) : claim.state === "claiming" ? (
         <p className="hc-caption text-xs">Claiming this ship...</p>
-      ) : (
-        <>
-          <p className="hc-caption text-xs">Not claimed yet. It is reserved for you from your first edit.</p>
-          <Link href="/review" prefetch={false} className={buttonClass("outline", "sm")}>
-            Leave without claiming
-          </Link>
-        </>
-      )}
+      ) : null}
     </div>
   );
 
@@ -1051,7 +1323,10 @@ export function ReviewForm({
         ref={formRef}
         data-review-form
         onSubmit={onSubmit}
-        onInput={onEdit}
+        onInput={() => {
+          onEdit();
+          refreshNeeded();
+        }}
         onKeyDown={(e) => {
           if (implicitSubmitKey(e, (e.target as HTMLElement).tagName)) e.preventDefault();
         }}
@@ -1077,39 +1352,6 @@ export function ReviewForm({
           </Callout>
         )}
         <div className="flex flex-col gap-4">
-          {/* The note comes first and its guidance follows it, so the box is on screen when the page opens. */}
-          <Field label="Note to the builder">
-            <AuditTextarea
-              name="note"
-              aria-describedby={NOTE_HINT_ID}
-              data-review-note
-              required
-              maxLength={MAX_REVIEW_NOTE_LENGTH}
-              ref={noteRef}
-              onChange={(e) => {
-                // Macros (lib/reviewMacros.ts): typing /ai or /track swaps in the canned
-                // text. Only after something was typed or pasted, so deleting
-                // back down to "/ai" never expands it.
-                const input = e.currentTarget;
-                if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
-                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...customMacros], { track });
-                  if (expanded) {
-                    input.value = expanded.value;
-                    input.setSelectionRange(expanded.caret, expanded.caret);
-                  }
-                }
-                saveDraft();
-              }}
-              placeholder={
-                "Say what works, what to fix first, and finish with a short motivation like \"Keep it up!\"."
-              }
-              rows={4}
-            />
-          </Field>
-          <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
-            Required. Be friendly and specific, and show their work is good. Built-in shortcuts:{" "}
-            {REVIEW_MACROS.map((m) => m.trigger).join(", ")}. Your custom shortcuts work here too.
-          </p>
           {draftSource === "local" && (
             <Callout tone="warning" icon="history">
               Restored your unsaved notes from last time you had this open.
@@ -1127,37 +1369,45 @@ export function ReviewForm({
               Started from the first reviewer&apos;s notes. Edit anything before you decide.
             </Callout>
           )}
-          <div className="flex flex-col gap-2">
-            <p className="hc-label">
-              If you request changes, why?
-              <span className="hc-label-hint">Optional. A preset reason for the builder.</span>
-            </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Reason for requesting changes">
-              {CHANGE_REASONS.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  className="hc-btn hc-btn-outline hc-btn-sm"
-                  aria-pressed={changeReason === code}
-                  data-active={changeReason === code ? true : undefined}
-                  onClick={() => {
-                    const next = changeReason === code ? "" : code;
-                    setChangeReason(next);
-                    saveDraft({ changeReason: next });
-                  }}
-                >
-                  {CHANGE_REASON_LABELS[code]}
-                </button>
-              ))}
-            </div>
-            <input type="hidden" name="changeReason" value={changeReason} />
-            {changeReason === "track" && (
-              <p className="hc-caption text-xs">
-                The builder&apos;s project page says the work does not fit {track}, and that they may change the project&apos;s track or add more work in {track}
-                before shipping again. Type /track in the note to add that message.
-              </p>
-            )}
+          {priorHours > 0 && newHours < UPDATE_MIN_HOURS && (
+            <Callout tone="warning" icon="important">
+              An update needs {UPDATE_MIN_HOURS} new hours to be approved; this has {newHours}h. Request changes instead.
+            </Callout>
+          )}
+          <input type="hidden" name="changeReason" value={changeReason} />
+          {isTeam && priorHours > 0 && <p className="hc-caption text-sm">{round1(priorHours)}h already paid, included in the total.</p>}
+          {isTeam ? (
+            <TeamHours people={team} values={values} total={hours} onAi={onPersonAi} onCredit={onPersonCredit} onDone={onPersonDone} />
+          ) : (
+          <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="hc-label">{priorHours > 0 ? "New time" : "Total time"}</span>
+            <span className="text-sm font-bold tabular-nums">{hoursAndMinutes((claimedMinutes ?? claimedHours * 60) / 60 - priorHours)}</span>
           </div>
+          {/* The AI share is set by the line under the box, never typed. */}
+          <input type="hidden" name="aiHours" value={aiInput} />
+          {priorHours > 0 ? (
+            <>
+            {/* The total is what is sent; on an update it follows the new hours. */}
+            <input type="hidden" name="approvedHours" value={hoursInput} />
+            <InlineNumber label="Hours to credit" hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                max={maxNew}
+                value={newText ?? String(newHours)}
+                onChange={(e) => {
+                  setNewText(e.target.value);
+                  const num = Number(e.target.value);
+                  setTotal(round1(priorHours + (Number.isFinite(num) ? Math.min(maxNew, Math.max(0, num)) : 0)));
+                }}
+                onBlur={() => setNewText(null)}
+                className="w-28"
+              />
+            </InlineNumber>
+            </>
+          ) : (
           <InlineNumber
             label="Hours to credit"
             hint={hoursHint(journalDeflatedHours, deflated ? round1(claimedHours - hours) : 0)}
@@ -1176,6 +1426,7 @@ export function ReviewForm({
                 const num = Number(raw);
                 const val = raw !== "" && Number.isFinite(num) ? Math.min(claimedHours, Math.max(0, num)) : 0;
                 setHours(val);
+                dropStaleAiReason(val);
                 saveDraft({ hours: val });
               }}
               onBlur={() => {
@@ -1188,39 +1439,44 @@ export function ReviewForm({
               className="w-28"
             />
           </InlineNumber>
-          {team.length > 1 && (
-            <div className="flex flex-col gap-2">
-              <p className="hc-caption text-xs">Lower one person&apos;s hours here to cut only their entries. The ship total above still caps the whole team.</p>
-              {team.map((person) => (
-                <PersonHoursInput key={cutKey(person)} person={person} onCut={(cut) => setTeamCuts((all) => ({ ...all, [cutKey(person)]: cut }))} />
-              ))}
-            </div>
+          )}
+          {overlapHours > 0 && (
+            <OverlapLine off={overlapHours} where={overlapWhere} applied={overlapOn} ours={Math.abs(hours - creditWith(aiValue)) < 0.05} onSet={onOverlap} />
+          )}
+          <AiCutLine
+            claimed={round1(claimedHours - priorHours - off)}
+            aiHours={round1(aiValue)}
+            available={aiAfter(round1(Math.min(aiLimit, aiCheck || aiStart || 0)), claimedHours - priorHours, off)}
+            credit={newHours}
+            most={round1(claimedHours - priorHours - off)}
+            onSet={(ai) => onAiHours(String(ai))}
+          />
+          {priorHours > 0 && <p className="hc-caption text-sm">{round1(priorHours)}h already paid.</p>}
+          </>
+          )}
+          {kind === "hardware" && (
+            <Callout tone="info" icon="view">
+              Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
+              design files must be in the public source.
+            </Callout>
           )}
         </div>
 
         {reviewFields.length > 0 && (
           <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
             <p className="hc-eyebrow">Review questions</p>
-            {reviewFields.map((field) => <ReviewFieldInput key={field.id} field={field} onChange={() => saveDraft()} />)}
+            {reviewFields.map((field) => <ReviewFieldInput key={field.id} field={field} answer={firstAnswers[field.id]} onChange={() => saveDraft()} />)}
           </div>
         )}
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Audit notes</p>
-
-          <p className="hc-eyebrow">
-            Internal audit note, never shown to the builder. Someone who wasn&apos;t involved should reach the same
-            conclusion you did.
-          </p>
+          <div>
+            <p className="hc-eyebrow">Audit notes</p>
+            <p className="hc-caption text-xs">Internal, never shown to the builder.</p>
+          </div>
           <Field
             label="Technical features"
-            hint={
-              <>
-                A detailed explanation of what the project is, to show you actually checked it. Use specific technical
-                terms (&quot;OAuth app&quot;, not generic words). If you can&apos;t find any, describe in detail what
-                it looks like and does. For hardware, name the parts and what the automatic or pasted Lapse recordings show.
-              </>
-            }
+            hint={kind === "hardware" ? "What it is, in specific terms: name the parts and what the Lapse recordings show." : undefined}
           >
             <AuditTextarea
               name="technicalFeatures"
@@ -1229,9 +1485,7 @@ export function ReviewForm({
                 setFeaturesLen(e.target.value.trim().length);
                 saveDraft();
               }}
-              placeholder={
-                "Example: The demo is a single-page tool with an action button labeled \"Encode some data\" and a secondary \"Decode an image\". The encoding page has a drag-and-drop box that shows the image's resolution and size, and lets you encode text, an image or a file into it. The repository has a broad README with screenshots and sections (Features, Tech Stack, How to use, Run locally). Written with React.\n\nThen cover the README (is it clear, does it explain how to run locally and how it was made) and the demo (how it is hosted)."
-              }
+              placeholder={"Example: The demo features a light-mode landing page with an action button labeled \"Encode some data\" and a secondary \"Decode an image\". The encoding page has a drag-and-drop box that shows the image's resolution, total pixels and size, and lets you encode text, image, audio or a file into it. The repository has a broad README with screenshots and sections (Features, Tech Stack, How to use, Run locally). Written with React.\n\nThen cover the README (is it clear, does it explain how to run locally and how it was made) and the demo (how it is hosted)."}
               rows={5}
             />
             <span className="hc-counter" data-done={featuresLen >= TECHNICAL_FEATURES_MIN ? true : undefined}>
@@ -1240,16 +1494,14 @@ export function ReviewForm({
           </Field>
           {needsDeflationReason && (
             <Field
-              label={`Why lower the hours? (${rawClaimedHours}h claimed → ${hours}h credited)`}
-              hint="A short justification: what made you deflate (suspected AI use, too few proofs such as few commits and no journal) and how much you deflated and approved."
+              label={`Why lower the hours? (${round1(rawClaimedHours - priorHours)}h ${priorHours > 0 ? "new " : ""}claimed → ${round1(hours - priorHours)}h credited)`}
+              hint="What made you lower the hours, and by how much."
             >
               <AuditTextarea
                 name="deflationReason"
                 ref={deflationReasonRef}
                 onChange={() => saveDraft()}
-                placeholder={
-                  "Example: The HTML has AI comments like <!-- Open Graph tags -->, the CSS and JS do not and look handwritten. The commits are numerous and consistent but not descriptive (\"added css\" for all of them), so they do not show progress. I deflate 2h from the 10h submitted to approve 8h."
-                }
+                placeholder={"Example: The HTML has AI comments like <!-- Open Graph tags -->, the CSS and JS do not and look handwritten. The commits are numerous and consistent but not descriptive (\"added css\" for all of them), so they do not show progress. I deflate 2h from the 10h submitted to approve 8h."}
                 rows={3}
               />
             </Field>
@@ -1260,98 +1512,99 @@ export function ReviewForm({
                 name="ageJustification"
                 ref={ageJustificationRef}
                 onChange={() => saveDraft()}
-                placeholder="Document the builder's age at shipping and now. An owner decides on any age exception."
+                placeholder={"Document the builder's age at shipping vs. now."}
                 rows={3}
               />
             </Field>
           )}
-          <Details summary="The four quality dimensions">
-            <ul className="flex flex-col gap-1 text-sm">
-              {QUALITY_DIMENSIONS.map((d) => (
-                <li key={d.name}>
-                  <span className="font-bold">{d.name}.</span> {d.ask}
-                </li>
-              ))}
-            </ul>
-            <p className="hc-caption mt-2 text-xs">
-              One line in the notes for each. They are a way to explain the hours, not four scores, and they set no Ore by themselves.
-            </p>
-          </Details>
           <Field
             label="Additional notes"
-            hint={
-              <>
-                Required for approval. Show your thinking, one line for each quality dimension (
-                {QUALITY_DIMENSIONS.map((d) => d.name).join(", ")}): what you saw and what it means for the hours. Say why you
-                didn&apos;t deflate (commit count, whether they are descriptive and show steady progress, journals), and any
-                other proof that supports the time.
-              </>
-            }
+            hint="Required to approve: a line each on originality, technical depth, execution and documentation, and why the hours stand."
           >
             <AuditTextarea
               name="notes"
               ref={notesRef}
               onChange={() => saveDraft()}
-              placeholder={
-                "Example: Originality: a new approach to the encoder, not a tutorial copy. Technical Depth: the core codec is theirs, 38 descriptive commits show steady progress, like 002793b adding a loading state (22 lines in 6 minutes). Execution: it runs from a clean checkout. Documentation: the README has build steps and an example. The longest gap between commits is 1.2h, which is consistent with the journals, so the 8h stands."
-              }
+              placeholder={"Example: User is advanced, several ships in HC, active in many channels, 37 repos. 38 descriptive commits showing steady progress, like 002793b adding a loading state to the delete button (22 lines in 6 minutes) or 3af0c0b adding 200 lines in 1.2h for custom artwork. The longest gap between commits is 1.2h, which is consistent. There is 1 detailed journal adding 8h of unlapsed art made in Krita; it is their first time doing art and it looks legit. The 8h for the whole site is legit, but I still deflate to respect the guidelines."}
               rows={5}
             />
           </Field>
         </div>
 
         <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Submission details</p>
-          <p className="hc-caption text-xs">
-            Journals are optional. Credit one total for the ship; an entry you did not cut in the Journals tab counts in full.
+          {/* Hours and the audit notes come first, then what the builder reads, as in Pixl. */}
+          <Field label="Note to the builder">
+            <AuditTextarea
+              name="note"
+              aria-describedby={NOTE_HINT_ID}
+              data-review-note
+              required
+              maxLength={MAX_REVIEW_NOTE_LENGTH}
+              ref={noteRef}
+              onChange={(e) => {
+                // Macros (lib/reviewMacros.ts): typing /ai or /track swaps in the canned
+                // text. Only after something was typed or pasted, so deleting
+                // back down to "/ai" never expands it.
+                const input = e.currentTarget;
+                if ((e.nativeEvent as InputEvent).inputType?.startsWith("insert")) {
+                  const expanded = expandMacro(input.value, input.selectionStart ?? input.value.length, [...REVIEW_MACROS, ...teamMacros, ...customMacros], { track });
+                  if (expanded) {
+                    input.value = expanded.value;
+                    input.setSelectionRange(expanded.caret, expanded.caret);
+                  }
+                }
+                saveDraft();
+              }}
+              placeholder={
+                "If the site was a restaurant menu, play along and talk like you are ordering before telling them it is a great project. Finish with a short motivation like \"Keep it up!\"."
+              }
+              rows={4}
+            />
+          </Field>
+          <p id={NOTE_HINT_ID} className="hc-label-hint -mt-2">
+            Required. Be friendly and specific. Shortcuts: {[...REVIEW_MACROS, ...teamMacros].map((m) => m.trigger).join(", ")}.
           </p>
-          <TrackAndCredit hours={hours} track={track} />
-          {kind === "hardware" && (
-            <Callout tone="info" icon="view">
-              Hardware ship: check available Lapse recordings against the bill of materials. Recordings can come from linked Hackatime projects or a journal fallback. The parts need quantities and sources, and the
-              design files must be in the public source.
-            </Callout>
-          )}
-          {researchMode && (
-            <Callout tone="info" icon="idea">
-              Research Mode: expect a question, a method, measurements and a public write-up. It is a modifier, so it earns no extra XP and
-              does not lower the shipping requirement.
-            </Callout>
-          )}
+          <NoteWording
+            noteRef={noteRef}
+            projectId={projectId}
+            findings={findings}
+            maxLength={MAX_REVIEW_NOTE_LENGTH}
+            onChange={() => saveDraft()}
+            // A dismissed match no longer takes hours off, unless the reviewer has already typed their own figure.
+            onDismiss={(finding) => {
+              if (finding.kind === "approved" && overlapOn && Math.abs(hours - creditWith(aiValue)) < 0.05) onOverlap(false);
+            }}
+          />
         </div>
 
-        <div className="flex flex-col gap-4 border-t border-[var(--border)] pt-4">
-          <p className="hc-eyebrow">Options</p>
-          {showReviewMacroPrompt(customMacros, macroPromptDismissed) && (
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold">Want your own review shortcuts?</p>
-                  <p className="hc-muted text-xs">Optional: create a personal /macro in Settings. This invitation disappears once you save one or dismiss it.</p>
+        <Details summary="Options">
+          <div className="flex flex-col gap-3">
+            <Checkbox name="revealName" value="1" defaultChecked={defaultRevealName} label={'Show my name to the builder (otherwise "the review team")'} />
+            <Checkbox
+              name="notifyOnResubmit"
+              value="1"
+              defaultChecked={defaultNotifyOnResubmit}
+              label="If I request changes, tell me when they ship again"
+            />
+            {showReviewMacroPrompt(customMacros, macroPromptDismissed) && (
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--sunken)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold">Want your own review shortcuts?</p>
+                    <p className="hc-muted text-xs">Optional: create a personal /macro in Settings. This invitation disappears once you save one or dismiss it.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ButtonLink href="/settings#review" variant="outline" size="sm">Set up macros</ButtonLink>
+                    <Button type="button" size="sm" variant="ghost" disabled={macroPromptSaving} onClick={() => { void dismissMacroInvite(); }}>
+                      {macroPromptSaving ? "Dismissing..." : "Not now"}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <ButtonLink href="/settings#review" variant="outline" size="sm">Set up macros</ButtonLink>
-                  <Button type="button" size="sm" variant="ghost" disabled={macroPromptSaving} onClick={() => { void dismissMacroInvite(); }}>
-                    {macroPromptSaving ? "Dismissing..." : "Not now"}
-                  </Button>
-                </div>
+                {macroPromptError && <p className="hc-problem mt-2 text-xs" role="alert">Could not dismiss the invitation. Try again.</p>}
               </div>
-              {macroPromptError && <p className="hc-problem mt-2 text-xs" role="alert">Could not dismiss the invitation. Try again.</p>}
-            </div>
-          )}
-          <Checkbox
-            name="revealName"
-            value="1"
-            defaultChecked={defaultRevealName}
-            label={'Show my name to the builder in this verdict\'s notification (approved / needs changes). Untick to send it as "the review team" instead.'}
-          />
-          <Checkbox
-            name="notifyOnResubmit"
-            value="1"
-            defaultChecked={defaultNotifyOnResubmit}
-            label="If you request changes: tell me when the builder ships this project again, so I can re-review it while I still remember it."
-          />
-        </div>
+            )}
+          </div>
+        </Details>
 
         <ReviewVerdictBar
           secondPass={secondPass}
@@ -1369,6 +1622,10 @@ export function ReviewForm({
           blocked={claim.state === "refused"}
           rowRef={verdictRowRef}
           onVerdictSelect={onVerdictSelect}
+          needs={needs}
+          onNeed={goToField}
+          reasonStep={reasonStep}
+          awayError={awayError}
           onUndo={undoVerdict}
           onSendNow={sendVerdict}
         />

@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { requirePage, landingFor } from "@/reviewer-dash/lib/guard";
 import { countPendingByKind, countPendingReviews, countSecondPassProjects, listProposedBanProjects } from "@/reviewer-dash/lib/db";
 import { ReviewTabs } from "@/reviewer-dash/app/_components/ReviewTabs";
-import DataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
 import { PageHeader } from "@/reviewer-dash/app/_ui/ui";
+import { RememberQueue } from "../QueueMemory";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ async function ReviewTabsWithCounts({
   ...tabProps
 }: Omit<TabProps, "pending" | "spotCheckCount" | "proposedBanCount" | "queues" | "queueScope"> & {
   wants: { pending: boolean; spotCheck: boolean; proposedBans: boolean };
-  access: { reviewQueues: "software" | "hardware" | "both" };
+  access: { reviewQueues: "software" | "hardware" | "both"; isOwner: boolean; session: { slackId: string } };
 }) {
   // A reviewer limited to one queue is counted that queue only. One who can open both also gets the split, so the badge can follow the
   // queue the page lists instead of adding software and hardware together.
@@ -25,7 +25,7 @@ async function ReviewTabsWithCounts({
   const [pending, queues, spotCheck, proposedBans] = await Promise.all([
     wants.pending && queue ? countPendingReviews({ kind: queue }) : undefined,
     wants.pending && !queue ? countPendingByKind() : undefined,
-    wants.spotCheck ? countSecondPassProjects(queue) : undefined,
+    wants.spotCheck ? countSecondPassProjects(queue, access.isOwner ? undefined : access.session.slackId) : undefined,
     wants.proposedBans ? listProposedBanProjects(queue).then((rows) => rows.length) : undefined,
   ]);
   return (
@@ -61,13 +61,13 @@ export default async function ReviewLayout({ children }: { children: React.React
 
   return (
     <div>
-      <PageHeader title="Review" dataNote={false} />
+      <PageHeader title="Review" />
+      <Suspense fallback={null}>
+        <RememberQueue />
+      </Suspense>
       <Suspense fallback={<ReviewTabs {...tabProps} />}>
         <ReviewTabsWithCounts {...tabProps} access={access} wants={wants} />
       </Suspense>
-      <div className="mb-4 empty:hidden">
-        <DataScopeNote />
-      </div>
       {children}
     </div>
   );

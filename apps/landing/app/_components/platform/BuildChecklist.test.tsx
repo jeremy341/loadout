@@ -23,7 +23,7 @@ describe("build checklist", () => {
     expect(markup.match(/check\.png/g)).toHaveLength(1);
     expect(markup).toContain("Done");
     expect(markup).toContain("Waiting");
-    expect(markup).toContain("Optional");
+    expect(markup).not.toContain("Optional");
   });
 });
 

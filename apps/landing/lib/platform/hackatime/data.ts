@@ -2,9 +2,8 @@
 // transaction (lib/platform/audit.ts). Audit rows and results never carry a Hackatime user id or a response body.
 //
 // API:
-//   unlinkHackatime(personId, actorId?)            -> { ok: true }   removes link, tokens, consent, project rows, hours and pending attempts;
-//                                                                    the audit row names actorId (the builder unless staff impersonate)
-//   mapProjectNamesInTransaction(tx, personId, names, projectId) -> owner-scoped mapping for project creation
+//   mapProjectNamesInTransaction(tx, personId, names, projectId) -> a member's own projects, for project creation
+//   mapTeamProjects(personId, names, projectId)    -> a teammate maps theirs while the project is open
 //   syncPerson(personId, now)                      -> SyncResult     fetch, normalise, replace the 120 day window, update the link
 //   manualRefresh(personId, now)                   -> SyncResult     syncPerson behind a 10 minute limit (rate-limited, retryAt)
 //   listLinkedPersonIds()                          -> string[]       linked people who are not banned, oldest link first
@@ -40,24 +39,6 @@ function totalsForWindow(rows: readonly DailyRow[]): Map<string, number> {
   return totals;
 }
 
-export async function unlinkHackatime(personId: string, actorId: string = personId): Promise<{ ok: true }> {
-  await db().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR UPDATE`;
-    await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
-    await tx.hoursDay.deleteMany({ where: { personId } });
-    await tx.hackatimeProject.deleteMany({ where: { personId } });
-    await tx.hackatimeLink.deleteMany({ where: { personId } });
-    await recordAudit(tx, {
-      actorId,
-      action: "hackatime.unlink",
-      targetType: "person",
-      targetId: personId,
-      reason: "Unlinked the Hackatime account",
-    });
-  });
-  return { ok: true };
-}
-
 // The overlap rule of normaliseDays (rules.ts) for hours already stored: on each day, the Hackatime projects mapped to one LOADOUT
 // project keep only the largest value. Without it the dropped hours would count until the next sync rebuilds the window.
 async function dropOverlappingDays(tx: Prisma.TransactionClient, personId: string, projectId: string): Promise<void> {
@@ -86,7 +67,8 @@ export async function mapProjectNamesInTransaction(
   // because the caller may already hold the key lock a new project row takes on its owner.
   await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR NO KEY UPDATE`;
   const [project, link, rows] = await Promise.all([
-    tx.project.findFirst({ where: { id: projectId, ownerId: personId, ...NOT_ARCHIVED }, select: { id: true } }),
+    // The owner, or a teammate who accepted: each maps only their own Hackatime projects.
+    tx.project.findFirst({ where: { id: projectId, OR: [{ ownerId: personId }, { collaborators: { some: { personId, status: "accepted" } } }], ...NOT_ARCHIVED }, select: { id: true } }),
     tx.hackatimeLink.findUnique({ where: { personId }, select: { accessTokenEncrypted: true, consentedAt: true, consentVersion: true } }),
     tx.hackatimeProject.findMany({ where: { personId, name: { in: uniqueNames } }, select: { id: true, projectId: true, project: { select: { status: true, approvedMinutes: true } } } }),
   ]);
@@ -113,6 +95,16 @@ export async function mapProjectNamesInTransaction(
   }
   await dropOverlappingDays(tx, personId, projectId);
   return { ok: true, mapped: rows.length };
+}
+
+// A teammate adds their Hackatime projects to a project they joined. Only while it is open: a submitted ship's time is fixed.
+export async function mapTeamProjects(personId: string, names: readonly string[], projectId: string): Promise<{ ok: true; mapped: number } | { ok: false; code: "not-found" | "locked" }> {
+  return db().$transaction(async (tx) => {
+    const project = await tx.project.findFirst({ where: { id: projectId, collaborators: { some: { personId, status: "accepted" } }, ...NOT_ARCHIVED }, select: { status: true } });
+    if (!project) return { ok: false, code: "not-found" };
+    if (isLocked(project.status)) return { ok: false, code: "locked" };
+    return mapProjectNamesInTransaction(tx, personId, names, projectId);
+  });
 }
 
 // Project totals and per-day seconds for the window, one account at a time.

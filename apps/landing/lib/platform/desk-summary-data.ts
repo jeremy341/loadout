@@ -2,7 +2,7 @@
 // a sum over rows the platform already stores; there is no fixture here, and an empty database yields zeros, not invented numbers.
 //   readDeskCounts(now?)             -> DeskCounts          builders, projects, violations in 7 days, active bans
 //   readDeskGrowth(days, now?)       -> DeskGrowth          cumulative builders and projects, daily violations
-import { LIVE_PROJECT } from "./project-shelf";
+import { DESK_LISTED_WHERE } from "./review-data";
 import { db } from "./db";
 import { dailySeries, seriesStart, type DailyPoint } from "./desk-summary";
 
@@ -24,17 +24,19 @@ type DeskCounts = {
 export async function readDeskCounts(now: Date = new Date()): Promise<DeskCounts> {
   const client = db();
   const joined = (from: Date) => client.person.count({ where: { createdAt: { gte: from } } });
-  const [builders, buildersToday, buildersWeek, buildersMonth, projects, projectsWeek, violations7d, activeBans] = await Promise.all([
+  const [builders, buildersToday, buildersWeek, buildersMonth, projects, projectsWeek, violations7d, banned] = await Promise.all([
     client.person.count(),
     joined(startOfDay(now)),
     joined(since(now, 7)),
     joined(since(now, 30)),
-    client.project.count({ where: LIVE_PROJECT }),
-    client.project.count({ where: { firstShippedAt: { gte: since(now, 7) }, ...LIVE_PROJECT } }),
+    // The same projects the Projects page lists, so the figure and the page it links to agree.
+    client.project.count({ where: DESK_LISTED_WHERE }),
+    client.project.count({ where: { firstShippedAt: { gte: since(now, 7) }, ...DESK_LISTED_WHERE } }),
     client.violation.count({ where: { createdAt: { gte: since(now, 7) } } }),
-    client.ban.count({ where: { liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
+    // One row per person: a builder with two active bans is one banned builder.
+    client.ban.findMany({ where: { liftedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, distinct: ["personId"], select: { personId: true } }),
   ]);
-  return { builders, buildersToday, buildersWeek, buildersMonth, projects, projectsWeek, violations7d, activeBans };
+  return { builders, buildersToday, buildersWeek, buildersMonth, projects, projectsWeek, violations7d, activeBans: banned.length };
 }
 
 type DeskGrowth = { players: DailyPoint[]; projects: DailyPoint[]; violations: DailyPoint[] };
@@ -48,8 +50,8 @@ export async function readDeskGrowth(days: number, now: Date = new Date()): Prom
   const [peopleBefore, people, projectsBefore, projects, violations] = await Promise.all([
     client.person.count({ where: before }),
     client.person.findMany({ where: inWindow, select }),
-    client.project.count({ where: { ...before, ...LIVE_PROJECT } }),
-    client.project.findMany({ where: { ...inWindow, ...LIVE_PROJECT }, select }),
+    client.project.count({ where: { ...before, ...DESK_LISTED_WHERE } }),
+    client.project.findMany({ where: { ...inWindow, ...DESK_LISTED_WHERE }, select }),
     client.violation.findMany({ where: inWindow, select }),
   ]);
   const series = (rows: { createdAt: Date }[], earlier: number) => dailySeries({ before: earlier, dates: rows.map((row) => row.createdAt), days, now });

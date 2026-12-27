@@ -43,6 +43,8 @@ export type PriorEntry = {
   slackId: string;
   // Set for an earlier LOADOUT ship so the note can name it.
   title?: string;
+  // How many of these hours went to this ship's builder. Set for an earlier LOADOUT ship, read from its journals.
+  builderHours?: number;
 };
 
 export const OWN_PROGRAM = "LOADOUT";
@@ -115,6 +117,8 @@ export type OtherShip = {
   approvedMinutes: number;
   approvedAt: Date | null;
   ownerSlackId: string | null;
+  // How much of approvedMinutes went to the builder now shipping.
+  builderMinutes?: number;
 };
 
 // "Approved in any cycle". An approved ship counts, and so does one that is open again as an update: requestUpdate flips it back to
@@ -139,6 +143,7 @@ export function findInLoadout(self: { id: string; repoUrl: string; demoUrl: stri
       approvedAt: saneUnixSeconds(ship.approvedAt ? ship.approvedAt.getTime() / 1000 : null),
       slackId: ship.ownerSlackId ?? "",
       title: ship.title,
+      ...(ship.builderMinutes === undefined ? {} : { builderHours: Math.round((ship.builderMinutes / 60) * 10) / 10 }),
     });
   }
   return out;
@@ -211,6 +216,14 @@ function teamBreakdown(matches: PriorEntry[], team: TeamMember[]): string {
     })
     .join(" ");
   return `Prior entries for this repo: ${priorLines}. Per person on this ship: ${teamLines}`;
+}
+
+// The hours of one match that the builder of a solo ship was already credited for, the only ones the desk takes off by itself.
+// An archive row is theirs by Slack id, or when it names nobody (the rule the note follows). With a team, nobody's are.
+export function builderHoursOf(match: PriorEntry, ownerSlackId: string | null, solo: boolean): number {
+  if (!solo) return 0;
+  if (match.builderHours !== undefined) return match.builderHours;
+  return match.slackId === "" || match.slackId === ownerSlackId ? match.hours : 0;
 }
 
 export function buildDoubleDip(input: DoubleDipInput): DoubleDipResult {

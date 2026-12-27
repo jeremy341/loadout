@@ -17,6 +17,7 @@ function connectionNotice(value: string | string[] | undefined): string | null {
   if (value === "read-only") return "This is a read-only view of the builder's account. The Hackatime link was not changed.";
   if (value === "not-configured") return "Hackatime linking is not configured in this staging environment.";
   if (value === "in-use") return "That Hackatime account is already linked to another LOADOUT account.";
+  if (value === "other-account") return "Your projects already use the connected Hackatime account, so it can't be switched.";
   if (value === "server-error") return "LOADOUT could not start the Hackatime connection. Try again later.";
   if (value === "invalid-state" || value === "provider-failed") return "Hackatime could not be connected. Try again later.";
   return null;

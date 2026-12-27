@@ -22,7 +22,7 @@ const NO_DATABASE = "The database is not connected here, so nothing was saved.";
 const MISSING_PROPOSAL = "That ban proposal is sample data or was already decided. Nothing was saved.";
 
 // Confirms (owner), overturns (a second-pass reviewer or an owner) or withdraws (the proposer) one proposal.
-async function decideProposal(formData: FormData, decision: "confirm" | "overturn", role: "owner" | "reviewer"): Promise<void> {
+async function decideProposal(formData: FormData, decision: "confirm" | "overturn", role: "owner" | "staff"): Promise<void> {
   const access = await requirePage(role);
   const id = Number(formData.get("id") ?? 0);
   if (!id) return;
@@ -36,6 +36,10 @@ async function decideProposal(formData: FormData, decision: "confirm" | "overtur
   if (sampleRefusal) redirect(withNotice(PROPOSED, "error", sampleRefusal));
   if (sample && process.env.NODE_ENV === "development") {
     const me = access.session.slackId;
+    // Deciding someone else's proposal takes a reviewer or an owner; the proposer may always withdraw their own.
+    if (decision === "overturn" && me !== sample.proposed_by && !(access.isOwner || access.isReviewer)) {
+      redirect(withNotice(PROPOSED, "error", "Only the person who proposed this ban can withdraw it."));
+    }
     if (decision === "confirm" && !canDecide({ proposedBy: sample.proposed_by }, me)) {
       redirect(withNotice(PROPOSED, "error", "A different owner has to confirm it."));
     }
@@ -99,9 +103,10 @@ export async function confirmBanProposal(formData: FormData): Promise<void> {
   await decideProposal(formData, "confirm", "owner");
 }
 
-// Rejecting: the proposer withdraws their own proposal, anyone else overturns it (the data layer decides which).
+// Rejecting: the proposer withdraws their own proposal, anyone else overturns it. A moderator may propose a ban without being a
+// reviewer, so any staff member gets this far and the data layer decides: withdraw for the proposer, a final reviewer or owner otherwise.
 export async function rejectBanProposal(formData: FormData): Promise<void> {
-  await decideProposal(formData, "overturn", "reviewer");
+  await decideProposal(formData, "overturn", "staff");
 }
 
 // Moderators and owners decide reports (gateDecideReport checks it again in the data layer).
@@ -127,6 +132,7 @@ export async function resolveReport(formData: FormData): Promise<void> {
   if (!result.ok) redirect(withNotice(back, "error", result.message));
   revalidatePath("/reports");
   revalidatePath(`/reports/${id}`);
+  redirect(withNotice(back, "ok", dismissed ? "Report dismissed." : "Report marked resolved."));
 }
 
 // The Notify page and the form on a builder's page. A send to everyone needs its tick box. The message goes to the in-app list and,

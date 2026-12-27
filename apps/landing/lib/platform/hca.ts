@@ -216,6 +216,8 @@ export type HcaIdentity = {
   slackId: string | null;
   // The primary shipping address, only when the address scope was granted and HCA returned one. Never logged.
   shipTo: ShipTo | null;
+  // Whether that list held a complete address. null when HCA sent no list, so nothing is known either way.
+  hasAddress: boolean | null;
 };
 
 export type ShipTo = {
@@ -250,13 +252,15 @@ export function parseIdentity(body: unknown): HcaIdentity | null {
   if (!id) return null;
   const email = text(raw.primary_email, 320)?.toLowerCase() ?? null;
   const name = [text(raw.first_name, 100), text(raw.last_name, 100)].filter(Boolean).join(" ");
+  const shipTo = parseShipTo(raw.addresses, name);
   return {
     id,
     email: email && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null,
     displayName: name || `Builder ${id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}`,
     verificationStatus: text(raw.verification_status, 60),
     slackId: parseSlackId(raw.slack_id),
-    shipTo: parseShipTo(raw.addresses, name),
+    shipTo,
+    hasAddress: Array.isArray(raw.addresses) ? shipTo !== null : null,
   };
 }
 

@@ -58,6 +58,8 @@
   --pf-control-lg: 52px;
   --pf-dur-fast: 120ms;
   --pf-dur: 180ms;
+  --pf-dur-leave: 130ms;
+  --pf-dur-slide: 260ms;
 
   /* Warning: real state only (changes requested, a caution). Error and success are --pf-err and --pf-ok in platform.css. */
   --pf-warn: #E3B341;

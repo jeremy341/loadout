@@ -17,7 +17,6 @@ describe.skipIf(!process.env.DATABASE_URL)("project record fields in the account
         title: "Record project",
         capabilityStatement: "Compiles event traces into a runtime.",
         openSourceLicense: "MIT",
-        researchMode: true,
         aiUseCategories: ["code-generation", "debugging"],
         aiEstimatedPercent: 82,
         aiGeneratedDescription: "Generated the parser tests.",
@@ -39,7 +38,6 @@ describe.skipIf(!process.env.DATABASE_URL)("project record fields in the account
     expect(projects?.[0]).toMatchObject({
       capabilityStatement: "Compiles event traces into a runtime.",
       openSourceLicense: "MIT",
-      researchMode: true,
       aiUseCategories: ["code-generation", "debugging"],
       aiEstimatedPercent: 82,
       aiGeneratedDescription: "Generated the parser tests.",

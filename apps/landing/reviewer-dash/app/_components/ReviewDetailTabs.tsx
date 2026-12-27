@@ -1,5 +1,6 @@
 "use client";
 
+import { readEnabled } from "../_ui/shortcutKeys";
 import SlidingPill from "@/reviewer-dash/app/_ui/SlidingPill";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { AiTimePanel } from "@/reviewer-dash/app/_components/AiTimePanel";
@@ -7,11 +8,17 @@ import { ReadmePanel } from "@/reviewer-dash/app/_components/ReadmePanel";
 import type { CommitResult } from "@/reviewer-dash/lib/commits";
 import type { HackatimePersonReport, LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
 import type { JournalRow, ReviewAuditRow } from "@/reviewer-dash/lib/db";
+import type { JournalPhoto } from "@/reviewer-dash/lib/journalPhotos";
+import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
+import { DipCheckPanel } from "@/reviewer-dash/app/_components/DipCheckPanel";
+import type { DipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
 import type { ReviewArchiveStatus, YswsShip } from "@/reviewer-dash/lib/ysws";
+import { secondsSince } from "@/reviewer-dash/lib/sinceApproval";
+import { TeamSummary, type TeamSummaryRow } from "@/reviewer-dash/app/_components/TeamSummary";
+import { AiSplitNotice, type AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
 import { CommitList } from "@/reviewer-dash/app/_components/CommitList";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
-import { HackatimeDetail, type HackatimeDetailState } from "./HackatimeDetail";
+import { HackatimePerson, type HackatimeDetailState } from "./HackatimeDetail";
 import { LapsePanel } from "@/reviewer-dash/app/_components/LapsePanel";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import { setJournalHours } from "@/reviewer-dash/app/actions";
@@ -148,6 +155,23 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+// The verdicts so far in one line, so a second reviewer sees at a glance whether changes were ever asked for.
+export function reviewTally(audits: readonly Pick<ReviewAuditRow, "verdict">[]): string {
+  const changes = audits.filter((a) => a.verdict === "needs_changes").length;
+  const approvals = audits.filter((a) => a.verdict === "approved" || a.verdict === "first_pass_approved").length;
+  const parts = [`${audits.length} past ${audits.length === 1 ? "review" : "reviews"}`];
+  if (changes > 0) parts.push(`${changes} asked for changes`);
+  if (approvals > 0) parts.push(`${approvals} ${approvals === 1 ? "approval" : "approvals"}`);
+  return parts.join(" · ");
+}
+
+// What the reviewer of that verdict opened, and how long they had the ship open.
+export function reviewEffort(v: Pick<ReviewAuditRow, "total_seconds" | "repo_opened" | "demo_opened">): string {
+  const minutes = Math.round(v.total_seconds / 60);
+  const time = minutes < 1 ? "under a minute" : `${minutes} min`;
+  return `${time} on the ship · repo ${v.repo_opened ? "opened" : "not opened"} · demo ${v.demo_opened ? "opened" : "not opened"}`;
+}
+
 // Where an entry stands this cycle, in words, so an entry nobody has looked at never reads like an approved one.
 function decisionState(action: string | null | undefined, cut: boolean): { label: string; tone: Tone } {
   if (action === "approve-all") return { label: "Approved", tone: "success" };
@@ -165,6 +189,7 @@ function JournalEntry({
   contributor,
   readOnly = false,
   decidable = true,
+  photos = [],
 }: {
   entry: JournalRow;
   projectId: number;
@@ -172,6 +197,7 @@ function JournalEntry({
   readOnly?: boolean;
   /** False where the viewer can't set this entry's hours. */
   decidable?: boolean;
+  photos?: JournalPhoto[];
 }) {
   const claimed = round2(Number(j.hours) || 0);
   const credited = j.approved_hours != null ? round2(Number(j.approved_hours)) : claimed;
@@ -179,6 +205,13 @@ function JournalEntry({
   const state = decisionState(j.review_action, deflated);
   return (
     <li className="flex flex-col gap-2 hc-list-row p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="min-w-0 break-words text-sm font-bold">{j.title || "Untitled entry"}</h3>
+        <Muted className="text-xs">
+          {formatDateTime(j.created_at)}
+          {j.edited_at ? ` · edited ${formatDateTime(j.edited_at)}` : ""}
+        </Muted>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {contributor && <Badge outline>{contributor}</Badge>}
         {readOnly ? (
@@ -192,11 +225,24 @@ function JournalEntry({
             <Badge tone={state.tone} outline={!j.review_action}>{state.label}</Badge>
           </>
         )}
-        {j.edited_at && <Muted className="text-xs">edited {formatDateTime(j.edited_at)}</Muted>}
-        <Muted className="ml-auto text-xs">{formatDateTime(j.created_at)}</Muted>
       </div>
-      {j.title && <p className="text-sm font-bold">{j.title}</p>}
-      <div className="hc-markdown text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }} />
+      <ClampText label={`entry ${j.title}`}>
+        <div className="hc-markdown text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(j.content) }} />
+      </ClampText>
+      {photos.length > 0 && (
+        <ul className="rv-journal-photos" aria-label="Photos">
+          {photos.map((photo, index) => {
+            const src = `/api/projects/${projectId}/journal-photos/${photo.id}`;
+            return (
+              <li key={photo.id}>
+                <a href={src} target="_blank" rel="noopener noreferrer">
+                  <img src={src} alt={photo.alt || `Photo ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" />
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {j.lapse_url && (
         <p className="break-all text-sm">
           <span className="font-semibold">Lapse recording: </span>
@@ -213,9 +259,17 @@ function JournalEntry({
   );
 }
 
-type TabKey = "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
+// What this ship's entries add up to, so a reviewer need not count them.
+export function journalTotals(entries: readonly JournalRow[]) {
+  const claimed = entries.reduce((sum, j) => sum + (Number(j.hours) || 0), 0);
+  const credited = entries.reduce((sum, j) => sum + (Number(j.approved_hours ?? j.hours) || 0), 0);
+  return { claimed: round2(claimed), credited: round2(credited), undecided: entries.filter((j) => !j.review_action).length };
+}
+
+type TabKey = "team" | "commits" | "readme" | "journals" | "reviews" | "ysws" | "hackatime" | "ai_time";
 
 export function ReviewDetailTabs({
+  aiSplit,
   projectId,
   commits,
   journals,
@@ -233,7 +287,18 @@ export function ReviewDetailTabs({
   noAiDeclaration,
   canViewAiTime,
   journalDecisions = true,
+  journalPhotos = {},
+  dipCheck,
+  demoUrl = null,
+  team,
+  since,
 }: {
+  /** An update ship: when it was last approved. Commits and Hackatime mark what is new since. */
+  since?: string;
+  /** A real team ship: its people, shown on their own tab, which opens first. */
+  team?: { ownerId: string; rows: TeamSummaryRow[] };
+  /** The time check's split, shown above the commits. Left out for sample ships and for people on the project. */
+  aiSplit?: AiSplit | null;
   projectId: number;
   commits: CommitResult;
   journals: JournalRow[];
@@ -257,11 +322,22 @@ export function ReviewDetailTabs({
   /** Owner or second-pass reviewer only - hidden from first-pass-only reviewers. */
   canViewAiTime: boolean;
   journalDecisions?: boolean;
+  /** A real ship's saved double-dip check, null when none is saved. Left out for a sample ship. */
+  dipCheck?: DipCheck | null;
+  demoUrl?: string | null;
+  /** Each entry's photos, by entry number. */
+  journalPhotos?: Record<number, JournalPhoto[]>;
 }) {
-  const [tab, setTab] = useState<TabKey>("commits");
+  const [tab, setTab] = useState<TabKey>(team ? "team" : "commits");
   // A desk id below 100000 is a sample ship (REAL_ID_BASE in lib/real.ts, which a client file cannot import). Its commits and Hackatime
   // time come from the sample evidence, not from a repository or from Hackatime.
+  // On a team ship one person can be picked, and Journals and Hackatime show only theirs.
+  const [picked, setPicked] = useState<string | null>(null);
+  const people = Object.entries(contributorNames);
+  const person = picked !== null && contributorNames[picked] !== undefined ? picked : null;
   const sampleShip = projectId < 100_000;
+  // The time check's figures, when there are any to show.
+  const split = aiSplit && aiSplit.humanSeconds + aiSplit.aiSeconds > 0 ? aiSplit : null;
   const sampleHackatime = hackatimeReports.some((person) => person.report.sample);
   const [commitsState, setCommitsState] = useState(commits);
 
@@ -284,18 +360,22 @@ export function ReviewDetailTabs({
 
   const yswsMatches = yswsShips.filter((s) => s.urlMatch);
   // A count of 0 reads as "checked, none found", so the tab shows no number until something was compared.
-  const yswsFound = yswsMatches.length + (yswsImport ? 1 : 0);
+  const yswsFound = yswsMatches.length + (yswsImport ? 1 : 0) + (dipCheck?.matches.length ?? 0);
   const multipleContributors = hackatimeReports.length > 1 || Object.keys(contributorNames).length > 1;
 
   // An update ship shows its own entries; the ones approved on an earlier ship fold away, read only, since their hours were credited.
-  const currentJournals = journals.filter((j) => !j.earlier_ship);
-  const earlierJournals = journals.filter((j) => j.earlier_ship);
+  const theirJournals = journals.filter((j) => !j.tracked && (person === null || j.user_id === person));
+  const currentJournals = theirJournals.filter((j) => !j.earlier_ship);
+  const earlierJournals = theirJournals.filter((j) => j.earlier_ship);
+  const theirReports = person === null ? hackatimeReports : hackatimeReports.filter((report) => report.userId === person);
+  const totals = journalTotals(currentJournals);
   const tabs: { key: TabKey; label: string; count?: number | string }[] = [
+    ...(team ? [{ key: "team" as const, label: "Team", count: team.rows.length }] : []),
     {
       key: "commits",
       label: "Commits",
       // No number when the list could not be read: a 0 would read as "no commits".
-      count: commitsState.error ? undefined : commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length,
+      count: commitsState.error ? undefined : (commitsState.total ?? (commitsState.hasMore ? `${commitsState.commits.length}+` : commitsState.commits.length)),
     },
     ...(repoUrl ? [{ key: "readme" as const, label: "README" }] : []),
     { key: "journals", label: "Journals", count: currentJournals.length },
@@ -315,6 +395,7 @@ export function ReviewDetailTabs({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (!readEnabled() || document.querySelector("dialog[open]")) return;
       const el = document.activeElement;
       if (el instanceof HTMLElement && (el.isContentEditable || el.matches("input, textarea, select"))) return;
       if (!/^[1-9]$/.test(e.key)) return;
@@ -374,13 +455,45 @@ export function ReviewDetailTabs({
         ))}
       </div>
 
+      {/* One person's work. Commits aren't linked to people, so that tab has its own author filter. */}
+      {people.length > 1 && (tab === "journals" || tab === "hackatime") && (
+        <label className="rv-showing">
+          Showing
+          <select className="hc-input" value={person ?? ""} onChange={(e) => setPicked(e.target.value || null)}>
+            <option value="">Everyone</option>
+            {people.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {team && (
+        <div {...panelProps("team")}>
+          {split && <AiSplitNotice split={split} />}
+          <TeamSummary
+            projectId={projectId}
+            ownerId={team.ownerId}
+            rows={team.rows}
+            onPick={(id) => {
+              setPicked(id);
+              setTab("journals");
+              tabStrip.current?.querySelector<HTMLButtonElement>("#evidence-tab-journals")?.focus();
+            }}
+          />
+        </div>
+      )}
+
       <div {...panelProps("commits")}>
         {sampleShip && (
           <DataNote kind="sample" className="mx-4 mt-3">
-            These commits are sample evidence. No repository was read. Nothing here is saved.
+            No repository was read.
           </DataNote>
         )}
-        <CommitList result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
+        {aiSplit !== undefined && !team && <AiSplitNotice split={aiSplit} />}
+        <CommitList since={since} team={people.length > 1} result={commitsState} projectId={projectId} onCommitsChange={setCommitsState} />
       </div>
 
       <div {...panelProps("readme")}>
@@ -393,13 +506,19 @@ export function ReviewDetailTabs({
             Hackatime is not connected; no account was queried.
           </DataNote>
         )}
-        {hackatimeReports.map(({ userId, name, report }) => (
+        {person !== null && theirReports.length === 0 && <EmptyState title={`No Hackatime projects from ${contributorNames[person]}`} />}
+        {theirReports.map(({ userId, name, report }) => (
           <div key={userId}>
             {multipleContributors && (
               <p className="hc-eyebrow px-4 pt-4">{contributorNames[userId] ?? name ?? "Contributor"}</p>
             )}
-            {hackatimeDetail && <HackatimeDetail projectId={projectId} userId={userId} state={hackatimeDetail} />}
-            <HackatimePanel report={report} />
+            {since && report.totalSeconds !== null && (
+              <p className="px-4 pt-3 text-sm">
+                <strong>{Math.round(secondsSince(report.days, since) / 360) / 10}h since the last approval</strong>
+                <span className="hc-caption"> · {Math.round(report.totalSeconds / 360) / 10}h in all</span>
+              </p>
+            )}
+            <HackatimePerson projectId={projectId} userId={userId} report={report} state={hackatimeDetail} active={tab === "hackatime"} />
           </div>
         ))}
         <section className="border-t border-[var(--border)]">
@@ -409,18 +528,24 @@ export function ReviewDetailTabs({
       </div>
 
       <div {...panelProps("journals")}>
-        {journals.length === 0 ? (
-          <EmptyState title="No journal entries" icon="docs" />
+        {theirJournals.length === 0 ? (
+          <EmptyState title={person === null ? "No journal entries" : `No journal entries from ${contributorNames[person]}`} icon="docs" />
         ) : (
           <>
             {currentJournals.length === 0 ? (
               <EmptyState title="No new journal entries on this ship" icon="docs" />
             ) : (
+              <>
+                <p className="hc-caption border-b border-[var(--border)] px-4 py-2 text-sm tabular-nums">
+                  {currentJournals.length} {currentJournals.length === 1 ? "entry" : "entries"} · {totals.claimed}h claimed · {totals.credited}h
+                  credited{totals.undecided > 0 ? ` · ${totals.undecided} not decided` : ""}
+                </p>
               <ul>
                 {currentJournals.map((j) => (
-                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} decidable={journalDecisions} />
+                  <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} decidable={journalDecisions} photos={journalPhotos[j.id]} />
                 ))}
               </ul>
+              </>
             )}
             {earlierJournals.length > 0 && (
               <details className="hc-details border-t border-[var(--border)] p-4">
@@ -430,7 +555,7 @@ export function ReviewDetailTabs({
                 </summary>
                 <ul className="hc-details-body">
                   {earlierJournals.map((j) => (
-                    <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} readOnly />
+                    <JournalEntry key={j.id} entry={j} projectId={projectId} contributor={multipleContributors ? (contributorNames[j.user_id] ?? "unknown") : null} readOnly photos={journalPhotos[j.id]} />
                   ))}
                 </ul>
               </details>
@@ -456,7 +581,9 @@ export function ReviewDetailTabs({
             </Callout>
           </div>
         )}
-        {yswsArchiveStatus === "not_connected" ? (
+        {dipCheck !== undefined ? (
+          <DipCheckPanel check={dipCheck} repoUrl={repoUrl} demoUrl={demoUrl} />
+        ) : yswsArchiveStatus === "not_connected" ? (
           <div className="p-4">
             <Callout tone="warning" icon="important">
               Not run: no archive of other programs is connected, so this ship was not compared with any. Do not treat this as a
@@ -531,8 +658,10 @@ export function ReviewDetailTabs({
             This is the first time anyone is reviewing it.
           </EmptyState>
         ) : (
+          <>
+          <p className="hc-caption border-b border-[var(--border)] px-4 py-2 text-sm">{reviewTally(reviewAudits)}</p>
           <ul>
-            {reviewAudits.map((v) => {
+            {reviewAudits.map((v, index) => {
               const meta = VERDICT_LABEL[v.verdict] ?? { label: v.verdict.replaceAll("_", " "), tone: "neutral" as const };
               const sections = v.audit_note ? parseAuditNote(v.audit_note) : null;
               const sectionKeys = sections
@@ -542,7 +671,7 @@ export function ReviewDetailTabs({
               const hasMore = sectionKeys.length > 0 || !!v.note?.trim() || answers.length > 0 || !!v.no_fraud_score;
               return (
                 <li key={v.id} className="hc-list-row p-3">
-                  <details className="hc-details">
+                  <details className="hc-details rv-review" open={index === 0}>
                     <summary>
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                       <span className="min-w-0 flex-1">
@@ -550,13 +679,17 @@ export function ReviewDetailTabs({
                         {/* An unship, a lifted ban or an hour correction carries no hours of its own. */}
                         {v.claimed_hours !== null && (
                           <Muted>
-                            {v.approved_hours !== null && v.approved_hours !== v.claimed_hours
-                              ? ` · ${v.claimed_hours}h → ${v.approved_hours}h ${creditWord(v.verdict)}`
-                              : ` · ${v.claimed_hours}h ${creditWord(v.verdict)}`}
+                            {/* A verdict that credits nothing shows the claim only. */}
+                            {v.approved_hours === null
+                              ? ` · ${v.claimed_hours}h claimed`
+                              : v.approved_hours !== v.claimed_hours
+                                ? ` · ${v.claimed_hours}h → ${v.approved_hours}h ${creditWord(v.verdict)}`
+                                : ` · ${v.claimed_hours}h ${creditWord(v.verdict)}`}
                           </Muted>
                         )}
                       </span>
                       <Muted className="text-xs font-normal">{formatDateTime(v.created_at)}</Muted>
+                      {v.note?.trim() && <span className="rv-review-preview hc-caption text-sm font-normal">{v.note}</span>}
                     </summary>
                     <div className="hc-details-body flex flex-col gap-3">
                       {v.no_fraud_score && <p className="text-sm font-bold">No fraud score was run.</p>}
@@ -572,12 +705,14 @@ export function ReviewDetailTabs({
                         </Section>
                       )}
                       {!hasMore && <p className="hc-caption text-sm">No additional notes.</p>}
+                      {v.total_seconds > 0 && <p className="hc-caption text-xs">{reviewEffort(v)}</p>}
                     </div>
                   </details>
                 </li>
               );
             })}
           </ul>
+          </>
         )}
       </div>
 

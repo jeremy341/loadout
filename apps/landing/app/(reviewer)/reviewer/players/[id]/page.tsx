@@ -1,17 +1,22 @@
 import { notFound } from "next/navigation";
-import { requirePage } from "@/reviewer-dash/lib/guard";
+import { can, requirePage } from "@/reviewer-dash/lib/guard";
 import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
-import { banIsActive, getPlayer, listReportsAgainst } from "@/reviewer-dash/lib/db";
-import { creditFor } from "@/lib/platform/review";
+import { banIsActive, getPlayer, pageReportsAgainst } from "@/reviewer-dash/lib/db";
+import { creditFor, USD_PER_TEN_ORE } from "@/lib/platform/review";
+import { builderTotals } from "@/lib/platform/builder-totals";
+import { builderHistory } from "@/lib/platform/builder-history";
 import { impersonationEnabled } from "@/lib/platform/impersonation";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { fetchHackatimeReportForPlayer } from "@/reviewer-dash/lib/hackatime";
 import { emptyHackatimeReport } from "@/reviewer-dash/lib/hackatimeEvidence";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 import { HackatimePanel } from "@/reviewer-dash/app/_components/HackatimePanel";
 import { reviewerSamplesOn } from "@/reviewer-dash/lib/reviewerSamples";
+import { BuilderHistorySections } from "./BuilderHistory";
 import { ImpersonateCard } from "./ImpersonateCard";
+import { OreForm } from "../../review/pay/OreForm";
 import {
   BanForm,
   DeleteAccountForm,
@@ -26,6 +31,7 @@ import {
   Card,
   CardHeader,
   DescriptionList,
+  Details,
   EmptyState,
   Flash,
   Mono,
@@ -43,6 +49,14 @@ export const dynamic = "force-dynamic";
 
 const ROW = "hc-list-row px-4 py-3";
 
+// The builder's projects by where they are now.
+const IN_REVIEW = ["shipped", "second_review", "fraud_review", "needs_changes"];
+const PROJECT_STAGES: { title: string; holds: (status: string) => boolean }[] = [
+  { title: "In review", holds: (status) => IN_REVIEW.includes(status) },
+  { title: "Shipped", holds: (status) => status === "approved" },
+  { title: "Not shipped", holds: (status) => status !== "approved" && !IN_REVIEW.includes(status) },
+];
+
 function fmt(n: number): string {
   return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
 }
@@ -54,30 +68,30 @@ export default async function PlayerPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; page?: string }>;
 }) {
   const access = await requirePage("owner");
   // Every builder action (warn, propose a ban, notify, edit, delete) is owner-only.
   const owner = access.isOwner;
   const { id } = await params;
-  const { ok, error } = await searchParams;
+  const { ok, error, page } = await searchParams;
   if (id.startsWith("u-") && !reviewerSamplesOn()) notFound();
   const data = await getPlayer(id);
   if (!data || (!data.live && !reviewerSamplesOn())) notFound();
   const { user, live, projects, violations, bans, actions, proposals } = data;
   const hackatime = live ? await fetchHackatimeReportForPlayer(user.id) : emptyHackatimeReport(true, "account");
   const activeBan = bans.find(banIsActive) ?? null;
-  const reports = owner ? await listReportsAgainst(user.id) : [];
-  const openReports = reports.filter((r) => r.status === "open").length;
+  const reports = owner ? await pageReportsAgainst(user.id, page) : null;
+  const history = live ? await builderHistory(user.id) : null;
+  const openReports = reports?.open ?? 0;
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...actions.map((a) => a.actor)]);
 
-  const approvedHours =
-    Math.round(
-      projects.filter((p) => p.status === "approved").reduce((s, p) => s + (Number(p.approved_hours) || 0), 0) * 10,
-    ) / 10;
-  // Ore comes from approved hours at the one rate in lib/platform/review.ts (10 Ore an hour).
-  const credit = creditFor(approvedHours * 60);
+  // A real builder's figures come from the ledger and per-person credit. A sample builder has neither, so theirs are worked from
+  // the sample projects at the one rate in lib/platform/review.ts.
+  const sampleMinutes = projects.filter((p) => p.status === "approved").reduce((s, p) => s + (Number(p.approved_hours) || 0), 0) * 60;
+  const totals = live ? await builderTotals(user.id) : { ore: creditFor(sampleMinutes).ore, pendingOre: 0, approvedMinutes: sampleMinutes };
+  const approvedHours = Math.round(totals.approvedMinutes / 6) / 10;
 
   return (
     <div className="flex flex-col gap-6 [&>header]:mb-0">
@@ -119,14 +133,19 @@ export default async function PlayerPage({
       <Flash error={error} ok={ok} />
 
       <StatGrid>
-        <Stat label="Ore" value={fmt(credit.ore)} icon="purse-fill" hint={`$${credit.usd.toFixed(2)}`} />
+        <Stat
+          label="Ore"
+          value={fmt(totals.ore)}
+          icon="purse-fill"
+          hint={`$${((totals.ore * USD_PER_TEN_ORE) / 10).toFixed(2)}${totals.pendingOre ? `, ${totals.pendingOre} pending` : ""}`}
+        />
         <Stat label="Approved hours" value={`${fmt(approvedHours)}h`} icon="clock" />
         <Stat label="Projects" value={projects.length} icon="rep" />
         <Stat label="Violations" value={violations.length} icon="important" tone={violations.length > 0 ? "warning" : undefined} />
-        {owner && (
+        {reports && (
           <Stat
             label="Reports"
-            value={reports.length}
+            value={reports.total}
             icon="flag-fill"
             tone={openReports > 0 ? "danger" : undefined}
             href="/reports"
@@ -134,6 +153,14 @@ export default async function PlayerPage({
           />
         )}
       </StatGrid>
+
+      {owner && live && user.id !== access.session.personId && (
+        <Details summary="Give or take back Ore">
+          <OreForm who={user.id} />
+        </Details>
+      )}
+
+      {history && <BuilderHistorySections history={history} personId={user.id} mayOpenOrders={can(access, "fulfiller")} />}
 
       {owner && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -213,15 +240,26 @@ export default async function PlayerPage({
         {projects.length === 0 ? (
           <EmptyState title="No projects yet" icon="rep" />
         ) : (
-          <ul>
-            {projects.map((p) => (
+          PROJECT_STAGES.map(({ title, holds }) => {
+            const inStage = projects.filter((p) => holds(p.status));
+            if (inStage.length === 0) return null;
+            return (
+              <section key={title} aria-label={title}>
+                <h3 className="hc-eyebrow px-4 pt-3">{title} ({inStage.length})</h3>
+                <ul>
+                  {inStage.map((p) => (
               <li key={p.id} className={ROW}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <TextLink href={`/projects/${p.id}`} className="font-bold">
-                    {p.name}
-                  </TextLink>
+                  {p.on_desk ? (
+                    <TextLink href={`/projects/${p.id}`} className="font-bold">
+                      {p.name}
+                    </TextLink>
+                  ) : (
+                    <span className="font-bold">{p.name}</span>
+                  )}
                   <StatusBadge status={p.status} />
-                  {p.status === "approved" && p.approved_hours != null && (
+                  {p.teammate && <Badge outline>Teammate</Badge>}
+                  {p.status === "approved" && !p.teammate && p.approved_hours != null && (
                     <Badge>{fmt(Number(p.approved_hours))}h credited</Badge>
                   )}
                 </div>
@@ -241,24 +279,27 @@ export default async function PlayerPage({
                   <span>Created {formatDate(p.created_at)}</span>
                 </div>
               </li>
-            ))}
-          </ul>
+                  ))}
+                </ul>
+              </section>
+            );
+          })
         )}
       </Card>
 
-      {owner && (
+      {reports && (
         <Card padding="flush">
-          <CardHeader title="Reports" icon="flag-fill" count={reports.length} />
-          {reports.length === 0 ? (
+          <CardHeader title="Reports" icon="flag-fill" count={reports.total} />
+          {reports.total === 0 ? (
             <EmptyState title="No reports filed against this builder" icon="checkmark-all" />
           ) : (
             <ul>
-              {reports.map((r) => (
+              {reports.rows.map((r) => (
                 <li key={r.id} className={ROW}>
                   <div className="flex flex-wrap items-baseline gap-3">
                     <Badge tone={r.status === "open" ? "warning" : "neutral"}>{r.status}</Badge>
                     <span className="min-w-0 flex-1 break-words text-sm">
-                      {r.reason || <Muted>No reason given</Muted>}
+                      <TextLink href={`/reports/${r.id}`}>{r.reason || "No reason given"}</TextLink>
                     </span>
                     <Muted className="shrink-0 text-xs">
                       by {r.reporter_name}, <Mono>{formatDateTime(r.created_at)}</Mono>
@@ -273,6 +314,7 @@ export default async function PlayerPage({
           )}
         </Card>
       )}
+      {reports && <ListPager slot={reports} className="-mt-6" hrefFor={(n) => `/players/${id}?page=${n}`} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card padding="flush">

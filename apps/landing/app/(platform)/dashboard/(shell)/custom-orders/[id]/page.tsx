@@ -9,6 +9,7 @@ import { Callout } from "@/components/ui/Callout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { customOrdersEnabled, CUSTOM_ORDERS_CLOSED_NOTICE } from "@/lib/platform/custom-orders";
 import { customOrderForParticipant, customOrderRequisitionsForPerson } from "@/lib/platform/custom-orders-data";
+import { customStage } from "@/lib/platform/fulfilment-desk-data";
 import { formatOre } from "@/lib/platform/ledger";
 import { requireViewer } from "@/lib/platform/session";
 
@@ -21,6 +22,7 @@ const labels: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined by staff",
   offer_declined: "Quote declined",
+  cancelled: "Cancelled and refunded",
   ordered: "Ordered from a supplier",
   shipped: "Shipped",
   delivered: "Delivered",
@@ -36,11 +38,14 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
   const order = await customOrderForParticipant(viewer.id, id);
   if (!order) notFound();
   const enabled = customOrdersEnabled();
+  const stage = customStage({ ...order, claimedById: null });
+  const statusKey = stage && stage !== "placed" ? stage : order.status;
   const quote = order.currentQuote;
   const available = quote?.requisitionEligible ? await customOrderRequisitionsForPerson(viewer.id) : null;
   const canUseRequisition = Boolean(quote?.requisitionEligible && available && quote.tracks.some((track) => (available[track as keyof typeof available] ?? 0) > 0));
   const changesNote = [...order.events].reverse().find((event) => event.toStatus === "changes_requested")?.note;
   const declinedNote = [...order.events].reverse().find((event) => event.toStatus === "declined")?.note;
+  const cancelledNote = [...order.events].reverse().find((event) => event.toStatus === "cancelled")?.note;
 
   return (
     <div className="pf-co-page">
@@ -60,7 +65,7 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
         <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-request-heading">
           <div className="pf-co-record-head">
             <h2 id="custom-order-request-heading" className="pf-z-heading">{order.itemName ?? "Request details removed"}</h2>
-            <span className="pf-co-status">{labels[order.status] ?? "Request status"}</span>
+            <span className="pf-co-status">{labels[statusKey] ?? "Request status"}</span>
           </div>
           <dl className="pf-co-dl">
             <div><dt>Supplier</dt><dd>{order.supplierUrl ? <a href={order.supplierUrl} target="_blank" rel="noopener noreferrer">Open supplier link</a> : "Removed"}</dd></div>
@@ -78,12 +83,21 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
             <CustomOrderRequestForm orderId={order.id} values={order} />
           </>
         ) : null}
+        {order.status === "cancelled" ? (
+          <Callout tone="warning" title="This order was cancelled">
+            Your Ore and any Requisition went back to you.{cancelledNote ? ` Reason: ${cancelledNote}` : ""}
+          </Callout>
+        ) : null}
         {order.status === "declined" && declinedNote ? <Callout tone="warning" title="Staff declined this request">{declinedNote}</Callout> : null}
 
         {quote ? (
           <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-quote-heading">
             <h2 id="custom-order-quote-heading" className="pf-z-heading">Quote version {quote.version}</h2>
-            <Callout title="Provisional quote">The working discount rules are still provisional. If you accept, the debit uses the total shown here.</Callout>
+            {order.status === "declined" ? (
+              <p>Staff declined the request, so this quote can no longer be accepted. No Ore was charged.</p>
+            ) : (
+              <Callout title="Provisional quote">The working discount rules are still provisional. If you accept, the debit uses the total shown here.</Callout>
+            )}
             {order.quotes.length > 1 ? <p>This is the current quote. Earlier versions remain in the history below.</p> : null}
             <div className="pf-co-quote">
               <dl className="pf-co-dl">

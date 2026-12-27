@@ -155,17 +155,13 @@ export const GUIDELINE_PAGES: GuidelinePage[] = [
     ),
   },
   {
-    title: "Hardware and Research Mode",
+    title: "Hardware",
     body: (
       <div className="space-y-3 text-sm leading-relaxed">
         <p>
           <strong>Hardware.</strong> Review Lapse recordings alongside Hackatime time and read them against the bill of materials. Recordings
           from linked projects appear automatically; a journal link is a fallback. The parts list needs quantities and sources, and the design files must be in the public source. There is no per-project funding to check:
           LOADOUT does not fund individual builds.
-        </p>
-        <p>
-          <strong>Research Mode</strong> is a modifier, not a track. Expect a question, a method, measurements and a public write-up. It does
-          not lower the shipping requirement and it earns no extra XP.
         </p>
       </div>
     ),

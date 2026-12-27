@@ -1071,6 +1071,11 @@
   text-align: center;
 }
 
+/* Inside a card an empty list is one short note, not a screenful. */
+.hc-card .hc-empty {
+  padding-block: var(--s-6);
+}
+
 .hc-empty-icon {
   display: inline-flex;
   align-items: center;
@@ -2448,13 +2453,21 @@ html[data-density="compact"] .rv-page {
   white-space: pre;
 }
 
+/* Added lines are green and removed lines red. The + and - stay, so colour is never the only sign. */
+.rv-add {
+  color: var(--st-ok);
+}
+
+.rv-del {
+  color: var(--st-err);
+}
+
 .hc-diff-file pre span[data-kind="add"] {
-  background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.12));
+  background: var(--st-ok-soft);
 }
 
 .hc-diff-file pre span[data-kind="del"] {
-  color: var(--secondary);
-  background: repeating-linear-gradient(135deg, light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.12)) 0 2px, transparent 2px 6px);
+  background: var(--st-err-soft);
 }
 
 .hc-diff-file pre span[data-kind="hunk"] {
@@ -2497,7 +2510,7 @@ html[data-density="compact"] .rv-page {
   border-radius: var(--r-control);
   box-shadow: var(--shadow-floating);
   pointer-events: none;
-  animation: hc-tooltip-in 0.12s ease-out;
+  animation: hc-tooltip-in var(--t-leave) var(--ease);
 }
 
 .hc-tooltip[data-below] {
@@ -2589,6 +2602,26 @@ html[data-density="compact"] .rv-page {
   margin: 0;
 }
 
+/* The LOADOUT checks section: its parts run edge to edge, ruled off from each other like the rest of the sheet. */
+.rv-desk-folds > .rv-checks > .hc-details-body {
+  padding: 0;
+}
+
+.rv-checks > .hc-details-body > .hc-card {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--s-4) 20px 20px;
+}
+
+.rv-checks > .hc-details-body > form {
+  padding: var(--s-3) 20px;
+}
+
+.rv-checks > .hc-details-body > * {
+  border-top: 1px solid var(--border);
+}
+
 .rv-desk-sheet > * + * {
   background-image: linear-gradient(var(--border), var(--border));
   background-repeat: no-repeat;
@@ -2634,50 +2667,77 @@ html[data-density="compact"] .rv-page {
   background-image: none;
 }
 
-.rv-desk-links {
+.rv-desk-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) 20px;
+}
+
+.rv-desk-intro > :first-child {
+  flex: 1 1 28rem;
+  overflow-wrap: anywhere;
+}
+
+.rv-desk-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--s-4);
+  padding: var(--s-3) 20px var(--s-4);
+  overflow-wrap: anywhere;
+}
+
+.rv-clamp {
+  max-height: 4lh;
+  overflow: hidden;
+}
+
+.rv-clamp[data-long] {
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.rv-clamp[data-open] {
+  max-height: none;
+}
+
+.rv-desk-folds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  align-items: start;
+}
+
+.rv-desk-folds > [open] {
+  grid-column: 1 / -1;
+}
+
+.rv-desk-folds > .hc-details {
+  background-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.rv-desk-folds > .hc-details > summary {
+  min-height: 48px;
   padding: var(--s-3) 20px;
+  border-radius: 0;
+}
+
+.rv-desk-folds > .hc-details > summary:hover {
+  background-color: var(--surface-hover);
+}
+
+.rv-desk-folds > .hc-details > .hc-details-body {
+  padding: 0 20px 20px;
 }
 
 .rv-desk-image {
   display: block;
   width: 100%;
-  max-height: 24rem;
+  max-height: 12rem;
   object-fit: contain;
   background: var(--sunken);
-}
-
-/* The "How this pass works" note: a small link that opens a short paragraph, not a box of its own. */
-.rv-howto {
-  margin-top: var(--s-1);
-}
-
-.rv-howto > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-  font-size: var(--t-callout);
-  font-weight: var(--w-medium);
-  list-style: none;
-  cursor: pointer;
-}
-
-.rv-howto > summary::-webkit-details-marker {
-  display: none;
-}
-
-.rv-howto > summary::before {
-  content: none;
-  display: none;
-}
-
-.rv-howto > summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.rv-howto[open] > summary {
-  margin-bottom: var(--s-2);
 }
 
 @media (min-width: 1024px) {
@@ -2695,7 +2755,9 @@ html[data-density="compact"] .rv-page {
     top: 0;
     box-shadow:
       inset 0 0 0 1px var(--border),
-      0 0 0 var(--s-4) var(--surface);
+      /* Reaches up exactly the panel's padding and gap, so it hides what scrolls under without painting over the warning above, and
+         nothing below: a wider ring hid the top of the open panel. */
+      0 calc(-0.5 * var(--s-3)) 0 calc(0.5 * var(--s-3)) var(--surface);
   }
 
   .rv-desk-panel .hc-card {
@@ -2789,7 +2851,7 @@ html[data-density="compact"] .rv-page {
   content: "›";
   width: 10px;
   color: var(--muted);
-  transition: transform 0.1s ease;
+  transition: transform var(--t-quick) var(--ease);
 }
 
 .hc-diff-file[open] > summary::before {
@@ -2919,12 +2981,12 @@ html[data-density="compact"] .rv-page {
     opacity: 1;
     transform: none;
     transition:
-      opacity 0.18s var(--ease-slide),
-      transform 0.18s var(--ease-slide);
+      opacity var(--t-enter) var(--ease),
+      transform var(--t-enter) var(--ease);
   }
   html:not([data-motion-paused="true"]) .hc-dialog[open]::backdrop {
     opacity: 1;
-    transition: opacity 0.18s ease;
+    transition: opacity var(--t-enter) ease;
   }
   @starting-style {
     html:not([data-motion-paused="true"]) .hc-dialog[open] {
@@ -2942,24 +3004,24 @@ html[data-density="compact"] .rv-page {
       transform: var(--dialog-from, translateY(8px) scale(0.98));
       pointer-events: none;
       transition:
-        opacity 0.13s ease,
-        transform 0.13s ease,
-        overlay 0.13s allow-discrete,
-        display 0.13s allow-discrete;
+        opacity var(--t-leave) ease,
+        transform var(--t-leave) ease,
+        overlay var(--t-leave) allow-discrete,
+        display var(--t-leave) allow-discrete;
     }
     html:not([data-motion-paused="true"]) .hc-dialog[open] {
       transition:
-        opacity 0.18s var(--ease-slide),
-        transform 0.18s var(--ease-slide),
-        overlay 0.18s allow-discrete,
-        display 0.18s allow-discrete;
+        opacity var(--t-enter) var(--ease),
+        transform var(--t-enter) var(--ease),
+        overlay var(--t-enter) allow-discrete,
+        display var(--t-enter) allow-discrete;
     }
     html:not([data-motion-paused="true"]) .hc-dialog:not([open])::backdrop {
       opacity: 0;
       transition:
-        opacity 0.13s ease,
-        overlay 0.13s allow-discrete,
-        display 0.13s allow-discrete;
+        opacity var(--t-leave) ease,
+        overlay var(--t-leave) allow-discrete,
+        display var(--t-leave) allow-discrete;
     }
   }
   @supports selector(::details-content) {
@@ -2967,25 +3029,116 @@ html[data-density="compact"] .rv-page {
       opacity: 0;
       translate: 0 -4px;
       transition:
-        opacity 0.13s ease,
-        translate 0.13s ease,
-        content-visibility 0.13s allow-discrete;
+        opacity var(--t-leave) ease,
+        translate var(--t-leave) ease,
+        content-visibility var(--t-leave) allow-discrete;
     }
     html:not([data-motion-paused="true"]) .hc-nav-menu[open]::details-content {
       opacity: 1;
       translate: none;
+      transition-duration: var(--t-enter);
     }
   }
   html:not([data-motion-paused="true"]) :is(.hc-select-menu, .hc-rv-floating) {
     transition:
-      opacity 0.15s var(--ease-slide),
-      translate 0.15s var(--ease-slide);
+      opacity var(--t-enter) var(--ease),
+      translate var(--t-enter) var(--ease);
   }
   @starting-style {
     html:not([data-motion-paused="true"]) :is(.hc-select-menu, .hc-rv-floating) {
       opacity: 0;
       translate: 0 -4px;
     }
+  }
+}
+/* ---- Feedback and content motion (.ulpi/design/staff-builder-motion.md). All of it is opt-in: nothing here applies under reduced
+   motion or the Reduce motion setting. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  /* A page's blocks arrive with a short fade and rise. A block holding a tab strip stays put, so its sliding pill can be followed;
+     its own blocks arrive instead. The zero specificity of :where leaves any block with its own animation alone. */
+  :where(html:not([data-motion-paused="true"]) .rv-main > :not(dialog, .hc-tabs, :has(.hc-tabs))),
+  :where(html:not([data-motion-paused="true"]) .rv-main > :has(.hc-tabs) > :not(dialog, .hc-tabs, :has(.hc-tabs))) {
+    animation: rv-enter var(--t-enter) var(--ease) backwards;
+  }
+
+  /* Dropdowns and notes that appear under their button. */
+  html:not([data-motion-paused="true"]) :is(.fd-menu[open] > .fd-menu-panel, .rv-info-panel) {
+    animation: rv-drop-in var(--t-enter) var(--ease) backwards;
+  }
+
+  /* Hover and press. */
+  html:not([data-motion-paused="true"]) :is(.hc-details, .fd-menu, .fd-fold) > summary {
+    transition:
+      background-color var(--t-quick) ease,
+      transform var(--t-press) var(--ease);
+  }
+  html:not([data-motion-paused="true"]) .fd-menu > summary:active {
+    transform: scale(0.98);
+  }
+  html:not([data-motion-paused="true"]) .hc-tab {
+    transition:
+      background-color var(--t-quick) ease,
+      color var(--t-quick) ease,
+      transform var(--t-press) var(--ease);
+  }
+  html:not([data-motion-paused="true"]) .hc-tab:active {
+    transform: scale(0.97);
+  }
+  html:not([data-motion-paused="true"]) .hc-details > summary::before {
+    transition: transform var(--t-fold) var(--ease);
+  }
+
+  /* Disclosures open and close to their own height. Browsers that cannot animate to an automatic height switch at once. The
+     content is clipped only while it moves, so a dropdown inside an open one is not cut off. */
+  @supports (interpolate-size: allow-keywords) and selector(::details-content) {
+    html:not([data-motion-paused="true"]) :is(.hc-details, .fd-fold) {
+      interpolate-size: allow-keywords;
+    }
+    html:not([data-motion-paused="true"]) :is(.hc-details, .fd-fold)::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size var(--t-fold) var(--ease),
+        opacity var(--t-fold) var(--ease),
+        content-visibility var(--t-fold) allow-discrete;
+    }
+    html:not([data-motion-paused="true"]) :is(.hc-details, .fd-fold)[open]::details-content {
+      block-size: auto;
+      overflow: visible;
+      opacity: 1;
+      transition:
+        block-size var(--t-fold) var(--ease),
+        opacity var(--t-fold) var(--ease),
+        overflow 0s linear var(--t-fold) allow-discrete,
+        content-visibility var(--t-fold) allow-discrete;
+    }
+  }
+}
+@media (hover: hover) {
+  .hc-details > summary:hover,
+  .fd-fold > summary:hover {
+    background: var(--surface-hover);
+  }
+  /* These sit flush with their panel's text, so a tint would have no room around the words. */
+  :is(.fd-secondary, .fd-other) .hc-details > summary:hover {
+    background: transparent;
+    color: var(--accent);
+  }
+}
+.fd-fold > summary {
+  border-radius: var(--r-control);
+}
+@keyframes rv-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes rv-drop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

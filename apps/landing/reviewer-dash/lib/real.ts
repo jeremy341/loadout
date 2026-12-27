@@ -14,6 +14,7 @@
 //
 // Sample ships are shown outside production, or when LOADOUT_REVIEWER_SAMPLES=1 explicitly opts them into production.
 
+import { CLAIM_MAX_MINUTES } from "@/lib/platform/review-rules";
 import { cache } from "react";
 import { isRealReviewId, REAL_REVIEW_ID_BASE, reviewerSamplesOn } from "./reviewerSamples";
 import { assignmentView, listAuditProjects, listDeskPeople, listDeskShips, listShipAudits, loadDeskJournals, type DeskListShip, type DeskShip, type ShipAudit } from "@/lib/platform/review-data";
@@ -90,6 +91,8 @@ export function projectRow(
   const proposedBan = second && !!ship.proposedBanBy;
   const status = reviewStatusOf(ship.status);
   const claimTouch = ship.facts.claimHeartbeatAt ?? ship.facts.claimedAt;
+  // Past its hard limit a claim holds nothing, however fresh its last heartbeat (review-rules.ts claimState).
+  const claimant = ship.facts.claimedAt && Date.now() - ship.facts.claimedAt.getTime() >= CLAIM_MAX_MINUTES * 60_000 ? null : ship.facts.claimedBy;
   const view = assignmentView(ship, new Date());
   const reshipped = ship.reshippedAt ?? ship.submittedAt;
   return {
@@ -108,11 +111,11 @@ export function projectRow(
     review_note: ship.reviewNote ?? "",
     review_note_by: "",
     approved_hours: ship.status === "approved" ? ship.approvedMinutes / 60 : null,
-    prior_approved_hours: ship.isUpdate && ship.status !== "approved" ? ship.approvedMinutes / 60 : 0,
+    // Hours approved before are never paid again, however the project came back: the server counts them on every verdict.
+    prior_approved_hours: ship.status !== "approved" ? ship.approvedMinutes / 60 : 0,
     image_url: "",
     level: 1,
     track: ship.track,
-    research_mode: ship.researchMode,
     ai_use_categories: ship.aiUseCategories,
     ai_estimated_percent: ship.aiEstimatedPercent,
     ai_generated_description: ship.aiGeneratedDescription,
@@ -155,12 +158,13 @@ export function projectRow(
     ban_by: "",
     // Not carried in the desk rows: the ship page reads the link on its own (app/_components/JournalShareLink.tsx).
     journal_share_token: null,
-    reviewing_by: ship.facts.claimedBy ? handleOf(ship.facts.claimedBy) : "",
+    reviewing_by: claimant ? handleOf(claimant) : "",
     reviewing_at: iso(claimTouch),
     first_pass_by: labelFor(proposedBan ? ship.proposedBanBy : ship.firstPassBy),
     first_pass_at: iso(ship.firstPassAt),
     first_pass_note: ship.firstPassNote ?? "",
     first_pass_hours: ship.firstPassMinutes != null ? ship.firstPassMinutes / 60 : null,
+    first_pass_ai_hours: ship.firstPassAiMinutes != null ? ship.firstPassAiMinutes / 60 : null,
     first_pass_verdict: proposedBan ? "banned" : ship.firstPassBy ? "approved" : null,
     second_pass_by: labelFor(ship.triageBy),
     second_pass_at: iso(ship.triageAt),
@@ -291,6 +295,7 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
     lapse_verified: entry.lapseVerified,
     // While the ship is under review again, an entry approved before belongs to an earlier ship.
     earlier_ship: entry.status === "approved" && ship.status !== "approved",
+    tracked: entry.tracked,
   };
 }
 
@@ -299,6 +304,8 @@ export function journalRow(ship: Pick<DeskShip, "seq" | "status">, entry: DeskSh
 // The rows that are history: verdicts and the moves that undo one. Claims and heartbeats are not read.
 export const HISTORY_ACTIONS = ["review.verdict", "review.ban", "review.sendback", "review.unship", "review.ban_lift", "review.correction", "review.revert"] as const;
 const NOTE_ACTION = "review.note";
+// An edit is its own row, so what a note said before stays on record. The newest edit by the note's writer is what shows.
+const NOTE_EDIT_ACTION = "review.note_edit";
 // Rows whose verdict is the action itself (older unship rows carry none).
 const ACTION_VERDICT: Record<string, string> = { "review.unship": "unshipped", "review.ban_lift": "ban_lifted", "review.correction": "hours_corrected", "review.revert": "reverted" };
 const VERDICTS = new Set(["first_pass_approved", "approved", "needs_changes", "first_pass_banned", "banned", "ban_overturned", "sent_back", "unshipped", "ban_lifted", "hours_corrected", "reverted"]);
@@ -309,8 +316,9 @@ const verdictOfRow = (row: ShipAudit): string => ACTION_VERDICT[row.action] ?? S
 // A correction's note says what changed: its hours are not in approved_hours, so no total counts them a second time.
 function correctionNote(row: ShipAudit): string {
   const hours = (minutes: unknown): string => `${Math.round((Number(minutes) / 60) * 100) / 100}h`;
-  const { journalSeq, keptMinutesBefore, keptMinutesAfter, approvedMinutes } = row.after;
-  const entry = typeof journalSeq === "number" ? `Entry ${journalSeq}: ${hours(keptMinutesBefore)} to ${hours(keptMinutesAfter)}. ` : "";
+  const { keptMinutesBefore, keptMinutesAfter, approvedMinutes } = row.after;
+  // One person's hours before and after. Older rows were per journal entry and read the same way.
+  const entry = typeof keptMinutesBefore === "number" ? `One person's hours: ${hours(keptMinutesBefore)} to ${hours(keptMinutesAfter)}. ` : "";
   const total = typeof approvedMinutes === "number" ? `Approved total is now ${hours(approvedMinutes)}. ` : "";
   return `${entry}${total}${row.reason}`;
 }
@@ -320,6 +328,13 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
   const people = await staffPeople([...rows.map((row) => row.actorId), ...[...projects.values()].map((project) => project.ownerId)]);
   const audits: ReviewAuditRow[] = [];
   const notes: ProjectNoteRow[] = [];
+  const edits = new Map<string, ShipAudit>();
+  for (const row of rows) {
+    if (row.action !== NOTE_EDIT_ACTION) continue;
+    const key = `${String(row.after.noteId ?? "")}:${row.actorId}`;
+    const held = edits.get(key);
+    if (!held || held.createdAt < row.createdAt) edits.set(key, row);
+  }
   rows.forEach((row, index) => {
     const project = projects.get(row.projectId);
     if (!project) return;
@@ -328,7 +343,8 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
     const after = row.after;
     if (row.action === NOTE_ACTION) {
       const file = typeof after.image === "string" ? after.image.split("/").pop() : "";
-      notes.push({ id: 200_000 + index, project_id: project.seq, author: label, body: String(after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString() });
+      const edited = edits.get(`${row.id}:${row.actorId}`);
+      notes.push({ id: 200_000 + index, project_id: project.seq, author: label, body: String(edited?.after.body ?? after.body ?? row.reason), image_url: file ? `/api/projects/${project.seq}/note-images/${file}` : null, created_at: row.createdAt.toISOString(), author_id: row.actorId, note_key: row.id, edited_at: edited?.createdAt.toISOString() ?? null });
       return;
     }
     const verdict = verdictOfRow(row);
@@ -344,8 +360,10 @@ async function auditRowsFrom(rows: readonly ShipAudit[]): Promise<{ audits: Revi
       verdict,
       note: verdict === "hours_corrected" ? correctionNote(row) : row.reason,
       audit_note: String(after.auditNote ?? ""),
+      person_ai_minutes: after.personAiMinutes && typeof after.personAiMinutes === "object" ? (after.personAiMinutes as Record<string, number>) : undefined,
       claimed_hours: typeof after.claimedMinutes === "number" ? after.claimedMinutes / 60 : null,
-      approved_hours: verdict === "approved" || verdict === "first_pass_approved" ? (approvedMinutes ?? 0) / 60 : null,
+      approved_hours: verdict === "approved" || verdict === "first_pass_approved" || verdict === "ban_overturned" ? (approvedMinutes ?? 0) / 60 : null,
+      prior_hours: typeof after.priorApprovedMinutes === "number" ? after.priorApprovedMinutes / 60 : 0,
       repo_opened: after.repoOpened === true,
       demo_opened: after.demoOpened === true,
       repo_seconds: Number(after.repoSeconds) || 0,
@@ -368,7 +386,7 @@ export const loadAudits = cache(async () => auditRowsFrom(await listShipAudits({
 export const loadProjectAudits = cache(async (seq: number): Promise<{ audits: ReviewAuditRow[]; notes: ProjectNoteRow[] }> => {
   const ship = (await loadReal()).shipFor(seq);
   if (!ship) return { audits: [], notes: [] };
-  return auditRowsFrom(await listShipAudits({ projectId: ship.id, actions: [...HISTORY_ACTIONS, NOTE_ACTION] }));
+  return auditRowsFrom(await listShipAudits({ projectId: ship.id, actions: [...HISTORY_ACTIONS, NOTE_ACTION, NOTE_EDIT_ACTION] }));
 });
 
 // The verdicts the figures count: a first pass whose pay was taken back is left out, as the ending score leaves it out.

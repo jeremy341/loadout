@@ -27,13 +27,15 @@ export default async function ProjectsPage({ searchParams }: Readonly<{ searchPa
   });
   const { items, paging } = gridItems(all, page);
   // The uploaded covers of the projects on this page, newest first: the first one found for a project is the one it shows.
-  const covers = await db().journalMedia.findMany({
-    where: { projectId: { in: items.flatMap((item) => (item.kind === "project" ? [item.project.id] : [])) }, kind: "cover", deletedAt: null },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, projectId: true, width: true, height: true },
-  });
-  const invites = await listInvitesFor(viewer.id);
-  const joined = await listCollaborationsFor(viewer.id);
+  const [covers, invites, joined] = await Promise.all([
+    db().journalMedia.findMany({
+      where: { projectId: { in: items.flatMap((item) => (item.kind === "project" ? [item.project.id] : [])) }, kind: "cover", deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, projectId: true, width: true, height: true },
+    }),
+    listInvitesFor(viewer.id),
+    listCollaborationsFor(viewer.id),
+  ]);
 
   return (
     <>

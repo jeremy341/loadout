@@ -22,6 +22,7 @@ import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { db } from "../db";
 import { PARKED_STATUS } from "../review";
 import { kindOfTrack } from "../review-decisions";
+import { tellOwnersLowScore } from "./fraud-alerts";
 import { robertConfig, type Env, type RobertConfig } from "./config";
 import { latestPerKind, recordCheck, type CheckStore } from "./checks";
 import { fetchScoredProjects, robertExternalId, submitProject, type FetchImpl, type RobertDeps, type RobertProject } from "./robert";
@@ -257,7 +258,9 @@ async function pollPending(run: SyncRun): Promise<void> {
   const byExternalId = new Map(scored.filter((p) => p.externalId).map((p) => [p.externalId as string, p]));
   for (const row of pending) {
     const check = scoredCheck(row, byExternalId);
-    if (check && (await record(run, check))) run.summary.scored += 1;
+    if (!check || !(await record(run, check))) continue;
+    run.summary.scored += 1;
+    if (check.status === "flagged") await tellOwnersLowScore({ projectId: row.projectId, score: check.score ?? 0, externalId: detailOf(row.detail).externalId ?? row.projectId });
   }
 }
 

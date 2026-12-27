@@ -5,6 +5,7 @@
 // writes to the database (see "Real ships" below). A sample ship (a development fixture) is kept in the in-memory sample store
 // (reviewer-dash/lib/sample/store.ts), which is empty again when the server restarts. No Slack, Airtable, Pixo or other service
 // is called.
+import { saveDraftForShip } from "@/lib/platform/review-draft";
 import { loadDeskShip } from "@/lib/platform/review-data";
 import { deadlineExtended, guidelinesSkipped, payoutRemoved } from "@/lib/platform/notices";
 import { ownerEmails } from "@/lib/platform/session";
@@ -35,6 +36,7 @@ import { safeRedirectPath } from "../lib/safeUrl";
 import type { FormState } from "@/lib/platform/actions";
 import {
   addReviewNote,
+  editReviewNote,
   claimShip,
   decideJournal,
   heartbeat,
@@ -53,7 +55,8 @@ import { isRealId, labelOf } from "../lib/real";
 import { changeShareLink, type ShareChange } from "@/lib/platform/journal-share-data";
 import { canReadReviewEvidence } from "../lib/reviewAccess";
 import { db } from "@/lib/platform/db";
-import { loadFileTime, loadInsights, type Detail, type Insights } from "@/lib/platform/hackatime/review-evidence";
+import { frozenAt } from "@/lib/platform/hackatime/freeze";
+import { loadFileTime, loadInsights, loadSessions, type Detail, type Insights, type SessionCounts } from "@/lib/platform/hackatime/review-evidence";
 import type { FileTimeReport } from "@/lib/platform/hackatime/file-time";
 import { editSubmission, extendSubmission, grantSelfReview, removeShipPayout, revokeSelfReview, setFlagship, setSecondPassCheck } from "@/lib/platform/desk-extras";
 import { canConfirmBan, canReleaseHold, placeHold as placeHoldRule, UPDATE_MIN_HOURS, updateMinimumMet } from "@/lib/platform/review-rules";
@@ -178,7 +181,7 @@ async function hackatimeSubject(projectId: number, personId: string) {
   if (!data || !canReadReviewEvidence(access, data.project)) return null;
   const project = await db().project.findUnique({
     where: { seq: projectId },
-    select: { id: true, ownerId: true, createdAt: true, submittedAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
+    select: { id: true, ownerId: true, createdAt: true, submittedAt: true, status: true, hoursFrozenAt: true, collaborators: { where: { status: "accepted" }, select: { personId: true } } },
   });
   if (!project || (project.ownerId !== personId && !project.collaborators.some((c) => c.personId === personId))) return null;
   return project;
@@ -192,7 +195,13 @@ export async function loadHackatimeInsights(projectId: number, personId: string)
 export async function loadHackatimeFileTime(projectId: number, personId: string): Promise<Detail<FileTimeReport>> {
   const project = await hackatimeSubject(projectId, String(personId));
   if (!project) return { ok: false, message: "Project not found." };
-  return loadFileTime(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date() });
+  return loadFileTime(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date(), until: frozenAt(project) ?? undefined });
+}
+
+export async function loadHackatimeSessions(projectId: number, personId: string): Promise<Detail<SessionCounts>> {
+  const project = await hackatimeSubject(projectId, String(personId));
+  if (!project) return { ok: false, message: "Project not found." };
+  return loadSessions(String(personId), project.id, { from: project.createdAt, to: project.submittedAt ?? new Date(), until: frozenAt(project) ?? undefined });
 }
 
 // ---- Guidelines ----
@@ -486,6 +495,7 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
   fd.set("note", note);
   fd.set("reasonCode", String(formData.get("changeReason") ?? ""));
   fd.set("approvedHours", String(formData.get("approvedHours") ?? ""));
+  fd.set("aiHours", String(formData.get("aiHours") ?? ""));
   fd.set(
     "auditNote",
     buildAuditNote({
@@ -496,9 +506,9 @@ async function reviewReal(access: AdminAccess, projectId: number, verdict: strin
     }),
   );
   for (const key of ["revealName", "notifyOnResubmit", "repoOpened", "demoOpened", "repoSeconds", "demoSeconds", "totalSeconds"]) fd.set(key, String(formData.get(key) ?? ""));
-  // Per-person hours on a team ship (personHours:<person id>); the platform checks each one against that person's entries.
+  // Per-person hours and AI hours on a team ship (personHours:<person id>, personAi:<person id>); the platform checks each one.
   // The owners' review questions (field_<id>); the platform reads only the fields this ship is asked.
-  for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
+  for (const [key, value] of formData.entries()) if ((key.startsWith("personHours:") || key.startsWith("personAi:") || key.startsWith("field_")) && typeof value === "string") fd.set(key, value);
   // Read before the verdict moves it: a second-pass verdict is followed by the next second-pass ship.
   const before = await loadDeskShip({ seq: projectId });
   const from = before?.status === "second-pass" ? "second_review" : "shipped";
@@ -530,6 +540,7 @@ export async function applySubmissionEdits(formData: FormData): Promise<void> {
 }
 
 export async function saveReviewDraft(projectId: number, draft: Record<string, string | number>): Promise<void> {
+  if (isRealId(projectId)) return saveDraftForShip(projectId, draft);
   const access = await requireReviewAction("reviewer");
   if (!Number.isSafeInteger(projectId) || projectId <= 0) return;
   // A real ship keeps no shared draft yet; the form keeps its own copy in the browser.
@@ -637,6 +648,19 @@ export async function dismissShipFlag(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+export async function dismissFinding(projectId: number, key: string, reason: string): Promise<InPlaceResult> {
+  await requireReviewAction("reviewer");
+  if (!isRealId(projectId)) return { error: "Sample data. Nothing was saved." };
+  const fd = new FormData();
+  fd.set("ship", String(projectId));
+  fd.set("key", key);
+  fd.set("reason", reason);
+  const result = await dismissEvidenceFlag(IDLE, fd);
+  if (result.status === "error") return { error: result.message };
+  revalidatePath("/", "layout");
+  return saved();
+}
+
 export async function addProjectNote(formData: FormData): Promise<InPlaceResult> {
   const access = await requireReviewAction("reviewer");
   const projectId = Number(formData.get("projectId") ?? 0);
@@ -653,7 +677,30 @@ export async function addProjectNote(formData: FormData): Promise<InPlaceResult>
   }
   const { message } = await authorizeRefusal(access, projectId);
   if (message) return { error: message };
-  store.notes.unshift({ id: nextSampleId(), project_id: projectId, author: nameOf(access), body, image_url: null, created_at: new Date().toISOString() });
+  const id = nextSampleId();
+  store.notes.unshift({ id, project_id: projectId, author: nameOf(access), body, image_url: null, created_at: new Date().toISOString(), author_id: access.session.personId, note_key: String(id) });
+  return saved();
+}
+
+export async function editProjectNote(formData: FormData): Promise<InPlaceResult> {
+  const access = await requireReviewAction("reviewer");
+  const projectId = Number(formData.get("projectId") ?? 0);
+  const noteKey = String(formData.get("note") ?? "");
+  const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
+  if (!projectId || !noteKey || !body) return { error: "Write the note first." };
+  if (isRealId(projectId)) {
+    const fd = new FormData();
+    fd.set("ship", String(projectId));
+    fd.set("note", noteKey);
+    fd.set("body", body);
+    const result = await editReviewNote(IDLE, fd);
+    return result.status === "error" ? { error: result.message } : saved();
+  }
+  const { message } = await authorizeRefusal(access, projectId);
+  if (message) return { error: message };
+  const note = store.notes.find((n) => n.note_key === noteKey && n.project_id === projectId && n.author_id === access.session.personId);
+  if (!note) return { error: "You can only edit your own notes." };
+  Object.assign(note, { body, edited_at: new Date().toISOString() });
   return saved();
 }
 
@@ -743,7 +790,7 @@ async function selfReviewChange(formData: FormData, action: (prev: FormState, fd
   await requirePage("owner");
   const result = await action(IDLE, formData);
   revalidatePath("/", "layout");
-  redirect(withNotice("/admins", result.status === "error" ? "error" : "ok", result.status === "idle" ? "Saved." : result.message));
+  redirect(withNotice("/admins?tab=self-review", result.status === "error" ? "error" : "ok", result.status === "idle" ? "Saved." : result.message));
 }
 
 export async function addSelfReviewException(formData: FormData): Promise<void> {
@@ -872,7 +919,7 @@ export async function sendBackToFirstPass(formData: FormData): Promise<void> {
 }
 
 // A parked software ship moves to Spot check with no fraud score. Real ships only; the platform action checks the switch, the
-// person and the ship again.
+// person, the ship and the owner's reason again.
 export async function continueWithoutFraudScore(formData: FormData): Promise<void> {
   const access = await requireReviewAction("reviewer");
   await requireGuidelinesAck(access);

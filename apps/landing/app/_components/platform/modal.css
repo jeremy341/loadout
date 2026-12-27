@@ -56,8 +56,8 @@
 }
 /* The panel fades in and rises 8px; the page behind stays still. Nothing moves under reduced motion (platform.css). */
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .pf-modal[open] { animation: pf-modal-in 180ms var(--pf-ease); }
-  html:not([data-motion-paused="true"]) .pf .pf-modal[open]::backdrop { animation: pf-modal-fade 180ms var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-modal[open] { animation: pf-modal-in var(--pf-dur) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-modal[open]::backdrop { animation: pf-modal-fade var(--pf-dur) var(--pf-ease); }
 }
 @keyframes pf-modal-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pf-modal-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -80,7 +80,7 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-mo
 /* The way out, where the browser can hold the top layer for it (elsewhere the modal closes at once). */
 @supports (overlay: auto) {
   @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion-paused="true"]) .pf .pf-modal:not([open]) { opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 130ms ease, transform 130ms ease, overlay 130ms allow-discrete, display 130ms allow-discrete; }
-    html:not([data-motion-paused="true"]) .pf .pf-modal:not([open])::backdrop { opacity: 0; transition: opacity 130ms ease, overlay 130ms allow-discrete, display 130ms allow-discrete; }
+    html:not([data-motion-paused="true"]) .pf .pf-modal:not([open]) { opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity var(--pf-dur-leave) ease, transform var(--pf-dur-leave) ease, overlay var(--pf-dur-leave) allow-discrete, display var(--pf-dur-leave) allow-discrete; }
+    html:not([data-motion-paused="true"]) .pf .pf-modal:not([open])::backdrop { opacity: 0; transition: opacity var(--pf-dur-leave) ease, overlay var(--pf-dur-leave) allow-discrete, display var(--pf-dur-leave) allow-discrete; }
   }
 }

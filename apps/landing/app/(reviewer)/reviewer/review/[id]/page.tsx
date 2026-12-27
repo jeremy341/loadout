@@ -4,15 +4,17 @@ import { precheckView, type PrecheckView } from "@/reviewer-dash/lib/precheck";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
+import { draftForShip } from "@/lib/platform/review-draft";
 import { decryptPII } from "@/lib/platform/pii-crypto";
-import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes } from "@/reviewer-dash/lib/reviewAccess";
+import { builderDetailsView, builderNameFor, canSeeBuilderPII, viewerIsOnProject, withoutReviewerNotes, slackIdFromActorName } from "@/reviewer-dash/lib/reviewAccess";
+import { PASSED_ON_HREF, shipVisibility } from "@/reviewer-dash/lib/shipVisibility";
 import {
   getProject,
   REVIEW_LOCK_MS,
   firstPassAccess,
   turnedNineteenSinceShipping,
   listCollaboratorsForProject,
-  getFirstPassAuditNote,
+  getFirstPassAuditNote, getFirstPassFieldAnswers, getFirstPassPersonAi,
   listProjectNotes,
   nextReviewId,
   reviewQueueIds,
@@ -24,15 +26,18 @@ import { fetchCommits } from "@/reviewer-dash/lib/commits";
 import { attachCommitEvidence } from "@/reviewer-dash/lib/commitEvidence";
 import { fetchBomRows } from "@/reviewer-dash/lib/bom";
 import { fetchHackatimeReportsForProject, fetchLapsesForProject, type HackatimeContributor } from "@/reviewer-dash/lib/hackatime";
+import { hackatimeSummaryText, hackatimeTimeText } from "@/reviewer-dash/lib/hackatimeEvidence";
 import { yswsShipsForReview } from "@/reviewer-dash/lib/ysws";
 import { renderMarkdown } from "@/reviewer-dash/lib/markdown";
-import { computeClaimedHours, hoursAndMinutes, realShipClaim, round1 } from "@/reviewer-dash/lib/hours";
+import { computeClaimedHours, hoursAndMinutes, realShipClaim, round1, timeSplit } from "@/reviewer-dash/lib/hours";
 import { isAllowedImageSrc, isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 import { githubRepoOwnerProfile } from "@/reviewer-dash/lib/githubRepoOwner";
 import { ErasureCallout } from "@/reviewer-dash/app/_components/ErasureNotice";
 import { erasureNotices } from "@/lib/platform/erasure-notice";
 import { ReviewForm } from "@/reviewer-dash/app/_components/ReviewForm";
 import { ReviewClosed } from "@/reviewer-dash/app/_components/ReviewClosed";
+import { lastApprovalAt, newWorkCheck, secondsSince } from "@/reviewer-dash/lib/sinceApproval";
+import { listDeskBirthdays, listDeskPeople } from "@/lib/platform/review-data";
 import { FirstPassCard } from "@/reviewer-dash/app/_components/FirstPassCard";
 import {
   beginReviewClaim,
@@ -46,7 +51,9 @@ import {
   removeReviewerPay,
   extendDeadline,
 } from "@/reviewer-dash/app/actions";
+import { listTeamMacros } from "@/lib/platform/team-macros-data";
 import { isRealId, loadReal } from "@/reviewer-dash/lib/real";
+import { ageExceptionReason } from "@/lib/platform/records-data";
 import { db } from "@/lib/platform/db";
 import { pendingFirstPassPay } from "@/lib/platform/payout-removal";
 import { reviewDetailState } from "@/lib/platform/hackatime/review-evidence";
@@ -56,13 +63,25 @@ import { listReviewFields } from "@/lib/platform/review-fields-data";
 import { approvesWithoutFraudScore } from "@/lib/platform/fraud/config";
 import { noFraudScore } from "@/lib/platform/fraud/no-score";
 import { fieldsForTrack } from "@/lib/platform/review-fields";
+import { ClampText } from "@/reviewer-dash/app/_components/ClampText";
+import { journalPhotos } from "@/reviewer-dash/lib/journalPhotos";
+import type { AiSplit } from "@/reviewer-dash/app/_components/AiSplitNotice";
+import { aiSuggestion, teamAiHours } from "@/reviewer-dash/lib/aiSuggestion";
+import { overlapOf } from "@/reviewer-dash/lib/overlap";
+import { aiFinding, approvedFinding, precheckFindings } from "@/reviewer-dash/lib/noteWording";
+import { latestPerKind } from "@/lib/platform/fraud/checks";
+import { checkDismissals } from "@/lib/platform/fraud/evidence-flags-data";
+import { PERSON_CUT_REASON } from "@/lib/platform/team-credit";
+import { checkAsOf, shipChecksForSeq } from "@/lib/platform/fraud/checks";
+import { doubleDipCheck } from "@/reviewer-dash/lib/doubleDipCheck";
+import { FraudNote } from "@/reviewer-dash/app/_components/FraudNote";
 import { DoubleDipBanner } from "@/reviewer-dash/app/_components/DoubleDipBanner";
-import { FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
+import { ChecksToLookAt, FraudChecksPanel } from "@/reviewer-dash/app/_components/FraudChecksPanel";
 import { ReviewPipelineSteps } from "@/reviewer-dash/app/_components/ReviewPipelineSteps";
 import { SecondPassChecklist } from "@/reviewer-dash/app/_components/SecondPassChecklist";
-import { ORE_PER_HOUR, TRACK_XP_PER_HOUR } from "@/lib/platform/review";
 import type { Track } from "@/lib/platform/progress";
 import { ReviewDetailTabs } from "@/reviewer-dash/app/_components/ReviewDetailTabs";
+import { QueueBackLink } from "../QueueMemory";
 import { ReviewSplit } from "./ReviewSplit";
 import { ReviewShortcuts } from "./ReviewShortcuts";
 import "@/reviewer-dash/app/_ui/review-desk.css";
@@ -151,10 +170,10 @@ function NoteCallout({
   );
 }
 
-// The two sources of logged hours, told apart by pattern as well as colour: Hackatime is solid, journals are stripes on the sunken track.
+// The two parts of logged time, told apart by pattern as well as colour: tracked time is solid, journals are stripes on the sunken track.
 // The legend swatches below use the same fills, and each row also names its source and its hours.
-const HOURS_FILL: Record<"hackatime" | "journals", CSSProperties> = {
-  hackatime: { background: "var(--chart-1)" },
+const HOURS_FILL: Record<"tracked" | "journals", CSSProperties> = {
+  tracked: { background: "var(--chart-1)" },
   journals: { background: "repeating-linear-gradient(135deg, var(--chart-2) 0 2px, transparent 2px 5px)", boxShadow: "inset 0 0 0 1px var(--chart-2)" },
 };
 
@@ -185,12 +204,12 @@ export default async function ReviewDetail({
   ]);
   if (!data) notFound();
   const { project: p, journals } = data;
-  // A reviewer restricted to one queue can't open a project from the other.
-  // Treat it the same as a missing project rather than exposing that it exists.
-  if (access.reviewQueues !== "both" && p.kind !== access.reviewQueues) notFound();
-  // Second pass (second pass) belongs to final reviewers, integrity reviewers and owners, and so does a ship parked for its
-  // fraud score. A normal reviewer gets the same "not found" as a missing project, so the first-pass triage notes never reach them.
-  if ((p.status === "second_review" || p.status === "fraud_review") && !access.canFraudReview) notFound();
+  // A reviewer restricted to one queue can't open a project from the other, and a ship in second review or waiting for its
+  // fraud score belongs to final reviewers, integrity reviewers and owners (so the first-pass triage notes never reach anyone
+  // else). Both read the same as a missing project. The first-pass reviewer of such a ship goes back to the queue instead.
+  const visibility = shipVisibility(access, { kind: p.kind, status: p.status, passedByViewer: slackIdFromActorName(p.first_pass_by) === viewer });
+  if (visibility === "missing") notFound();
+  if (visibility === "passed_on") redirect(PASSED_ON_HREF);
   // First pass: a project reserved for another reviewer can't be opened (owners
   // and full_queue reviewers exempt). The queue greys it out, this covers
   // someone typing the URL. See lib/reviewAssignment.ts.
@@ -210,7 +229,9 @@ export default async function ReviewDetail({
   // actions-review.ts). The form is also hidden from an owner set to not review.
   // Matched by Person id and by handle, so it holds for real ships and sample ones alike.
   const isProjectOwner = viewerIsOnProject(access, p, []);
-  const isOwn = isProjectOwner || viewerIsOnProject(access, p, allCollaborators);
+  // Someone who left the team still has their own journal entries here.
+  const wroteJournal = isRealId(p.id) && journals.some((j) => j.user_id === access.session.personId);
+  const isOwn = isProjectOwner || wroteJournal || viewerIsOnProject(access, p, allCollaborators);
   // Other reviewers' words about the builder's own work (past review notes, staff notes, the first reviewer's note) are not shown to
   // the builder or a collaborator; the verdicts themselves still are.
   const reviewAudits = isOwn ? withoutReviewerNotes(data.reviewAudits) : data.reviewAudits;
@@ -221,48 +242,16 @@ export default async function ReviewDetail({
   const heldByMe = isHeld && p.hold_by?.match(/\(([^)]+)\)\s*$/)?.[1] === viewer;
   const shelved = p.archived_at ? "archived" : p.rejected_at ? "rejected" : null;
   const gateShip = { status: p.status, isReal, isHeld, isBanned: !!p.banned_at, isShelved: !!shelved, isOwn, isProposedBan };
-  // An owner can lift the own-ship rule for a named reviewer for a few days (Admins page). It covers the first pass only, on a
-  // real ship; every other action here still treats the ship as their own.
-  const selfReviewing = isOwn && isReal && p.status === "shipped" && access.isReviewer && (await hasSelfReviewGrant(access.session.personId));
-  const ownBlocked = isOwn && !selfReviewing;
   const deskShip = isReal ? (await loadReal()).shipFor(p.id) : null;
-  // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
-  const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
-  const canReview = mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
-  const finalStageVerdict = secondPassStage || isProposedBan;
-  const canBan = mayShowBan(access, finalStageVerdict);
-  const deadline = submissionDeadline();
   const finalReviewer = access.isOwner || access.canSecondPass;
-  // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
-  const firstPassPay =
-    deskShip && (isFinalStage || p.status === "fraud_review") && finalReviewer && !isOwn
-      ? await pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy)
-      : null;
-  const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
   // A software ship that has no fraud score and will get none (lib/platform/fraud/no-score.ts). Said on the desk at every stage
   // after the first pass, and the button shows to the people the action accepts.
   const noScoreComing = approvesWithoutFraudScore();
   const unscored = !!deskShip && ["fraud_review", "second_review", "approved"].includes(p.status) && (await noFraudScore(db(), deskShip));
   const canSkipScore = unscored && noScoreComing && p.status === "fraud_review" && finalReviewer && access.isReviewer && !isOwn;
-  // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
-  // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
-  const unshipNote =
-    unshipRefusal(access, gateShip) === null
-      ? isReal && p.status === "approved"
-        ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
-        : unshipWarning(p.status)
-      : null;
-  const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
+  // At any other time an owner may still move it on, with a reason, from Actions (review-decisions.ts maySkipFraudScore).
+  const ownerSkipsScore = !noScoreComing && deskShip?.kind === "software" && p.status === "fraud_review" && access.isOwner && !isOwn && !isHeld && !shelved;
   const shippedAt = (p as { shipped_at?: string | null }).shipped_at ?? null;
-  const erasure = isReal ? (await erasureNotices([p.id], { viewerId: access.session.personId })).get(p.id) : undefined;
-  // Viewing must never reserve a project; only an explicit POST may claim it.
-  const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
-  const hasActiveClaim = currentClaim === viewer;
-  const claimedByOther = currentClaim && currentClaim !== viewer ? currentClaim : null;
-
-  // So the final reviewer starts from what the first reviewer already wrote instead of a blank form. They can still edit or
-  // overturn any of it.
-  const firstPassAuditNote = isFinalStage && p.first_pass_by ? await getFirstPassAuditNote(projectId) : null;
 
   // ---- Read-only evidence lookups. Hackatime and Lapse come from stored rows; only the YSWS archive may be external.
   const hackatimeSources: HackatimeContributor[] = [
@@ -281,14 +270,70 @@ export default async function ReviewDetail({
         sampleProjectNames: c.hackatime_projects ?? [],
       })),
   ];
-  const hackatimeReportsPromise = fetchHackatimeReportsForProject(p.id, hackatimeSources);
-  const hackatimeReports = await hackatimeReportsPromise;
+  const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
+  // Everyone on a real ship: the current team, and anyone who left it but still has an entry here.
+  const onTeam = new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id)]);
+  const personIds = isReal ? [...new Set([...onTeam, ...journals.map((j) => j.user_id)])] : [];
+  const former = personIds.filter((id) => !onTeam.has(id));
+  // The team table: everyone on the ship, with their age. Real team ships only.
+  const summaryIds = isReal && personIds.length > 1 ? personIds : [];
+
+  // None of these reads depends on another, so they run together.
+  const [realDraft, selfReviewing, firstPassPay, erasure, ageException, hackatimeReports, shipChecks, formerPeople, birthdays, allReviewFields, dismissals, share] = await Promise.all([
+    isReal ? draftForShip(p.id) : undefined,
+    // An owner can lift the own-ship rule for a named reviewer for a few days (Admins page). It covers the first pass only, on a
+    // real ship; every other action here still treats the ship as their own.
+    isOwn && isReal && p.status === "shipped" && access.isReviewer ? hasSelfReviewGrant(access.session.personId) : false,
+    // Pending first-pass pay a final reviewer can still take back while the ship waits for the final pass.
+    deskShip && (isFinalStage || p.status === "fraud_review") && finalReviewer && !isOwn ? pendingFirstPassPay(db(), deskShip.id, deskShip.firstPassBy) : null,
+    isReal ? erasureNotices([p.id], { viewerId: access.session.personId }).then((notices) => notices.get(p.id)) : undefined,
+    // An owner's recorded exception, shown with the age warning. The builder and their team never see it.
+    deskShip && !isOwn && turnedNineteenSinceShipping(p.users?.birthday, shippedAt) ? ageExceptionReason(deskShip.owner.id, deskShip.id) : null,
+    fetchHackatimeReportsForProject(p.id, hackatimeSources),
+    isReal ? shipChecksForSeq(p.id) : { current: [], earlier: [] },
+    former.length > 0 ? listDeskPeople(former) : new Map<string, { displayName: string }>(),
+    summaryIds.length > 0 ? listDeskBirthdays(summaryIds) : new Map<string, Date | null>(),
+    isReal ? listReviewFields() : [],
+    isReal ? checkDismissals(p.id) : ({} as Awaited<ReturnType<typeof checkDismissals>>),
+    // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
+    isReal && !p.banned_at && finalReviewer ? shareState(p.id) : null,
+  ]);
+  const ownBlocked = isOwn && !selfReviewing;
+  // A ban proposal is decided by someone other than the person who made it, unless they are an owner.
+  const ownProposal = isProposedBan && !access.isOwner && deskShip?.proposedBanBy === access.session.personId;
+  // Someone who passed it at first pass leaves the final verdict to another reviewer, unless they are an owner.
+  const ownPass = secondPassStage && !access.isOwner && slackIdFromActorName(p.first_pass_by) === viewer;
+  const canReview = !ownPass && mayShowVerdictForm(access, { ...gateShip, isOwn: ownBlocked, secondPassStage, ownProposal });
+  const finalStageVerdict = secondPassStage || isProposedBan;
+  const canBan = mayShowBan(access, finalStageVerdict);
+  const deadline = submissionDeadline();
+  const canExtend = !!deskShip && !!deadline && access.isOwner && !isOwn && !p.banned_at;
+  // Reviewer-side unship and send back show by the same rules the actions enforce (reviewGates.ts): owners and final reviewers,
+  // never on your own project or while a hold is set, and an owner only for a real ship (mayUnship checks it again there).
+  const unshipNote =
+    unshipRefusal(access, gateShip) === null
+      ? isReal && p.status === "approved"
+        ? "This project is approved. Unshipping sends it back to draft, takes back the Ore it earned and clears the review, so it starts again from the first pass."
+        : unshipWarning(p.status)
+      : null;
+  const canSendBack = sendBackRefusal(access, gateShip) === null && canReview;
+  // Viewing must never reserve a project; only an explicit POST may claim it.
+  const currentClaim = activeReviewClaim(p, Date.now(), REVIEW_LOCK_MS);
+  const hasActiveClaim = currentClaim === viewer;
+  const claimedByOther = currentClaim && currentClaim !== viewer ? currentClaim : null;
+
+  // So the final reviewer starts from what the first reviewer already wrote instead of a blank form. They can still edit or
+  // overturn any of it.
+  const firstPassAuditNote = isFinalStage && p.first_pass_by ? await getFirstPassAuditNote(projectId) : null;
+
   const hackatimeByUser = new Map(hackatimeReports.map((person) => [person.userId, person.report]));
   const hackatimeProjectNames = [...new Set(hackatimeReports.flatMap((person) => person.report.projectNames))];
   const lapsesPromise = fetchLapsesForProject(p.id);
   const commitsPromise = fetchCommits(p.repo_url).then((commits) => attachCommitEvidence(commits, p.id));
   const yswsPromise = yswsShipsForReview(p.users?.slack_id, p.repo_url, p.demo_url);
   const ownerHandlePromise = slackHandle(p.users?.slack_id);
+  // A real ship carries the double-dip check saved when it was submitted; a sample ship carries its note on the row.
+  const dipPromise = isReal ? doubleDipCheck(p.id) : Promise.resolve(undefined);
   // Hardware ships carry a bill of materials; reviewers read its parts alongside the stored Lapse links.
   const bomPromise = p.kind === "hardware" && p.bom_url ? fetchBomRows(p.bom_url) : null;
   const claimHandlePromise = claimedByOther ? slackHandle(claimedByOther) : null;
@@ -308,9 +353,7 @@ export default async function ReviewDetail({
   const rawJournalHours = sumHours(journals, false);
   const hasHackatimeData = hackatimeReports.some((person) => person.report.totalSeconds !== null);
   const hackatimeTotalSeconds = hackatimeReports.reduce((sum, person) => sum + (person.report.totalSeconds ?? 0), 0);
-  const hackatimeHours = hasHackatimeData ? round1(hackatimeTotalSeconds / 3600) : null;
-  const ownerSeconds = hackatimeByUser.get(p.user_id)?.totalSeconds;
-  const ownerHackatimeHours = ownerSeconds == null ? null : round1(ownerSeconds / 3600);
+  const hackatimeSummary = hackatimeSummaryText(hackatimeReports);
   // Evidence hours are display-only; claimed hours and verdict defaults keep their existing inputs.
   // A real ship's claim is the platform's: on an update ship, the earlier ship counts at what was approved for it.
   const realClaim = isReal ? realShipClaim(Number(p.prior_approved_hours) || 0, journals) : null;
@@ -322,11 +365,24 @@ export default async function ReviewDetail({
   // What the screen calls "logged" is what the builder logged, before any cut. What is credited stays `hours`.
   const exactSum = (rows: typeof journals) => rows.reduce((s, j) => s + (Number(j.hours) || 0), 0);
   const loggedHours = computeClaimedHours({ hackatimeSeconds: p.hackatime_seconds, kind: p.kind, ownerUserId: p.user_id, journals, raw: true, exact: true });
-  const htPct = hackatimeHours !== null && loggedHours > 0 ? Math.min(100, Math.round((hackatimeHours / loggedHours) * 100)) : 0;
+  const split = timeSplit({
+    loggedHours,
+    journalHours: exactSum(journals.filter((j) => !j.tracked)),
+    hardware: p.kind === "hardware",
+    hackatimeHours: hasHackatimeData ? hackatimeTotalSeconds / 3600 : null,
+  });
   const payoutHours = hours;
-  const ownerJournalHoursOnly = sumHours(ownerJournals, true);
+  // An update ship is read from the last approval on: tracked time and the AI split count only what is new since.
+  const approvedOn = isReal && Number(p.prior_approved_hours) > 0 ? lastApprovalAt(reviewAudits) : null;
+  const fraudyNow = shipChecks.current.find((row) => row.kind === "fraudy" && row.status !== "error") ?? null;
+  const aiTimeCheck = approvedOn ? newWorkCheck(fraudyNow, await checkAsOf(p.id, "fraudy", new Date(approvedOn))) : fraudyNow;
+  const sinceDate = approvedOn ? new Date(approvedOn).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const trackedSince = (userId: string): number | null => {
+    const report = hackatimeByUser.get(userId);
+    return approvedOn && report && report.totalSeconds !== null ? round1(secondsSince(report.days, approvedOn) / 3600) : null;
+  };
+  const precheckRow = shipChecks.current.find((row) => row.kind === "precheck") ?? null;
 
-  const acceptedCollaborators = allCollaborators.filter((c) => c.status === "accepted");
   const collaboratorHours = acceptedCollaborators.map((c) => {
     const cJournalHours = sumHours(journals.filter((j) => j.user_id === c.user_id), true);
     const cSeconds = hackatimeByUser.get(c.user_id)?.totalSeconds;
@@ -335,31 +391,108 @@ export default async function ReviewDetail({
       id: c.id,
       userId: c.user_id,
       name: builderNameFor(access, c.users, { fallback: c.user_id }),
-      hackatimeHours: cSeconds == null ? null : cSeconds / 3600,
+      hackatime: hackatimeByUser.get(c.user_id),
       journalHours: exactSum(journals.filter((j) => j.user_id === c.user_id)),
       claimedHours: cHackatimeHours !== null && cHackatimeHours > 0 ? cHackatimeHours : cJournalHours,
     };
   });
-  // Per-person deflation on a real team ship: each person's hours on this ship's entries as the journals keep them now.
+  // Per-person hours on a real team ship: everyone with an entry on this ship, a former teammate too, so the boxes add up to it.
+  // hours is what the entries keep now; most also counts back what an earlier box took off.
+  const fresh = journals.filter((j) => !j.earlier_ship);
   const keptOf = (j: (typeof journals)[number]) => Number(j.approved_hours ?? j.hours) || 0;
-  const teamPeople = [{ personId: p.user_id, name: builderNameFor(access, p.users, { fallback: p.user_id }) }, ...collaboratorHours.map((c) => ({ personId: c.userId, name: c.name }))];
-  const teamHours = isReal
-    ? teamPeople
-        .map((person) => ({ ...person, hours: round1(journals.filter((j) => !j.earlier_ship && j.user_id === person.personId).reduce((sum, j) => sum + keptOf(j), 0)) }))
-        .filter((person) => person.hours > 0)
+  const mostOf = (j: (typeof journals)[number]) => (j.deflation_reason === PERSON_CUT_REASON ? Number(j.hours) || 0 : keptOf(j));
+  const hoursOf = (rows: typeof fresh, read: (j: (typeof journals)[number]) => number) => round1(rows.reduce((sum, j) => sum + read(j), 0));
+  const names = new Map<string, string>();
+  for (const userId of personIds) {
+    const mate = allCollaborators.find((c) => c.user_id === userId);
+    const base = userId === p.user_id
+      ? builderNameFor(access, p.users, { fallback: userId })
+      : onTeam.has(userId)
+        ? builderNameFor(access, mate?.users, { fallback: userId })
+        : `${formerPeople.get(userId)?.displayName || "Teammate"} (left the team)`;
+    const taken = [...names.values()].filter((name) => name === base || name.startsWith(`${base} #`)).length;
+    names.set(userId, taken === 0 ? base : `${base} #${taken + 1}`);
+  }
+  const nameOf = (userId: string) => names.get(userId) ?? userId;
+  const teamRows = isReal
+    ? [...new Set([p.user_id, ...acceptedCollaborators.map((c) => c.user_id), ...fresh.map((j) => j.user_id)])]
+        .map((personId) => {
+          const own = fresh.filter((j) => j.user_id === personId);
+          return { personId, name: nameOf(personId), claimed: hoursOf(own, (j) => Number(j.hours) || 0), hours: hoursOf(own, keptOf), most: hoursOf(own, mostOf) };
+        })
+        .filter((person) => person.most > 0)
     : [];
+  const teamAiStart = teamRows.length < 2
+    ? {}
+    : finalStageVerdict
+      ? Object.fromEntries(Object.entries(await getFirstPassPersonAi(projectId)).map(([personId, minutes]) => [personId, round1(minutes / 60)]))
+      : teamAiHours(aiTimeCheck, teamRows);
+  // The check's own figure, shown in an empty AI box. Someone the check did not see has none.
+  const checkAi = teamAiHours(aiTimeCheck, teamRows);
+  const checkedIds = new Set(((aiTimeCheck?.detail as { people?: { personId: string; humanSeconds: number; aiSeconds: number }[] } | null)?.people ?? []).filter((row) => row.humanSeconds + row.aiSeconds > 0).map((row) => row.personId));
+  const teamHours = teamRows.map((person) => ({
+    ...person,
+    aiStart: (teamAiStart as Record<string, number>)[person.personId],
+    aiCheck: !isOwn && checkedIds.has(person.personId) ? (checkAi[person.personId] ?? 0) : undefined,
+  }));
+  const summaryRows = summaryIds.map((personId) => {
+    const born = birthdays.get(personId)?.toISOString().slice(0, 10) ?? "";
+    const age = ageFrom(born);
+    const own = journals.filter((j) => j.user_id === personId);
+    const checked = ((aiTimeCheck?.detail as { people?: { personId: string; humanSeconds: number; aiSeconds: number }[] } | null)?.people ?? []).find((row) => row.personId === personId);
+    const seen = checked ? checked.humanSeconds + checked.aiSeconds : 0;
+    return {
+      personId,
+      name: nameOf(personId),
+      claimed: hoursOf(own.filter((j) => !j.earlier_ship), (j) => Number(j.hours) || 0),
+      earlier: hoursOf(own.filter((j) => j.earlier_ship), (j) => Number(j.hours) || 0),
+      tracked: trackedSince(personId) !== null ? `${trackedSince(personId)}h new` : hackatimeTimeText(hackatimeByUser.get(personId)),
+      ai: isOwn ? undefined : seen > 0 ? `${Math.round((checked!.aiSeconds / seen) * 100)}%` : "not checked",
+      age,
+      ageWarning: age === null || age < 13 || age > 18 || turnedNineteenSinceShipping(born, shippedAt),
+      hours: hoursOf(own.filter((j) => !j.earlier_ship), keptOf),
+    };
+  });
   // The owners' review questions for this ship's track (Review settings, Review fields). Answers go on a real ship's verdict only.
-  const reviewFields = isReal ? fieldsForTrack(await listReviewFields(), p.track ?? null) : [];
+  const reviewFields = isReal ? fieldsForTrack(allReviewFields, p.track ?? null) : [];
+  // The final pass starts from the first reviewer's answers to them.
+  const firstAnswers = finalStageVerdict && reviewFields.length > 0 ? await getFirstPassFieldAnswers(projectId) : {};
   // Legal name for owners/final reviewers only (builderNameFor); a first-pass
   // reviewer sees the Slack handle or display name.
   const ownerNameFor = (handle: string | null) => builderNameFor(access, p.users, { handle, fallback: p.user_id });
   const contributorsFor = (ownerName: string) => [
-    { userId: p.user_id, name: ownerName, hackatimeHours: ownerSeconds == null ? null : ownerSeconds / 3600, journalHours: exactSum(ownerJournals) },
+    { userId: p.user_id, name: ownerName, hackatime: hackatimeByUser.get(p.user_id), journalHours: exactSum(ownerJournals) },
     ...collaboratorHours,
   ];
 
   // first_pass_hours is a Postgres numeric column the driver returns as a
   // string, so it has to go through Number() before any hours math.
+  const suggestion = isProposedBan
+    ? null
+    : aiSuggestion({ check: aiTimeCheck, claimed: payoutHours, prior: Number(p.prior_approved_hours) || 0, people: teamRows.length || 1 });
+  // Hours another approval already covered. Not shown to someone on the project, and not on a ban proposal.
+  const flagged = (kind: string) => (isOwn || isProposedBan ? undefined : latestPerKind(shipChecks.current).find((row) => row.kind === kind && row.status === "flagged"));
+  const dipRow = flagged("double-dip");
+  const aiRow = flagged("fraudy");
+  const overlap = isProposedBan || isOwn || (dipRow && dismissals[`check:${dipRow.id}`]) ? null : overlapOf(await dipPromise);
+  const findings = [
+    ...(dipRow && overlapOf(await dipPromise) ? [approvedFinding(`check:${dipRow.id}`, overlapOf(await dipPromise)!.where)] : []),
+    ...(aiRow ? [aiFinding(`check:${aiRow.id}`)] : []),
+    ...precheckFindings(flagged("precheck")),
+  ].map((finding) => ({ ...finding, dismissed: dismissals[finding.id] }));
+  const splitDetail = aiTimeCheck?.detail as { humanSeconds?: unknown; aiSeconds?: unknown } | null | undefined;
+  // Never shown to someone on the project: the check is the reviewers' evidence.
+  // A team's cut is worked out person by person, from each one's own checked time.
+  const teamAi = teamRows.length > 1 ? teamAiHours(aiTimeCheck, teamRows) : {};
+  const offOf = (aiHours: number) => round1((aiHours * 2) / 3);
+  const teamOff = offOf(Object.values(teamAi).reduce((sum, ai) => sum + ai, 0));
+  const aiSplit: AiSplit | null | undefined = !isReal || isOwn ? undefined : aiTimeCheck
+    ? {
+        humanSeconds: Number(splitDetail?.humanSeconds) || 0,
+        aiSeconds: Number(splitDetail?.aiSeconds) || 0,
+        off: suggestion ? round1(payoutHours - suggestion.hours) : teamOff > 0 ? teamOff : null,
+      }
+    : null;
   const formDefaultHours =
     secondPassStage && p.second_pass_hours != null
       ? Number(p.second_pass_hours)
@@ -456,9 +589,7 @@ export default async function ReviewDetail({
             Live demo
           </ButtonLink>
         </span>
-      ) : (
-        <Badge tone="danger">No demo</Badge>
-      )}
+      ) : null}
     </div>
   );
 
@@ -469,10 +600,14 @@ export default async function ReviewDetail({
       <p className="rv-desk-byline">
         <span>
           by{" "}
-          <TextLink href={`/players/${p.user_id}`} className="font-medium">
-            {ownerName}
-          </TextLink>
-          {handle && handle !== ownerName && (
+          {access.isOwner ? (
+            <TextLink href={`/players/${p.user_id}`} className="font-medium">
+              {ownerName}
+            </TextLink>
+          ) : (
+            <span className="font-medium">{ownerName}</span>
+          )}
+          {handle && handle !== ownerName && handle !== p.user_id && (
             <>
               {" "}
               <span className="hc-muted">
@@ -484,11 +619,10 @@ export default async function ReviewDetail({
         </span>
         <span>Submitted {ago(p.shipped_at)}</span>
         <span>{hoursAndMinutes(loggedHours)} logged</span>
-        {hackatimeProjectNames.length > 0 && (
-          <a href="#hackatime" className="hc-link">
-            Hackatime: {hackatimeProjectNames.join(", ")}
-          </a>
-        )}
+        <a href="#hackatime" className="hc-link">
+          Hackatime: {hackatimeSummary}
+          {hackatimeProjectNames.length > 0 && ` · ${hackatimeProjectNames.join(", ")}`}
+        </a>
         <Mono>#{p.id}</Mono>
       </p>
     );
@@ -497,7 +631,8 @@ export default async function ReviewDetail({
   // The builder's details, the eligibility checklist and, for a team, each contributor's time. One section of the evidence list.
   const ownerDetails = (ownerName: string) => {
     const contributors = contributorsFor(ownerName);
-    const team = acceptedCollaborators.length > 0;
+    // A real team ship lists its people on the Team tab below.
+    const team = acceptedCollaborators.length > 0 && summaryRows.length === 0;
     return (
       <Details
         open={team}
@@ -508,14 +643,14 @@ export default async function ReviewDetail({
           </>
         }
       >
-        {team && (
+        {team && summaryRows.length === 0 && (
           <div className="mb-4">
             <p className="hc-eyebrow mb-2">Time by contributor</p>
             <DescriptionList
               items={contributors.map((c) => [
                 c.name,
                 <Mono key={c.userId}>
-                  {c.hackatimeHours === null ? "No Hackatime data" : `${hoursAndMinutes(c.hackatimeHours)} Hackatime`} · {hoursAndMinutes(c.journalHours)} journals
+                  Hackatime: {hackatimeTimeText(c.hackatime)} · {hoursAndMinutes(c.journalHours)} journals
                 </Mono>,
               ])}
             />
@@ -564,7 +699,7 @@ export default async function ReviewDetail({
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="hc-heading text-sm">Flagship award</p>
+            <p className="hc-heading text-sm">Flagship <span className="hc-muted">opens Custom Orders</span></p>
             {p.is_peak ? <Badge tone="yellow">Active</Badge> : <Badge>Not nominated</Badge>}
           </div>
           <form action={toggleProjectPeak}>
@@ -581,9 +716,7 @@ export default async function ReviewDetail({
           </form>
         </div>
       </div>
-      <p className="hc-caption mt-2 text-xs">
-        A standout project. The mark is cosmetic: it never changes the Ore or Track XP credited.
-      </p>
+      <p className="hc-caption mt-2 text-xs">A cosmetic mark that never changes Ore or Track XP.</p>
     </Card>
   );
 
@@ -604,6 +737,32 @@ export default async function ReviewDetail({
     />
   );
 
+  // While the verdict form is open the first pass is folded to one line, so the form starts high enough for its verdict buttons to be
+  // in view. A proposed ban or change request stays named on that line.
+  const firstPassCredited = p.first_pass_hours != null ? Number(p.first_pass_hours) : null;
+  const firstPassCutHours = firstPassCredited === null ? 0 : Math.max(0, Math.round((loggedHours - firstPassCredited) * 60) / 60);
+  const firstPassProposal = p.first_pass_verdict === "banned" ? "ban" : p.first_pass_verdict === "needs_changes" ? "changes" : null;
+  const firstPassBlock =
+    firstPassCard && canReview && !claimedByOther ? (
+      <div className="rv-first-pass">
+        <Details
+          summary={
+            <span className="min-w-0 break-words">
+              <strong>First pass:</strong>{" "}
+              {firstPassProposal ? <span className="hc-problem">{firstPassProposal} proposed by </span> : "passed by "}
+              {staffName(p.first_pass_by, "a reviewer")}
+              {firstPassCredited !== null && ` · ${hoursAndMinutes(firstPassCredited)} of ${hoursAndMinutes(loggedHours)}`}
+              {firstPassCutHours > 0 && ` · cut ${hoursAndMinutes(firstPassCutHours)}`}
+            </span>
+          }
+        >
+          {firstPassCard}
+        </Details>
+      </div>
+    ) : (
+      firstPassCard
+    );
+
   const reviewTab = (
     <div className="flex flex-col gap-4 pt-4">
       {unscored && (
@@ -611,32 +770,19 @@ export default async function ReviewDetail({
           <strong>No fraud score was run on this ship.</strong> Telescreen did not check it, so your review is the only fraud check.
         </Callout>
       )}
-      {firstPassCard}
+      {firstPassBlock}
+      {/* Read where the verdict is made, by the same people who may see the fraud score. */}
+      {isReal && isFinalStage && (canViewAiTime || access.canFraudReview) && (
+        <Suspense fallback={null}>
+          <FraudNote projectId={p.id} />
+        </Suspense>
+      )}
       {canReview ? (
         <>
           <Card>
-            {/* One row, so the note field stays on screen at 720px tall. Everything that repeats on every ship sits under the link. */}
-            <div className="rf-head">
-              <h3 className="hc-heading text-base">
-                {isProposedBan ? "Final pass" : secondPassStage ? "Spot check" : "First pass"}
-              </h3>
-              <details className="rv-howto">
-                <summary>How this pass works</summary>
-                <p className="hc-caption text-sm">
-                  {isProposedBan
-                    ? `A first-pass reviewer proposed banning this. ${canBan ? "Confirm it, overturn it, or request changes." : "Overturn it or request changes; only an owner can confirm a ban."} Overturning returns the ship to Spot check and credits nothing yet. Every verdict needs a note.`
-                    : secondPassStage
-                      ? `The final verdict, after the first pass. Approving credits ${ORE_PER_HOUR} Ore and ${TRACK_XP_PER_HOUR} Track XP for each approved hour. Every verdict needs a note. You can only lower the credited hours.`
-                      : "Every verdict needs a note. Approving sends this to Spot check, where an owner or a final reviewer gives the verdict, so even with final-reviewer rights your first look is still a proposal. You can only lower the credited hours."}
-                </p>
-                {isReal && (
-                  <p className="hc-caption mt-2 text-sm">
-                    The ship&apos;s hours are the sum of its journal entries. Lower a single entry on the Journals tab, or lower the
-                    total here; an entry you leave alone counts in full.
-                  </p>
-                )}
-              </details>
-            </div>
+            <h3 className="hc-heading mb-2 text-base">
+              {isProposedBan ? "Final pass" : secondPassStage ? "Spot check" : "First pass"}
+            </h3>
             {!claimedByOther ? (
               <ReviewForm
               claimed={hasActiveClaim}
@@ -644,7 +790,15 @@ export default async function ReviewDetail({
               repoUrl={p.repo_url}
               demoUrl={p.demo_url}
               claimedHours={payoutHours}
-              defaultHours={formDefaultHours}
+              claimedMinutes={realClaim?.minutes}
+              // A first pass nobody has started opens at the suggestion; a later pass keeps what the earlier one decided.
+              defaultHours={suggestion && !finalStageVerdict ? suggestion.hours : formDefaultHours}
+              aiSuggestion={suggestion ?? undefined}
+              overlap={overlap ?? undefined}
+              findings={findings}
+              aiStart={finalStageVerdict ? (p.first_pass_ai_hours != null ? round1(Number(p.first_pass_ai_hours)) : undefined) : suggestion?.aiHours}
+              aiCheck={isOwn || !aiTimeCheck ? undefined : (suggestion?.aiHours ?? (Number(splitDetail?.aiSeconds) === 0 && Number(splitDetail?.humanSeconds) > 0 ? 0 : undefined))}
+              aiMax={payoutHours - (Number(p.prior_approved_hours) || 0)}
               journalDeflatedHours={journalDeflatedHours}
               isSuper={access.isOwner}
               canEditSubmission={access.canEditSubmission}
@@ -652,17 +806,19 @@ export default async function ReviewDetail({
               secondPass={finalStageVerdict}
               proposedBan={isProposedBan}
               track={track}
-              researchMode={Boolean(p.research_mode)}
               kind={p.kind === "hardware" ? "hardware" : "software"}
               ageFlag={ageFlag}
               team={teamHours}
+              priorHours={Number(p.prior_approved_hours) || 0}
               reviewFields={reviewFields}
+              firstAnswers={firstAnswers}
               currentName={p.name}
               currentDescription={p.description}
               currentImageUrl={p.image_url}
               defaultRevealName={staffSettings.reviewRevealName}
               defaultNotifyOnResubmit={staffSettings.reviewNotifyOnResubmit}
               initialReviewMacros={staffSettings.reviewMacros}
+              teamMacros={await listTeamMacros()}
               initialMacroPromptDismissed={staffSettings.reviewMacroPromptDismissed}
               firstPass={
                 firstPassAudit
@@ -676,7 +832,7 @@ export default async function ReviewDetail({
                   : undefined
               }
               serverDraft={
-                p.review_draft ? { draft: p.review_draft, by: p.review_draft_by, at: p.review_draft_at } : undefined
+                realDraft ?? (p.review_draft ? { draft: p.review_draft, by: p.review_draft_by, at: p.review_draft_at } : undefined)
               }
               />
             ) : (
@@ -705,6 +861,7 @@ export default async function ReviewDetail({
           isReviewer={access.isReviewer}
           isFinalStage={isFinalStage}
           ownProposal={ownProposal}
+          ownPass={ownPass}
           noScoreComing={noScoreComing && p.kind !== "hardware"}
           continueForm={canSkipScore ? (
             <form action={continueWithoutFraudScore} className="mt-3">
@@ -726,10 +883,10 @@ export default async function ReviewDetail({
   );
 
   const showHold = mayShowHold(access, { ...gateShip, isProjectOwner });
-  // The journal share link, for owners and final reviewers only, on a real ship that is not banned (the public page refuses one).
-  const share = isReal && !p.banned_at && (access.isOwner || access.canSecondPass) ? await shareState(p.id) : null;
   const canShare = share !== null && (share.token !== null || (access.isOwner && share.canCreate));
-  const noActions = !showHold && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !canReview && !canShare;
+  // The ban button is in the verdict form, which someone previewing another reviewer's ship does not get.
+  const banOnReviewTab = canReview && canBan && !claimedByOther;
+  const noActions = !showHold && !ownerSkipsScore && !canSendBack && !unshipNote && firstPassPay === null && !canExtend && !banOnReviewTab && !canShare;
   const actionsTab = (
     <div className="flex flex-col gap-4 pt-4">
       {showHold && (
@@ -737,10 +894,7 @@ export default async function ReviewDetail({
           <form action={holdReview} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
             <input type="hidden" name="returnTo" value={returnTo} />
-            <p className="hc-caption text-sm">
-              Blocks any verdict on this project until you or an admin releases it, e.g. mid-investigation. It stays
-              visible in the queue.
-            </p>
+            <p className="hc-caption text-sm">Blocks any verdict until released; the ship stays in the queue.</p>
             <Textarea aria-label="Why hold this" name="reason" required rows={2} placeholder="Why hold this (internal, not shown to the builder)..." />
             <ActionButton
               variant="outline"
@@ -753,15 +907,24 @@ export default async function ReviewDetail({
         </Details>
       )}
 
+      {ownerSkipsScore && (
+        <Details summary="Move to Spot check without a fraud score">
+          <form action={continueWithoutFraudScore} className="flex flex-col gap-3">
+            <input type="hidden" name="projectId" value={p.id} />
+            <p className="hc-caption text-sm">Skips the fraud score, and the Ore stays pending. The audit record says no score was run.</p>
+            <Textarea aria-label="Why skip the fraud score" name="reason" required rows={2} placeholder="Why move this on without a score (internal)..." />
+            <ActionButton variant="cream" pendingLabel="Moving..." confirm="Move this ship to Spot check without a fraud score?">
+              Move to Spot check
+            </ActionButton>
+          </form>
+        </Details>
+      )}
 
       {canSendBack && (
         <Details summary="Send back to first pass">
           <form action={sendBackToFirstPass} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              Not confident enough to confirm or overturn the first pass yourself? Send it back to the first-pass queue
-              for a fresh look instead. This gives no verdict, and the Ore the first pass left pending is released.
-            </p>
+            <p className="hc-caption text-sm">Gives no verdict and releases the Ore the first pass left pending.</p>
             {isReal && p.first_pass_by && (
               <label className="hc-check">
                 <input type="checkbox" name="voidPayout" />
@@ -786,11 +949,6 @@ export default async function ReviewDetail({
         <Details summary="Unship to draft">
           <form action={unshipProject} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              Takes this out of the queue and hands it back to the builder as an editable draft. They fix it and
-              reship, and review starts from scratch: the first-pass verdict (including a ban proposal), notes and
-              spot check checklist are all cleared. {isReal ? "The builder and their teammates are told, and they see your reason." : "Sample ship: no message is sent."}
-            </p>
             <Callout tone="warning" icon="important">
               {unshipNote}
             </Callout>
@@ -816,10 +974,7 @@ export default async function ReviewDetail({
         <Details summary="Remove first-pass pay">
           <form action={removeReviewerPay} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
-            <p className="hc-caption text-sm">
-              For a first pass that shouldn&apos;t be paid. Removes the pending {firstPassPay} Ore of reviewer pay. The ship stays
-              where it is, and no Ore balance changes.
-            </p>
+            <p className="hc-caption text-sm">Removes the pending {firstPassPay} Ore of reviewer pay; the ship stays where it is.</p>
             <Textarea aria-label="Why remove this pay" name="reason" required rows={2} placeholder="Why remove this pay (kept in the audit log)..." />
             <ActionButton variant="outline" pendingLabel="Removing..." confirm="Remove the first-pass reviewer's pay for this ship?">
               Remove first-pass pay
@@ -835,8 +990,7 @@ export default async function ReviewDetail({
           <form action={extendDeadline} className="flex flex-col gap-3">
             <input type="hidden" name="projectId" value={p.id} />
             <p className="hc-caption text-sm">
-              Lets the builder ship this project for 24 more hours from now, whatever the deadline says. The builder and their
-              teammates are told.
+              Gives 24 more hours from now to ship, and tells the builder and teammates.
               {deskShip?.deadlineExtendedUntil && deskShip.deadlineExtendedUntil.getTime() > Date.now()
                 ? ` Already extended until ${utcLabel(deskShip.deadlineExtendedUntil)}.`
                 : ""}
@@ -849,10 +1003,9 @@ export default async function ReviewDetail({
         </Details>
       )}
 
-      {canReview && canBan && (
-        <p className="hc-caption text-sm">
-          To ban or propose a ban, use the ban button beside the verdicts on the Review tab. There is one way to do it, so the reason
-          and the note go in one place.
+      {banOnReviewTab && (
+        <p className="hc-caption mt-3 text-sm">
+          To ban or propose a ban, use the ban button on the Review tab.
         </p>
       )}
       {noActions && <p className="hc-caption text-sm">No actions are open to you on this ship.</p>}
@@ -864,36 +1017,51 @@ export default async function ReviewDetail({
       <Card>
         <p className="hc-eyebrow">Logged hours</p>
         <p className="mt-1 mb-3">
-          <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span> <Muted className="text-sm">logged</Muted>
+          <span className="hc-stat-value">{hoursAndMinutes(loggedHours)}</span>
         </p>
         <div className="flex h-2 gap-0.5 rounded-full bg-[var(--sunken)] shadow-[inset_0_0_0_1px_var(--border)]">
-          {htPct > 0 && (
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${htPct}%`, ...HOURS_FILL.hackatime }}
-              title={hackatimeHours === null ? "" : `Hackatime: ${hoursAndMinutes(hackatimeHours)}`}
-            />
-          )}
-          {htPct < 100 && loggedHours > 0 && (
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${100 - htPct}%`, ...HOURS_FILL.journals }}
-              title={`Journals: ${hoursAndMinutes(exactSum(journals))}`}
-            />
-          )}
+          {split.counted
+            .filter((row) => row.hours > 0)
+            .map((row) => (
+              <div
+                key={row.key}
+                className="h-full basis-0 rounded-full"
+                style={{ flexGrow: row.hours, ...HOURS_FILL[row.key] }}
+                title={`${row.label}: ${hoursAndMinutes(row.hours)}`}
+              />
+            ))}
         </div>
         <div className="mt-4 flex flex-col gap-2 text-sm">
-          <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
-            <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.hackatime} aria-hidden="true" />
-            Hackatime
-            <span className="ml-auto">{hackatimeHours === null ? "No Hackatime data" : <span className="hc-mono">{hoursAndMinutes(hackatimeHours)}</span>}</span>
-          </a>
-          <div className="flex items-center gap-2">
-            <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL.journals} aria-hidden="true" />
-            Journals
-            <span className="hc-mono ml-auto">{hoursAndMinutes(exactSum(journals))}</span>
-          </div>
+          {split.counted.map((row) => {
+            const content = (
+              <>
+                <span className="inline-block size-2.5 shrink-0 rounded-[3px]" style={HOURS_FILL[row.key]} aria-hidden="true" />
+                {row.label}
+                <span className="hc-mono ml-auto">{hoursAndMinutes(row.hours)}</span>
+              </>
+            );
+            return row.label === "Hackatime" ? (
+              <a key={row.key} href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
+                {content}
+              </a>
+            ) : (
+              <div key={row.key} className="flex items-center gap-2">
+                {content}
+              </div>
+            );
+          })}
         </div>
+        {split.evidence && (
+          <div className="mt-3 border-t border-[var(--border)] pt-3 text-sm">
+            <a href="#hackatime" className="hc-link flex items-center gap-2" title="See Hackatime evidence">
+              Hackatime evidence
+              <span className="ml-auto">
+                <span className={split.evidence.hours === null ? undefined : "hc-mono"}>{hackatimeSummary}</span>
+              </span>
+            </a>
+            <p className="hc-caption mt-1 text-xs">All time in the linked projects. Only time not counted before is added above.</p>
+          </div>
+        )}
       </Card>
 
       <Card>
@@ -937,7 +1105,7 @@ export default async function ReviewDetail({
               Reviewers&apos; notes on your own project are hidden.
             </EmptyState>
           ) : (
-            <ProjectNotes projectId={p.id} notes={notes} />
+            <ProjectNotes projectId={p.id} notes={notes} viewerId={access.session.personId} />
           )}
         </div>
       ),
@@ -949,9 +1117,7 @@ export default async function ReviewDetail({
       {hasActiveClaim && canReview && <ReviewHeartbeat projectId={projectId} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ButtonLink href="/review" variant="ghost" size="sm" icon="view-back">
-          Review queue
-        </ButtonLink>
+        <QueueBackLink />
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={`/projects/${p.id}`} variant="outline" size="sm">
             Open in project view
@@ -1008,49 +1174,36 @@ export default async function ReviewDetail({
             />
           )}
 
-          {p.description && (
-            <Details
-              open
-              summary={
-                <>
-                  <Icon glyph="docs" size={18} className="hc-muted" />
-                  Description
-                </>
-              }
-            >
-              <div className="hc-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.description) }} />
-            </Details>
-          )}
+          <div className="rv-desk-intro">
+            {p.description ? (
+              <ClampText label="description">
+                <div className="hc-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.description) }} />
+              </ClampText>
+            ) : (
+              <Muted className="text-sm">No description.</Muted>
+            )}
+            <div className="rv-desk-links">{projectLinks}</div>
+          </div>
 
-          <div className="rv-desk-links">{projectLinks}</div>
-
-          <Suspense fallback={ownerDetails(ownerNameFor(null))}>
-            <Await promise={ownerHandlePromise}>{(handle) => ownerDetails(ownerNameFor(handle))}</Await>
-          </Suspense>
-
-          {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
-          {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld && !shelved} /> : null}
-
-          <DoubleDipBanner systemNote={p.system_note} />
-          <PrecheckCallout view={precheckView(p)} />
-          {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
-          {isReal && access.isReviewer && !ownBlocked && RERUN_STAGES.includes(p.status) && (
-            <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
-              <input type="hidden" name="projectId" value={p.id} />
-              <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
-                Re-run the evidence
-              </ActionButton>
-              <Muted className="text-sm">Reads the repo, Hackatime and the automated checks again. Once every 10 minutes.</Muted>
-            </form>
-          )}
           <Suspense fallback={null}>
-            <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} canDismiss={access.isReviewer && !isOwn} />
+            <Await promise={dipPromise}>{(dip) => <DoubleDipBanner systemNote={dip ? (dip.status === "flagged" && !dip.earlier ? dip.systemNote : "") : p.system_note} />}</Await>
           </Suspense>
+          {/* A real ship's pre-check is a stored check row; a sample ship carries it on the project. */}
+          <PrecheckCallout
+            view={precheckView(
+              !isReal
+                ? p
+                : precheckRow && !isOwn
+                  ? { ai_review_status: precheckRow.status === "cleared" ? "clear" : precheckRow.status, ai_review_summary: precheckRow.summary, ai_review_findings: precheckRow.detail, ai_review_error: "" }
+                  : {},
+            )}
+          />
+
           {!p.used_ai && (
             <Suspense fallback={null}>
               <Await promise={commitsPromise}>
                 {(commits) => {
-                  const aiCommits = commits.commits.filter((c) => c.ai).length;
+                  const aiCommits = commits.commits.filter((c) => c.ai && !c.afterSubmit).length;
                   if (aiCommits === 0) return null;
                   return (
                     <Callout tone="danger" icon="important">
@@ -1063,13 +1216,12 @@ export default async function ReviewDetail({
               </Await>
             </Suspense>
           )}
-          {p.is_update && (
+          {(p.is_update || Number(p.prior_approved_hours) > 0) && (
             <NoteCallout tone="info" icon="view-reload" title="Update ship">
               {Number(p.prior_approved_hours) > 0 && (
                 <p>
-                  {round1(Number(p.prior_approved_hours))}h were approved before, so about{" "}
-                  {Math.max(round1(hours - Number(p.prior_approved_hours)), 0)}h of the {hours}h total are new. Enter the credited
-                  total and lower only the new work: the Ore is the difference from what the project already earned.
+                  {round1(Number(p.prior_approved_hours))}h were approved {sinceDate ? `on ${sinceDate}` : "before"} and are not paid again. Commits,
+                  Hackatime and the AI check below are read from then on.
                 </p>
               )}
               <p className={Number(p.prior_approved_hours) > 0 ? "mt-2" : undefined}>
@@ -1083,34 +1235,61 @@ export default async function ReviewDetail({
               {p.other_ysws_notes}
             </NoteCallout>
           )}
-          {p.ship_note && (
-            <Details
-              open
-              summary={
-                <>
-                  <Icon glyph="message" size={18} className="hc-muted" />
-                  Note from the builder
-                </>
-              }
-            >
-              <div className="whitespace-pre-wrap break-words text-sm">{p.ship_note}</div>
-            </Details>
+          {(p.ship_note || p.used_ai) && (
+            <div className="rv-desk-notes">
+              {p.ship_note && (
+                <div>
+                  <h2 className="hc-eyebrow">Note from the builder</h2>
+                  <ClampText label="builder's note">
+                    <p className="whitespace-pre-wrap text-sm">{p.ship_note}</p>
+                  </ClampText>
+                </div>
+              )}
+              {p.used_ai && (
+                <div>
+                  <h2 className="hc-eyebrow">AI declaration</h2>
+                  <ClampText label="AI declaration">
+                    <p className="whitespace-pre-wrap text-sm">{p.ai_notes || "The builder ticked “AI used” but gave no details."}</p>
+                  </ClampText>
+                </div>
+              )}
+            </div>
           )}
-          {p.used_ai && (
-            <Details
-              open
-              summary={
-                <>
-                  <Icon glyph="code" size={18} className="hc-muted" />
-                  AI declaration
-                </>
-              }
-            >
-              <div className="whitespace-pre-wrap break-words text-sm">
-                {p.ai_notes || "The builder ticked “AI used” but gave no details."}
-              </div>
-            </Details>
-          )}
+
+          {/* Two folded sections share a row; an open one takes the full width. */}
+          <div className="rv-desk-folds">
+          <Suspense fallback={ownerDetails(ownerNameFor(null))}>
+            <Await promise={ownerHandlePromise}>{(handle) => ownerDetails(ownerNameFor(handle))}</Await>
+          </Suspense>
+
+          {/* What LOADOUT adds to the ship page, folded away. The count keeps a warning inside from going unseen. */}
+          <details className="hc-details rv-checks">
+            <summary>
+              <Icon glyph="list-checked" size={18} className="hc-muted" />
+              LOADOUT checks
+              <Suspense fallback={null}>
+                <ChecksToLookAt projectId={p.id} showScores={canViewAiTime || access.canFraudReview} />
+              </Suspense>
+            </summary>
+            <div className="hc-details-body">
+              {isReal ? <ProjectRecordSummary project={p} showFitGateOutcome={false} /> : null}
+              {isReal ? <FitGatePanel shipId={p.id} currentOutcome={p.fit_gate_outcome ?? null} canDecide={access.isReviewer && p.status === "shipped" && !ownBlocked && !isHeld && !shelved} /> : null}
+              {isReal && access.isReviewer && !ownBlocked && RERUN_STAGES.includes(p.status) && (
+                <form action={rerunShipEvidence} className="flex flex-wrap items-center gap-3">
+                  <input type="hidden" name="projectId" value={p.id} />
+                  <ActionButton variant="outline" size="sm" icon="view-reload" pendingLabel="Reading again...">
+                    Re-run the evidence
+                  </ActionButton>
+                  <Muted className="text-sm">Reads the repo, Hackatime and the automated checks again. Once every 10 minutes.</Muted>
+                </form>
+              )}
+              {/* The automated checks LOADOUT runs itself (lib/platform/fraud): pre-check, double dip, Telescreen and Fraudy. Read-only. */}
+              <Suspense fallback={null}>
+                <FraudChecksPanel projectId={p.id} showScores={canViewAiTime || access.canFraudReview} canDismiss={access.isReviewer && !isOwn} />
+              </Suspense>
+            </div>
+          </details>
+          </div>
 
           {p.kind === "hardware" && (
             <Card>
@@ -1162,16 +1341,23 @@ export default async function ReviewDetail({
 
           <Suspense fallback={<CardSkeleton lines={6} />}>
             <Await
-              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise])}
+              promise={Promise.all([commitsPromise, yswsPromise, ownerHandlePromise, lapsesPromise, isReal ? journalPhotos(p.id) : Promise.resolve({}), dipPromise])}
             >
-              {([commits, yswsArchive, ownerHandle, lapses]) => (
+              {([commits, yswsArchive, ownerHandle, lapses, photos, dip]) => (
                 <ReviewDetailTabs
                   projectId={p.id}
+                  aiSplit={aiSplit}
                   commits={commits}
+                  since={approvedOn ?? undefined}
                   journals={journals}
-                  contributorNames={Object.fromEntries(
-                    contributorsFor(ownerNameFor(ownerHandle)).map((c) => [c.userId, c.name]),
-                  )}
+                  team={summaryRows.length > 0 ? { ownerId: p.user_id, rows: summaryRows } : undefined}
+                  journalPhotos={photos}
+                  dipCheck={dip}
+                  demoUrl={p.demo_url ?? null}
+                  contributorNames={{
+                    ...Object.fromEntries(contributorsFor(ownerNameFor(ownerHandle)).map((c) => [c.userId, c.name])),
+                    ...Object.fromEntries(names),
+                  }}
                   reviewAudits={reviewAudits}
                   yswsShips={yswsArchive.ships}
                   yswsArchiveStatus={yswsArchive.status}
@@ -1237,6 +1423,7 @@ export default async function ReviewDetail({
                 This builder turned 19 between shipping this project and now. LOADOUT is for ages 13 to 18, so write what
                 you checked in the age justification before deciding, and leave any age exception to an owner.
               </p>
+              {ageException && <p className="mt-1 font-bold">Exception on file: {ageException}</p>}
             </Callout>
           )}
 

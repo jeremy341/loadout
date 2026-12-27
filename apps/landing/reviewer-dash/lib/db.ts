@@ -82,8 +82,6 @@ export interface ProjectRow {
   level: number;
   /** The project's one track (Tools, Systems, Compute or Hardware). LOADOUT has no tiers: `level` is kept for the copied code and not shown. */
   track?: string | null;
-  /** Research Mode is a modifier (a question, a method, measurements and a write-up). It earns no extra XP. */
-  research_mode?: boolean | null;
   ai_use_categories?: string[];
   ai_estimated_percent?: number | null;
   ai_generated_description?: string | null;
@@ -133,6 +131,7 @@ export interface ProjectRow {
   first_pass_at: string | null;
   first_pass_note: string;
   first_pass_hours: number | null;
+  first_pass_ai_hours?: number | null;
   first_pass_verdict: string | null;
   // Second pass is now Robert's fraud review (lib/robertSync.ts), not a
   // human triage step - a landed review always writes second_pass_by
@@ -255,6 +254,7 @@ export interface ProjectWithUser extends ProjectRow {
 
 const QUEUE_FIELDS = [
   "id",
+  "prior_approved_hours",
   "user_id",
   "name",
   "image_url",
@@ -334,7 +334,11 @@ export interface ReviewAuditRow {
   verdict: string;
   note: string;
   audit_note: string;
+  /** A team ship's AI-assisted minutes per person, as that verdict recorded them. Real ships only. */
+  person_ai_minutes?: Record<string, number>;
   claimed_hours: number | null;
+  /** Hours an earlier approval already covered, so an update's new hours can be counted on their own. */
+  prior_hours?: number;
   approved_hours: number | null;
   repo_opened: boolean;
   demo_opened: boolean;
@@ -363,6 +367,10 @@ export interface ProjectNoteRow {
   body: string;
   image_url: string | null;
   created_at: string;
+  /** Who wrote it (a person id) and the key an edit names it by. Only the writer can edit a note. */
+  author_id?: string;
+  note_key?: string;
+  edited_at?: string | null;
 }
 
 export interface ReviewerStats {
@@ -424,6 +432,8 @@ export interface JournalRow {
   lapse_verified?: boolean | null;
   // Approved on an earlier ship of the same project (an update ship). Read-only on the desk: its hours were credited already.
   earlier_ship?: boolean;
+  // Hackatime time added at submit. It counts toward the claim and is not listed as a journal entry.
+  tracked?: boolean;
 }
 
 export interface CollaboratorRow {
@@ -474,7 +484,7 @@ import { queueWaitStartMs, type QueueWaitInput } from "./queueWait";
 import { isPrecheckRunning } from "./precheck";
 import { lockedForViewer, openableQueueIds, type AssignmentFields } from "./reviewAssignment";
 import { pickNextShip } from "./reviewNext";
-import { canReadReviewEvidence } from "./reviewAccess";
+import { canReadReviewEvidence, slackIdFromActorName } from "./reviewAccess";
 import { staffName } from "./staffName";
 import { DEFAULT_STAFF_SETTINGS, parseStaffSettings, type StaffSettings } from "./staffSettings";
 import { databaseConfigured, db as platformDb } from "@/lib/platform/db";
@@ -640,7 +650,8 @@ export async function listReviewedProjects(): Promise<ShippedProject[]> {
     .map((p) => ({ ...toShipped(p, snap), reviewed_at: decided.get(p.id) ?? null }));
 }
 
-export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?: { includeClaimed?: boolean }): Promise<ShippedProject[]> {
+// hideOwnPass: leave out ships the viewer passed at first pass, which someone else finishes (everyone but owners).
+export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?: { includeClaimed?: boolean; hideOwnPass?: boolean }): Promise<ShippedProject[]> {
   const snap = await snapshot();
   // A sample ship waits here once its triage says not fraud (Robert's way). A real ship waits here from its first-pass approval:
   // the final reviewer records the triage on the ship's page, then gives the verdict.
@@ -649,12 +660,13 @@ export async function listSecondPassProjects(viewer?: string, kind?: Kind, opts?
       .filter((p) => p.status === "second_review" && p.first_pass_verdict !== "banned" && (isRealId(p.id) || p.second_pass_verdict === "not_fraud") && live(p) && ofKind(kind)(p))
       .map((p) => toShipped(p, snap)),
   );
-  return opts?.includeClaimed ? annotateClaims(rows, viewer) : rows.filter((p) => !claimedByOther(p, viewer));
+  const open = opts?.hideOwnPass && viewer ? rows.filter((p) => slackIdFromActorName(p.first_pass_by) !== viewer) : rows;
+  return opts?.includeClaimed ? annotateClaims(open, viewer) : open.filter((p) => !claimedByOther(p, viewer));
 }
 
-export async function countSecondPassProjects(kind?: Kind): Promise<number> {
+export async function countSecondPassProjects(kind?: Kind, hideOwnPassOf?: string): Promise<number> {
   // Claimed ships too, as the Spot check list counts them (FinalQueue.tsx).
-  return (await listSecondPassProjects(undefined, kind, { includeClaimed: true })).length;
+  return (await listSecondPassProjects(hideOwnPassOf, kind, { includeClaimed: true, hideOwnPass: !!hideOwnPassOf })).length;
 }
 
 export async function listProposedBanProjects(kind?: Kind): Promise<ShippedProject[]> {
@@ -699,7 +711,7 @@ export async function listRobertReviews(limit = 300): Promise<RobertReviewRow[]>
 // The second-pass queue as "Next" walks it: the ships waiting for a final decision, oldest wait first. Ban proposals are an
 // owner's to confirm, so only an owner is walked into them.
 async function secondPassQueue(viewer: string, kind: Kind | undefined, isOwner: boolean): Promise<ShippedProject[]> {
-  const rows = [...(await listSecondPassProjects(viewer, kind, { includeClaimed: true })), ...(isOwner ? annotateClaims(await listProposedBanProjects(kind), viewer) : [])];
+  const rows = [...(await listSecondPassProjects(viewer, kind, { includeClaimed: true, hideOwnPass: !isOwner })), ...(isOwner ? annotateClaims(await listProposedBanProjects(kind), viewer) : [])];
   for (const p of rows) if (ownedByViewer(p, viewer)) p.own = true;
   return oldestWaitFirst(rows);
 }
@@ -770,6 +782,17 @@ export async function listReviewAuditsForProject(projectId: number): Promise<Rev
   if (isRealId(projectId)) return [...(await loadProjectAudits(projectId)).audits].sort(newest);
   if (!sampleShipsOn()) return [];
   return [...store.audits, ...AUDITS].filter((a) => a.project_id === projectId).sort(newest).map((a) => ({ ...a, player_name: "", project_name: "" }));
+}
+
+export async function getFirstPassPersonAi(projectId: number): Promise<Record<string, number>> {
+  const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_") || a.verdict === "ban_overturned");
+  return found?.person_ai_minutes ?? {};
+}
+
+/** The first pass's answers to the owners' review questions, by field id. */
+export async function getFirstPassFieldAnswers(projectId: number): Promise<Record<string, string>> {
+  const found = (await listReviewAuditsForProject(projectId)).find((a) => a.verdict.startsWith("first_pass_") || a.verdict === "ban_overturned");
+  return Object.fromEntries((found?.field_answers ?? []).map((answer) => [answer.id, answer.value]));
 }
 
 export async function getFirstPassAuditNote(projectId: number): Promise<string | null> {
@@ -844,11 +867,12 @@ export function staffSettingsKept(env: NodeJS.ProcessEnv = process.env): boolean
   return databaseConfigured() || sampleActionRefusal(env) === null;
 }
 
-export async function getStaffSettings(personId: string): Promise<StaffSettings> {
+// cache(): the layout and the page under it both read the viewer's settings, once per render.
+export const getStaffSettings = cache(async (personId: string): Promise<StaffSettings> => {
   if (!databaseConfigured()) return store.settings.get(personId) ?? DEFAULT_STAFF_SETTINGS;
   const row = await platformDb().staffSetting.findUnique({ where: { personId }, select: { settings: true } });
   return row ? parseStaffSettings(row.settings) : DEFAULT_STAFF_SETTINGS;
-}
+});
 
 export async function saveStaffSettingsRow(personId: string, settings: StaffSettings): Promise<boolean> {
   if (!databaseConfigured()) {

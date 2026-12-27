@@ -2,12 +2,12 @@ import { describe, expect, it } from "bun:test";
 import { hoursToOre, oreForMinutes } from "./ledger";
 import { creditFor as reviewCreditFor, TRACK_XP_PER_HOUR, USD_PER_TEN_ORE } from "./review";
 import {
+  cleanNote,
   assignmentWindow,
   assignmentReminderDue,
   canConfirmBan,
   canGiveSecondPassVerdict,
   canHold,
-  reviewPayoutFor,
   unshipFrom,
   canReleaseHold,
   canSecondPass,
@@ -693,15 +693,6 @@ describe("the human fraud triage is retired (plans step 2.3)", () => {
   });
 });
 
-describe("reviewer pay per verdict (plans step 2.7)", () => {
-  it("2 Ore for an approval or a confirmed ban, 1 Ore for needs changes, all pending", () => {
-    expect(reviewPayoutFor("approve")).toEqual({ kind: "approve", amountOre: 2, status: "pending" });
-    expect(reviewPayoutFor("first-pass-approve")).toEqual({ kind: "first-pass-approve", amountOre: 2, status: "pending" });
-    expect(reviewPayoutFor("ban")).toEqual({ kind: "ban", amountOre: 2, status: "pending" });
-    expect(reviewPayoutFor("needs-changes")).toEqual({ kind: "needs-changes", amountOre: 1, status: "pending" });
-  });
-});
-
 describe("unship states (plans step 2.6)", () => {
   it("unships from the fraud review, the second pass and approved, and from nothing else", () => {
     for (const status of ["fraud-review", "second-pass", "approved"]) expect(unshipFrom(status)).toBe(true);
@@ -720,5 +711,13 @@ describe("updateMinimumMet (owner decision: a repeat ship needs 5 new approved h
   it("never counts negative or unreadable input as new time", () => {
     expect(updateMinimumMet({ priorApprovedMinutes: 600, totalMinutes: 300 })).toEqual({ met: false, newMinutes: 0, missingMinutes: 300 });
     expect(updateMinimumMet({ priorApprovedMinutes: Number.NaN, totalMinutes: Number.NaN }).newMinutes).toBe(0);
+  });
+});
+
+describe("cleanNote", () => {
+  it("keeps the lines of a list and tidies the rest", () => {
+    expect(cleanNote("  Before this can be approved, please fix:\r\n- Add  a readme.\n-\tLink the demo.  ")).toBe("Before this can be approved, please fix:\n- Add a readme.\n- Link the demo.");
+    expect(cleanNote("One\n\n\n \nTwo")).toBe("One\n\nTwo");
+    expect(cleanNote(" \n\t ")).toBe("");
   });
 });

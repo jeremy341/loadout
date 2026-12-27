@@ -87,7 +87,7 @@ export function ShopCard({ item, approved, saved, sale = 0 }: Readonly<{ item: S
           ) : null}
         </div>
         <div className="pf-shop-body">
-          <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.kind}</span>
+          <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.reviewerGrant ? `Reviewers only · ${item.kind}` : item.kind}</span>
           <h3 className="pf-shop-name">{item.name}</h3>
           {lock ? (
             <span className="pf-shop-need">

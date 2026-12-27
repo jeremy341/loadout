@@ -31,6 +31,8 @@ export interface ReportRow {
   rule: RuleKind;
   // What was reported, for example "Project: A tiny weather clock" or "Post: Show and Tell, round 2".
   subject: string;
+  // The desk number of the reported project, or of the reported post's project. Absent on sample rows.
+  project_number?: number;
   status: string;
   handled_by: string;
   handled_at: string | null;

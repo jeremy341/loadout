@@ -6,16 +6,16 @@ import { priceFor, REQUISITION_MIN_ORE, type ShopItem, type ShopPrice, type Trac
 export const CUSTOM_ORDERS_CLOSED_NOTICE = "Custom Orders open after the first run.";
 export const CUSTOM_ORDERS_REQUIRED_LEVEL: number | null = null;
 
-export const CUSTOM_ORDER_STATUSES = ["submitted", "changes_requested", "quoted", "accepted", "declined", "offer_declined"] as const;
+export const CUSTOM_ORDER_STATUSES = ["submitted", "changes_requested", "quoted", "accepted", "declined", "offer_declined", "cancelled"] as const;
 export type CustomOrderStatus = (typeof CUSTOM_ORDER_STATUSES)[number];
 
-export type CustomOrderAction = "submit" | "request_changes" | "issue_quote" | "staff_decline" | "resubmit" | "replace_quote" | "accept_quote" | "decline_quote";
+export type CustomOrderAction = "submit" | "request_changes" | "issue_quote" | "staff_decline" | "resubmit" | "replace_quote" | "accept_quote" | "decline_quote" | "lapse_quote";
 
 const TRANSITIONS: Readonly<Record<string, Partial<Record<CustomOrderAction, CustomOrderStatus>>>> = {
   new: { submit: "submitted" },
   submitted: { request_changes: "changes_requested", issue_quote: "quoted", staff_decline: "declined" },
-  changes_requested: { resubmit: "submitted" },
-  quoted: { replace_quote: "quoted", accept_quote: "accepted", decline_quote: "offer_declined" },
+  changes_requested: { resubmit: "submitted", staff_decline: "declined" },
+  quoted: { replace_quote: "quoted", accept_quote: "accepted", decline_quote: "offer_declined", staff_decline: "declined", lapse_quote: "changes_requested" },
 };
 
 export function transitionCustomOrder(current: CustomOrderStatus | null, action: CustomOrderAction):
@@ -29,13 +29,15 @@ export function customOrdersEnabled(env: Record<string, string | undefined> = pr
   return env.LOADOUT_CUSTOM_ORDERS_ENABLED === "on";
 }
 
-export type Eligibility = { eligible: boolean; provisional: boolean; code?: "approved_project_required" | "required_level" | "invalid_required_level" };
+export type Eligibility = { eligible: boolean; provisional: boolean; code?: "approved_project_required" | "flagship_required" | "required_level" | "invalid_required_level" };
 
 // The short reference people see for a Custom Order, as CO-XXXXXX in alerts and payouts.
 export const customOrderShortId = (id: string): string => id.slice(-6).toUpperCase();
 
-export function requestEligibility(input: { approvedProjectCount: number; trackHours: TrackHours; requiredLevel?: number | null }): Eligibility {
+export function requestEligibility(input: { approvedProjectCount: number; approvedFlagshipCount: number; trackHours: TrackHours; requiredLevel?: number | null }): Eligibility {
   if (!Number.isInteger(input.approvedProjectCount) || input.approvedProjectCount < 1) return { eligible: false, provisional: false, code: "approved_project_required" };
+  // Only a builder with an approved Flagship may ask (owner decision, 26 Dec 2026).
+  if (!Number.isInteger(input.approvedFlagshipCount) || input.approvedFlagshipCount < 1) return { eligible: false, provisional: false, code: "flagship_required" };
   const requiredLevel = input.requiredLevel === undefined ? CUSTOM_ORDERS_REQUIRED_LEVEL : input.requiredLevel;
   if (requiredLevel === null) return { eligible: true, provisional: true };
   if (!Number.isInteger(requiredLevel) || requiredLevel < 1 || requiredLevel > LEVEL_CAP) return { eligible: false, provisional: true, code: "invalid_required_level" };
@@ -48,7 +50,9 @@ export function canSubmitCustomOrder(input: { enabled: boolean; eligibility: Eli
   if (input.eligibility.eligible) return { ok: true, provisional: input.eligibility.provisional };
   const message = input.eligibility.code === "approved_project_required"
     ? "You need at least one approved project before requesting a Custom Order."
-    : "You do not meet the currently configured Custom Order level requirement.";
+    : input.eligibility.code === "flagship_required"
+      ? "Custom Orders are for builders with an approved Flagship project."
+      : "You do not meet the currently configured Custom Order level requirement.";
   return { ok: false, code: input.eligibility.code ?? "ineligible", message };
 }
 
@@ -226,7 +230,7 @@ export type AcceptCustomOrderTx = {
   availableRequisitions(personId: string): Promise<RequisitionCounts>;
   moveToAccepted(orderId: string, quoteId: string): Promise<boolean>;
   createAcceptance(input: { orderId: string; personId: string; quoteId: string; totalOre: number; requisitionTrack: Track | null }): Promise<void>;
-  recordRequisitionUse(personId: string, track: Track): Promise<void>;
+  recordRequisitionUse(personId: string, track: Track, savedOre: number): Promise<void>;
   appendLedger(personId: string, entry: LedgerInput): Promise<void>;
   createEvent(input: { orderId: string; fromStatus: CustomOrderStatus; toStatus: CustomOrderStatus; quoteVersion: number; note: string }): Promise<void>;
   recordAudit(input: { actorId: string; orderId: string; reason: string; before: { status: string; quoteId: string }; after: { status: string; quoteId: string; totalOre: number; requisitionTrack: Track | null } }): Promise<void>;
@@ -260,7 +264,7 @@ export async function acceptCustomOrderQuote(
   if (!(await tx.moveToAccepted(order.id, quote.id))) return { ok: false, code: "stale_quote", message: "This quote changed. Review the latest quote before responding." };
 
   await tx.createAcceptance({ orderId: order.id, personId: order.personId, quoteId: quote.id, totalOre: price.totalOre, requisitionTrack: price.requisitionTrack });
-  if (price.requisitionTrack) await tx.recordRequisitionUse(order.personId, price.requisitionTrack);
+  if (price.requisitionTrack) await tx.recordRequisitionUse(order.personId, price.requisitionTrack, quote.priceWithoutRequisitionOre - quote.priceWithRequisitionOre!);
   await tx.appendLedger(order.personId, ledger.entry);
   await tx.createEvent({ orderId: order.id, fromStatus: order.status, toStatus: transition.status, quoteVersion: quote.version, note: reason });
   await tx.recordAudit({

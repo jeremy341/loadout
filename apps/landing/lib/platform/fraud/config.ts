@@ -10,7 +10,7 @@
 //                                   software ship on with no fraud score
 //   LOADOUT_FRAUDY_KEY              Fraudy bearer key; unset: Fraudy is off
 //   LOADOUT_FRAUDY_URL              Fraudy check-ai endpoint (default https://fraudy.hackclub.com/api/v1/check-ai)
-//   LOADOUT_YSWS_ARCHIVE_URL        Hack Club Ships archive list, e.g. https://ships.hackclub.com/api/v1/ysws_entries; unset: the
+//   LOADOUT_YSWS_ARCHIVE_URL        Hack Club Ships archive list; unset in production: the public one, "off": none; unset elsewhere: the
 //                                   double-dip check compares against LOADOUT's own approved ships only
 //   LOADOUT_PRECHECK                "off" is the kill switch (Pixl's AI_PRECHECK=off); anything else leaves the pre-check on
 //   LOADOUT_PRECHECK_AI_KEY         OpenRouter key for the README read; unset: the pre-check runs its fixed rules only
@@ -58,8 +58,12 @@ export function fraudyConfig(env: Env = process.env): FraudyConfig | null {
   return url ? { url, apiKey } : null;
 }
 
+export const ARCHIVE_DEFAULT_URL = "https://ships.hackclub.com/api/v1/ysws_entries";
+// The deployed site reads the public archive unless this is set to "off"; a developer's machine and the tests only when set.
 export function archiveUrl(env: Env = process.env): string | null {
-  return trustedBase(env.LOADOUT_YSWS_ARCHIVE_URL);
+  const set = clean(env.LOADOUT_YSWS_ARCHIVE_URL);
+  if (set.toLowerCase() === "off") return null;
+  return set ? trustedBase(set) : env.NODE_ENV === "production" ? ARCHIVE_DEFAULT_URL : null;
 }
 
 export const PRECHECK_DEFAULT_MODEL = "anthropic/claude-sonnet-5.5";

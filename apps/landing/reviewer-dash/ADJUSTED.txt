@@ -290,6 +290,8 @@ reviewer-dash/lib/mcp/tokens.test.ts
 reviewer-dash/lib/mcp/tokenStore.ts
 reviewer-dash/lib/mcp/tools.ts
 reviewer-dash/lib/mcp/tools.test.ts
+reviewer-dash/lib/mcp/tools-more.ts
+reviewer-dash/lib/mcp/tools-more.db.test.ts
 app/api/mcp/route.ts
 app/(reviewer)/reviewer/mcp/page.tsx
 app/(reviewer)/reviewer/mcp/actions.ts

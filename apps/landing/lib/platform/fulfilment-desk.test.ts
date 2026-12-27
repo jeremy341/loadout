@@ -10,10 +10,10 @@ import {
   deskStage,
   formatUsd,
   nextStep,
-  overBudgetApproved,
+  approvedSpendCents,
+  supplierFromUrl,
   parseDeskFilters,
   parseDeskRef,
-  stagesForFilter,
   statusesFor,
   type NextStepInput,
 } from "./fulfilment-desk";
@@ -47,9 +47,9 @@ describe("stages", () => {
   });
 
   test("Open is every stage still waiting on someone; All is every stage", () => {
-    expect(stagesForFilter("open")).toEqual(["placed", "sourcing", "ordered", "shipped"]);
-    expect(stagesForFilter("all")).toHaveLength(6);
-    expect(stagesForFilter("ordered")).toEqual(["ordered"]);
+    expect(parseDeskFilters({ stage: "open" }, false).stages).toEqual(["placed", "sourcing", "ordered", "shipped"]);
+    expect(parseDeskFilters({ stage: "all" }, false).stages).toHaveLength(6);
+    expect(parseDeskFilters({ stage: "ordered" }, false).stages).toEqual(["ordered"]);
   });
 });
 
@@ -69,16 +69,25 @@ describe("budget", () => {
 
   test("a cost within the budget goes through, and so does the exact budget", () => {
     const budget = budgetCents(100);
-    expect(checkOrderedCost({ costCents: budget - 1, budgetOre: 100, flagged: false, approved: false }).ok).toBe(true);
-    expect(checkOrderedCost({ costCents: budget, budgetOre: 100, flagged: false, approved: false }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget - 1, budgetOre: 100, flagged: false, approvedCents: null }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget, budgetOre: 100, flagged: false, approvedCents: null }).ok).toBe(true);
   });
 
   test("a cost over the budget is refused with the overage, unless an owner approved it", () => {
     const budget = budgetCents(100);
-    const refused = checkOrderedCost({ costCents: budget + 250, budgetOre: 100, flagged: false, approved: false });
+    const refused = checkOrderedCost({ costCents: budget + 250, budgetOre: 100, flagged: false, approvedCents: null });
     expect(refused).toMatchObject({ ok: false, code: "over_budget" });
     if (!refused.ok) expect(refused.message).toContain("$2.50 over");
-    expect(checkOrderedCost({ costCents: budget + 250, budgetOre: 100, flagged: false, approved: true }).ok).toBe(true);
+    expect(checkOrderedCost({ costCents: budget + 250, budgetOre: 100, flagged: false, approvedCents: budget + 250 }).ok).toBe(true);
+  });
+
+  test("an approval covers no more than the amount the approver entered", () => {
+    const budget = budgetCents(100);
+    const refused = checkOrderedCost({ costCents: budget + 251, budgetOre: 100, flagged: false, approvedCents: budget + 250 });
+    expect(refused).toMatchObject({ ok: false, code: "over_budget" });
+    if (!refused.ok) expect(refused.message).toContain("$0.01 over");
+    // An amount under the budget never lowers it.
+    expect(checkOrderedCost({ costCents: budget, budgetOre: 100, flagged: false, approvedCents: 1 }).ok).toBe(true);
   });
 
   test("the buy budget is the items' price before the builder's discount, and never below what they paid", () => {
@@ -90,15 +99,28 @@ describe("budget", () => {
   });
 
   test("a flagged order cannot be bought at any price", () => {
-    expect(checkOrderedCost({ costCents: 1, budgetOre: 100, flagged: true, approved: false })).toMatchObject({ ok: false, code: "flagged" });
+    expect(checkOrderedCost({ costCents: 1, budgetOre: 100, flagged: true, approvedCents: null })).toMatchObject({ ok: false, code: "flagged" });
   });
 
-  test("the approval is the newest flag event being a clear", () => {
-    expect(overBudgetApproved([])).toBe(false);
-    expect(overBudgetApproved([{ status: "flagged", at: at(1) }])).toBe(false);
-    expect(overBudgetApproved([{ status: "flagged", at: at(1) }, { status: "flag_cleared", at: at(2) }])).toBe(true);
-    expect(overBudgetApproved([{ status: "flag_cleared", at: at(2) }, { status: "flagged", at: at(3) }])).toBe(false);
-    expect(overBudgetApproved([{ status: "placed", at: at(9) }, { status: "flag_cleared", at: at(2) }])).toBe(true);
+  test("the approved amount is the newest flag event's, while that is a clear", () => {
+    const flagged = { status: "flagged", at: at(1) };
+    const cleared = { status: "flag_cleared", at: at(2), approvedCents: 6000 };
+    expect(approvedSpendCents([])).toBeNull();
+    expect(approvedSpendCents([flagged])).toBeNull();
+    expect(approvedSpendCents([flagged, cleared])).toBe(6000);
+    expect(approvedSpendCents([cleared, { status: "flagged", at: at(3) }])).toBeNull();
+    expect(approvedSpendCents([{ status: "placed", at: at(9) }, cleared])).toBe(6000);
+    // An approval from before the amount was recorded approves nothing over the budget.
+    expect(approvedSpendCents([flagged, { status: "flag_cleared", at: at(2), approvedCents: null }])).toBeNull();
+  });
+
+  test("an approval given before an undone shipment no longer counts", () => {
+    expect(approvedSpendCents([{ status: "flag_cleared", at: at(2), approvedCents: 6000 }, { status: "unfulfilled", at: at(3) }])).toBeNull();
+  });
+
+  test("Bought from is suggested from a web link only", () => {
+    expect(supplierFromUrl("https://www.example.com/item?id=1")).toBe("example.com");
+    for (const url of ["", "not a link", "javascript:alert(1)", null]) expect(supplierFromUrl(url)).toBe("");
   });
 });
 
@@ -265,15 +287,15 @@ describe("order addresses", () => {
 
 describe("list filters", () => {
   test("the defaults are open orders of every type, page one", () => {
-    expect(parseDeskFilters({}, false)).toEqual({ sort: "newest", stage: "open", type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
+    expect(parseDeskFilters({}, false)).toEqual({ sort: "newest", stages: ["placed", "sourcing", "ordered", "shipped"], type: "all", mine: false, flagged: false, q: "", fulfiller: null, page: 1 });
     expect(parseDeskFilters({ sort: "idle" }, false).sort).toBe("idle");
     expect(parseDeskFilters({ sort: "price" }, false).sort).toBe("newest");
     expect(deskHref(parseDeskFilters({ sort: "oldest" }, false))).toBe("/fulfillment?sort=oldest");
   });
 
   test("unknown values fall back, and the search and page are bounded", () => {
-    const filters = parseDeskFilters({ stage: "lost", type: "grant", page: "99999", q: ` ${"x".repeat(150)} ` }, false);
-    expect(filters).toMatchObject({ stage: "open", type: "all", page: 1000 });
+    const filters = parseDeskFilters({ stage: "lost", type: "grant", page: "99999999", q: ` ${"x".repeat(150)} ` }, false);
+    expect(filters).toMatchObject({ stages: ["placed", "sourcing", "ordered", "shipped"], type: "all", page: 1_000_000 });
     expect(filters.q).toHaveLength(100);
     expect(parseDeskFilters({ page: "-3" }, false).page).toBe(1);
     expect(parseDeskFilters({ page: "2.5" }, false).page).toBe(1);
@@ -286,7 +308,9 @@ describe("list filters", () => {
   });
 
   test("a repeated parameter uses its first value", () => {
-    expect(parseDeskFilters({ stage: ["shipped", "placed"], mine: ["1", "0"] }, false)).toMatchObject({ stage: "shipped", mine: true });
+    expect(parseDeskFilters({ stage: ["shipped", "placed"], mine: ["1", "0"] }, false)).toMatchObject({ stages: ["placed", "shipped"], mine: true });
+    expect(deskHref(parseDeskFilters({ stage: ["sourcing", "placed"], type: ["shop", "custom"] }, false))).toBe("/fulfillment?stage=placed&stage=sourcing");
+    expect(deskHref(parseDeskFilters({ stage: "all" }, false))).toBe("/fulfillment?stage=all");
   });
 
   test("links leave the defaults out and go back to page one when a filter changes", () => {

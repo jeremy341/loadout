@@ -14,7 +14,7 @@ export async function journalSummaries(ids: readonly string[]): Promise<Record<s
   if (ids.length === 0) return out;
   const groups = await db().journalEntry.groupBy({
     by: ["projectId"],
-    where: { projectId: { in: [...ids] }, author: { bannedAt: null } },
+    where: { projectId: { in: [...ids] }, author: { bannedAt: null }, tracked: false },
     _count: { _all: true },
     _max: { createdAt: true },
   });

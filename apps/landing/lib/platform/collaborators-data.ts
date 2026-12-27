@@ -12,6 +12,7 @@
 //   collaborationFor(personId, projectId)             -> { status, title, ownerHandle } | null   the builder's own place on a project;
 //                                                        a pending invite is hidden on the same terms as in listInvitesFor
 //   WriteResult = { ok: true } | { ok: false, message }
+import { isLocked } from "./ship";
 import { LIVE_PROJECT, NOT_ARCHIVED } from "./project-shelf";
 import { cleanHandle } from "./clean-handle";
 import { recordAudit } from "./audit";
@@ -145,7 +146,7 @@ export async function removeCollaborator(actorId: string, projectId: unknown, ra
   if (!target) return NOT_BUILDER;
   const row = await db().projectCollaborator.findUnique({
     where: { projectId_personId: { projectId, personId: target.id } },
-    select: { personId: true, status: true, project: { select: { ownerId: true } } },
+    select: { personId: true, status: true, project: { select: { ownerId: true, status: true, approvedMinutes: true } } },
   });
   if (!row) return NOT_BUILDER;
   const verdict = canRemove({ actorId, ownerId: row.project.ownerId, row });
@@ -153,6 +154,9 @@ export async function removeCollaborator(actorId: string, projectId: unknown, ra
 
   await db().$transaction(async (tx) => {
     await tx.projectCollaborator.deleteMany({ where: { projectId, personId: target.id } });
+    if (!isLocked(row.project.status) && row.project.approvedMinutes === 0) {
+      await tx.hackatimeProject.updateMany({ where: { projectId, personId: target.id }, data: { projectId: null } });
+    }
     await recordAudit(tx, {
       actorId,
       action: "collaborator.remove",

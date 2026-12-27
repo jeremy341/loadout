@@ -75,7 +75,7 @@ describe("botExportFor", () => {
     expect(factOrders).toEqual([{ createdAt: "asc" }]);
   });
 
-  test("a person with no consent row and no opt-out exports them as false", async () => {
-    expect(await botExportFor(SLACK)).toEqual({ memoryConsent: false, memoryFacts: [], styleOptOut: false });
+  test("a person who changed nothing exports memory as on, which is the default, and no opt-out", async () => {
+    expect(await botExportFor(SLACK)).toEqual({ memoryConsent: true, memoryFacts: [], styleOptOut: false });
   });
 });

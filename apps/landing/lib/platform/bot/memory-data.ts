@@ -7,10 +7,11 @@ export { personLock, setConsent } from "./memory-consent";
 const DAY_MS = 86_400_000;
 const FACT_SELECT = { id: true, text: true, sourceTs: true, createdAt: true, updatedAt: true } as const;
 
+// No consent row means on: the bot learns until someone says "memory off" (apps/bot/src/db/memory.ts).
 export async function memoryFor(slackId: string): Promise<{ optedIn: boolean; facts: MemoryFactView[] }> {
   const consent = await db().botMemoryConsent.findUnique({ where: { slackId }, select: { optedIn: true } });
   const facts = await db().botMemoryFact.findMany({ where: { slackId }, orderBy: { createdAt: "asc" }, select: FACT_SELECT });
-  return { optedIn: consent?.optedIn ?? false, facts: facts.map((fact) => memoryFactView(fact)) };
+  return { optedIn: consent?.optedIn ?? true, facts: facts.map((fact) => memoryFactView(fact)) };
 }
 
 export async function recordMemoryView(viewerSlackId: string, slackId: string, reason: string): Promise<void> {

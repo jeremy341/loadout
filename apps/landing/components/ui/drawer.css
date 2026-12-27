@@ -45,10 +45,10 @@
 /* The way out mirrors the way in, where the browser can hold the top layer for it. */
 @supports (overlay: auto) {
   @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion-paused="true"]) .pf .ui-drawer:not([open]) { opacity: 0; transform: translateX(24px); pointer-events: none; transition: opacity 130ms ease, transform 130ms ease, overlay 130ms allow-discrete, display 130ms allow-discrete; }
+    html:not([data-motion-paused="true"]) .pf .ui-drawer:not([open]) { opacity: 0; transform: translateX(24px); pointer-events: none; transition: opacity var(--pf-dur-leave) ease, transform var(--pf-dur-leave) ease, overlay var(--pf-dur-leave) allow-discrete, display var(--pf-dur-leave) allow-discrete; }
     html:not([data-motion-paused="true"]) .pf .ui-drawer[data-side="left"]:not([open]) { transform: translateX(-24px); }
     html:not([data-motion-paused="true"]) .pf .ui-drawer:is([data-side="bottom"], [data-side="responsive"]):not([open]) { transform: translateY(24px); }
-    html:not([data-motion-paused="true"]) .pf .ui-drawer:not([open])::backdrop { opacity: 0; transition: opacity 130ms ease, overlay 130ms allow-discrete, display 130ms allow-discrete; }
+    html:not([data-motion-paused="true"]) .pf .ui-drawer:not([open])::backdrop { opacity: 0; transition: opacity var(--pf-dur-leave) ease, overlay var(--pf-dur-leave) allow-discrete, display var(--pf-dur-leave) allow-discrete; }
   }
   @media (prefers-reduced-motion: no-preference) and (min-width: 700px) {
     html:not([data-motion-paused="true"]) .pf .ui-drawer[data-side="responsive"]:not([open]) { transform: translateX(24px); }

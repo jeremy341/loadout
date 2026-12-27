@@ -57,6 +57,7 @@ export default async function OperationsPage({ searchParams }: {
   return (
     <div className="ops-page flex flex-col gap-6">
       <PageHeader title="Operations" description="Schedule operations and track their status and audit history. All times are UTC." />
+      <Callout tone="info">Builders do not see operations yet: scheduling, pausing or ending one changes nothing for them.</Callout>
       {query.error ? <Callout tone="danger">{query.error}</Callout> : null}
       {query.ok ? <Callout tone="success">{query.ok}</Callout> : null}
       {operations.length ? (
@@ -103,11 +104,13 @@ export default async function OperationsPage({ searchParams }: {
                 {selected.pausedAt && status === "Paused" ? <p className="hc-muted mb-1 text-sm">Paused since {dateTime.format(selected.pausedAt)} UTC.</p> : null}
                 {status !== "Ended" ? (
                   <div className="ops-controls mt-4 flex flex-col gap-4">
-                    <form action={controlOperation} className="flex flex-col gap-3">
-                      <OperationFields slug={selected.slug} version={selected.version} control={status === "Paused" ? "resume" : "pause"} />
-                      <ReasonField />
-                      <ActionButton variant="outline">{status === "Paused" ? "Resume operation" : "Pause operation"}</ActionButton>
-                    </form>
+                    {status !== "Scheduled" ? (
+                      <form action={controlOperation} className="flex flex-col gap-3">
+                        <OperationFields slug={selected.slug} version={selected.version} control={status === "Paused" ? "resume" : "pause"} />
+                        <ReasonField />
+                        <ActionButton variant="outline">{status === "Paused" ? "Resume operation" : "Pause operation"}</ActionButton>
+                      </form>
+                    ) : null}
                     <div className="ops-secondary">
                     <Details summary="Edit schedule or name">
                       <form action={controlOperation} className="flex flex-col gap-3">
@@ -161,37 +164,23 @@ export default async function OperationsPage({ searchParams }: {
         </div>
       ) : (
         <Card>
-          <EmptyState title="No operations scheduled">Use the form below to schedule the first operation.</EmptyState>
+          <EmptyState title="No operations scheduled">Schedule the first one below.</EmptyState>
         </Card>
       )}
-      {operations.length ? (
-        <Card className="ops-flat">
-          <Details summary="Schedule a new operation" open={Boolean(query.error) && !query.slug}>
-            <div className="pt-3">
-              <form action={createOperation} className="flex flex-col gap-3">
-                <Field label="Name"><Input name="name" required maxLength={120} /></Field>
-                <Field label="Slug"><Input name="slug" required maxLength={64} pattern="[a-z0-9][a-z0-9\-]{0,63}" /></Field>
-                <Field label="Start (UTC)"><Input name="startsAt" type="datetime-local" required /></Field>
-                <Field label="End (UTC)"><Input name="endsAt" type="datetime-local" required /></Field>
-                <ReasonField name="reason" />
-                <ActionButton>Create operation</ActionButton>
-              </form>
-            </div>
-          </Details>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader title="Create operation" />
-          <form action={createOperation} className="flex flex-col gap-3">
-            <Field label="Name"><Input name="name" required maxLength={120} /></Field>
-            <Field label="Slug"><Input name="slug" required maxLength={64} pattern="[a-z0-9][a-z0-9\-]{0,63}" /></Field>
-            <Field label="Start (UTC)"><Input name="startsAt" type="datetime-local" required /></Field>
-            <Field label="End (UTC)"><Input name="endsAt" type="datetime-local" required /></Field>
-            <ReasonField name="reason" />
-            <ActionButton>Create operation</ActionButton>
-          </form>
-        </Card>
-      )}
+      <Card className="ops-flat">
+        <Details summary={operations.length ? "Schedule a new operation" : "Create operation"} open={Boolean(query.error) && !query.slug}>
+          <div className="pt-3">
+            <form action={createOperation} className="flex flex-col gap-3">
+              <Field label="Name"><Input name="name" required maxLength={120} /></Field>
+              <Field label="Slug"><Input name="slug" required maxLength={64} pattern="[a-z0-9][a-z0-9\-]{0,63}" /></Field>
+              <Field label="Start (UTC)"><Input name="startsAt" type="datetime-local" required /></Field>
+              <Field label="End (UTC)"><Input name="endsAt" type="datetime-local" required /></Field>
+              <ReasonField name="reason" />
+              <ActionButton>Create operation</ActionButton>
+            </form>
+          </div>
+        </Details>
+      </Card>
     </div>
   );
 }

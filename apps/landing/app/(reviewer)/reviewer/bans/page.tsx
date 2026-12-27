@@ -4,8 +4,9 @@ import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { requirePage, can } from "@/reviewer-dash/lib/guard";
 import { LOG_LABEL, LOG_TONE } from "@/reviewer-dash/lib/moderationLabels";
 import { BuilderName } from "@/reviewer-dash/app/_components/BuilderName";
+import { ListPager } from "@/reviewer-dash/app/_components/ListPager";
 
-import { listBans, listBanLog, listBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
+import { pageBans, pageBanLog, pageBanProposals, banIsActive } from "@/reviewer-dash/lib/db";
 import { slackHandles } from "@/reviewer-dash/lib/slack";
 import { banLength } from "@/reviewer-dash/lib/sample/moderation-data";
 import { LiftBanForm } from "@/reviewer-dash/app/_components/Moderate";
@@ -36,20 +37,25 @@ const DESCRIPTIONS = {
 export default async function BansPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; error?: string; ok?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string; error?: string; ok?: string }>;
 }) {
-  // Moderators read every tab; confirming, rejecting and lifting a ban stay with owners.
+  // Moderators read every tab and may withdraw a ban they proposed themselves; confirming, rejecting and lifting stay with owners.
   const access = await requirePage("moderator");
   const canConfirm = can(access, "owner");
   const owner = canConfirm;
-  const { tab, error, ok } = await searchParams;
+  const { tab, page, error, ok } = await searchParams;
   const me = access.session.slackId;
   const active = tab === "logs" ? "logs" : tab === "proposed" ? "proposed" : "bans";
-  const [bans, log, proposals] = await Promise.all([
-    active === "bans" ? listBans() : Promise.resolve([]),
-    active === "logs" ? listBanLog() : Promise.resolve([]),
-    listBanProposals("pending"),
+  const [banPage, logPage, proposalPage] = await Promise.all([
+    active === "bans" ? pageBans(page) : null,
+    active === "logs" ? pageBanLog(page) : null,
+    // Read on every tab: the Proposed tab shows how many are waiting.
+    pageBanProposals(active === "proposed" ? page : undefined),
   ]);
+  const bans = banPage?.rows ?? [];
+  const log = logPage?.rows ?? [];
+  const proposals = proposalPage.rows;
+  const slot = banPage ?? logPage ?? (active === "proposed" ? proposalPage : null);
   // A move on a sample builder is saved under the staff member's id; show the name.
   const names = await slackHandles([...proposals.map((p) => p.proposed_by), ...log.map((r) => r.actor)]);
 
@@ -67,7 +73,7 @@ export default async function BansPage({
               key: "proposed",
               href: "/bans?tab=proposed",
               label: "Proposed",
-              count: proposals.length || undefined,
+              count: proposalPage.total || undefined,
             },
             { key: "logs", href: "/bans?tab=logs", label: "Ban log" },
           ]}
@@ -110,7 +116,7 @@ export default async function BansPage({
                     <td className="whitespace-nowrap" data-label="Issued">
                       <Muted>{formatDate(b.created_at)}</Muted>
                     </td>
-                    <td className="text-right" data-end>{isActive && canConfirm && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} />}</td>
+                    <td className="text-right" data-end>{isActive && canConfirm && <LiftBanForm userId={b.user_id} name={b.users?.display_name || b.user_id} from="bans" />}</td>
                   </tr>
                 );
               })}
@@ -147,7 +153,7 @@ export default async function BansPage({
                       </div>
                     </td>
                     <td data-end>
-                      {canConfirm ? (
+                      {canConfirm || own ? (
                         <div className="flex flex-col items-end gap-2">
                           <div className="flex justify-end gap-2">
                             {!own && (
@@ -211,6 +217,7 @@ export default async function BansPage({
           </div>
         )}
       </Card>
+      {slot && <ListPager slot={slot} className="-mt-6" hrefFor={(n) => (active === "bans" ? `/bans?page=${n}` : `/bans?tab=${active}&page=${n}`)} />}
     </div>
   );
 }

@@ -8,5 +8,6 @@
   { "name": "fraud-precheck", "schedule": "10,40 * * * *" },
   { "name": "fraud-robert-sync", "schedule": "25,55 * * * *" },
   { "name": "review-assignments", "schedule": "47 * * * *" },
+  { "name": "auto-tidy", "schedule": "34 * * * *" },
   { "name": "erasure", "schedule": "35 4 * * *" }
 ]

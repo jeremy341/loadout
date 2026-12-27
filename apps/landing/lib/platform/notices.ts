@@ -10,7 +10,7 @@
 //   tellMany(personIds, kind, notice, key)    the same notice to several people, each once
 //   one function per event, below: projectBanned, projectRejected, projectRestored, projectSentBack, projectUnshipped, hoursCorrected, firstPassPassed, reviewerPaid, accountBanned,
 //   payoutRemoved, deadlineExtended, banLifted, warned, reportReviewed, formDecided, formKept, teamAccessChanged, guidelinesSkipped, orderUpdate, fulfilmentPaid,
-//   customOrderDm
+//   customOrderDm, fulfilmentCancelled
 import { enqueueNotificationDm } from "./bot/outbox-data";
 import { db } from "./db";
 import { BODY_MAX, clipText, type NotificationKind, TITLE_MAX } from "./notifications";
@@ -130,9 +130,9 @@ export function hoursCorrected(
   return safely("project-update", () =>
     tellMany([project.ownerId, change.recipientId], "project-update", {
       title: `Approved hours corrected on ${name(project.title)}`,
-      body: `From ${change.fromHours} to ${change.toHours} hours. Any Ore was adjusted to match.\nReason: ${change.reason}\n${CONTACT}`,
+      body: `One person's hours went from ${change.fromHours} to ${change.toHours}. Any Ore was adjusted to match.\nReason: ${change.reason}\n${CONTACT}`,
       href: projectHref(project.id),
-    }, `hours:${project.id}:${at.getTime()}`),
+    }, `hours:${project.id}:${change.recipientId}:${at.getTime()}`),
   );
 }
 
@@ -150,19 +150,22 @@ export function firstPassPassed(project: { id: string; title: string; ownerId: s
 
 // ---- Staff pay ----
 
-// Reads the pay row the verdict's own transaction wrote, so the message states exactly what was recorded.
+// Reads the pay rows the verdict's own transaction wrote or settled, so each message states exactly what happened: paid rows
+// went onto a balance (the first reviewer's too), and a first-pass approval waits for the final verdict.
 export function reviewerPaid(reviewerId: string, project: { id: string; title: string }, since: Date): Promise<void> {
   return safely("staff-pay", async () => {
-    const row = await db().reviewPayout.findFirst({
-      where: { reviewerId, projectId: project.id, createdAt: { gte: since } },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, amountOre: true },
+    const rows = await db().reviewPayout.findMany({
+      where: { projectId: project.id, OR: [{ paidAt: { gte: since } }, { reviewerId, status: "pending", createdAt: { gte: since } }] },
+      select: { id: true, reviewerId: true, amountOre: true, status: true },
     });
-    if (!row || row.amountOre <= 0) return;
-    await tell(reviewerId, "staff-pay", {
-      title: `${row.amountOre} Ore for reviewing ${name(project.title)}`,
-      body: "It is recorded on your review pay. Thanks for keeping the queue moving.",
-    }, `review-pay:${row.id}`);
+    for (const row of rows) {
+      if (row.amountOre <= 0) continue;
+      const paid = row.status === "paid";
+      await tell(row.reviewerId, "staff-pay", {
+        title: `${row.amountOre} Ore for reviewing ${name(project.title)}`,
+        body: paid ? "It is on your Ore balance. Thanks for keeping the queue moving." : "It reaches your balance at the final verdict. Thanks for keeping the queue moving.",
+      }, `review-pay:${row.id}${paid ? ":paid" : ""}`);
+    }
   });
 }
 
@@ -304,6 +307,14 @@ export function orderUpdate(orderId: string, event: OrderEvent, replacement?: st
     const { notice, key } = shopOrderNotice(orderId, { ...order, undone: order.events.length, replacement }, event);
     await tell(order.personId, "order-update", notice, key);
   });
+}
+
+// Staff cancelled an order a fulfiller holds or has bought. Only the order number: nothing about the buyer.
+export function fulfilmentCancelled(fulfillerIds: readonly string[], orderNumber: string, bought: boolean): Promise<void> {
+  return tellMany(fulfillerIds, "order-update", {
+    title: `Order ${orderNumber} was cancelled`,
+    body: bought ? "It is already bought: cancel the supplier order or keep the item. Do not send it." : "Stop sourcing it. Do not buy it.",
+  }, `fulfilment-cancel:${orderNumber}`);
 }
 
 // A Custom Order move made by staff. notifyBuilder in custom-orders-data.ts writes the in-app row; this adds the DM.

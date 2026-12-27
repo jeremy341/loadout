@@ -1,19 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "@/reviewer-dash/app/_ui/review-desk.css";
 import type { Commit, CommitDiff, CommitResult } from "@/reviewer-dash/lib/commits";
-import { Badge, Button, Callout, EmptyState, formatDate, formatDateTime, Icon, Mono, Muted } from "@/reviewer-dash/app/_ui/ui";
+import { appendCommits, commitPage, COMMITS_PER_PAGE, githubFindUrl, githubHistoryUrl, MAX_LOADED_COMMITS, searchCommits } from "@/reviewer-dash/lib/commitSearch";
+import { Badge, Button, Callout, EmptyState, formatDate, formatDateTime, Icon, Input, Mono, Muted, TextLink } from "@/reviewer-dash/app/_ui/ui";
 
-const PER_PAGE = 10;
-
-/** The rows a page shows, counted from 1. A page past the end falls back to the last one. */
-export function commitPage(total: number, page: number) {
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const current = Math.min(Math.max(page, 0), pages - 1);
-  return { page: current, pages, from: total === 0 ? 0 : current * PER_PAGE + 1, to: Math.min(total, (current + 1) * PER_PAGE) };
-}
+const number = (value: number) => value.toLocaleString("en-US");
 
 // The commit list isn't GitHub-only, so error copy names whichever host
 // actually answered instead of blaming GitHub for a Codeberg timeout.
@@ -34,12 +28,13 @@ function fmtGap(s: number): string {
   return `${Math.round(s / 86400)}d`;
 }
 
-function TrackedBadge({ secs }: { secs?: number }) {
-  if (secs === undefined) return null;
+// "0m" is only ever a measured zero. With no measurement the cell gives the reason instead.
+function TrackedBadge({ secs, note = "not read here" }: { secs?: number; note?: string }) {
+  if (secs === undefined) return <Muted className="text-xs">Time: {note}</Muted>;
   if (secs < 120)
     return (
       <span title="Almost no tracked coding time between this commit and the previous one: code appeared without coding.">
-        <Badge tone="danger">~0m coded</Badge>
+        <Badge tone="danger">{secs === 0 ? "0m" : secs < 60 ? "<1m" : "1m"} coded</Badge>
       </span>
     );
   const h = secs / 3600;
@@ -128,8 +123,8 @@ function DiffView({ projectId, sha }: { projectId: number; sha: string }) {
             <Mono>{file.path}</Mono>
             {file.status !== "modified" && <Badge>{file.status}</Badge>}
             <span className="hc-mono ml-auto shrink-0 text-xs tabular-nums">
-              <span>+{file.additions}</span>{" "}
-              <span className="hc-muted">-{file.deletions}</span>
+              <span className="rv-add">+{file.additions}</span>{" "}
+              <span className="rv-del">-{file.deletions}</span>
             </span>
           </summary>
           {file.patch ? (
@@ -182,7 +177,6 @@ function CommitRow({
   projectId,
   columns,
   hasStats,
-  hasTracking,
 }: {
   commit: Commit;
   dump: boolean;
@@ -190,7 +184,6 @@ function CommitRow({
   projectId?: number;
   columns: number;
   hasStats: boolean;
-  hasTracking: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<{ style: CSSProperties; host: Element } | null>(null);
@@ -291,6 +284,11 @@ function CommitRow({
                 <Badge tone="danger">Possible code dump</Badge>
               </span>
             )}
+            {c.afterSubmit && (
+              <span title="Committed after this ship was submitted, so it is not part of what was shipped.">
+                <Badge tone="warning">After submit</Badge>
+              </span>
+            )}
             {c.ai && (
               <span title="Signed by an AI tool (co-author trailer, bot author or generated-with footer). Check the AI-used disclosure.">
                 <Badge tone="purple">AI commit</Badge>
@@ -310,17 +308,15 @@ function CommitRow({
                 className={`hc-mono text-xs tabular-nums ${dump ? "font-bold" : ""}`}
                 title={dump ? "Huge amount of code vs almost no tracked coding time: possible paste or AI dump." : "Lines added / removed"}
               >
-                <span>+{c.additions}</span>{" "}
-                <span className="hc-muted">-{c.deletions ?? 0}</span>
+                <span className="rv-add">+{c.additions}</span>{" "}
+                <span className="rv-del">-{c.deletions ?? 0}</span>
               </span>
             )}
           </td>
         )}
-        {hasTracking && (
-          <td className="whitespace-nowrap">
-            <TrackedBadge secs={c.tracked} />
-          </td>
-        )}
+        <td className="whitespace-nowrap">
+          <TrackedBadge secs={c.tracked} note={c.trackedNote} />
+        </td>
         <td className="whitespace-nowrap">
           <Mono>{c.author}</Mono>
         </td>
@@ -338,62 +334,142 @@ function CommitRow({
 
 // Pass projectId to let reviewers read each commit's diff in place.
 export function CommitList({
-  result,
+  result: given,
   projectId,
   onCommitsChange,
+  team = false,
+  since,
 }: {
+  /** An update ship: a line marks where the commits of the last approval begin. */
+  since?: string;
+  /** More than one person on the ship: offers an author filter, and says whose time "Coded" is. */
+  team?: boolean;
   result: CommitResult;
   projectId?: number;
   onCommitsChange?: (result: CommitResult) => void;
 }) {
+  // A reload shows its own answer until the page hands down a new list.
+  const [reloaded, setReloaded] = useState<CommitResult | null>(null);
+  useEffect(() => setReloaded(null), [given]);
+  const result = reloaded ?? given;
   const [commits, setCommits] = useState(result.commits);
   const [hasMore, setHasMore] = useState(Boolean(result.hasMore));
   const [loadingMore, setLoadingMore] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nextPage, setNextPage] = useState(2);
   const [page, setPage] = useState(0);
+  const [query, setQuery] = useState("");
+  const [author, setAuthor] = useState("");
+  const searchId = useId();
+  const searchInput = useRef<HTMLInputElement>(null);
   const tableWrap = useRef<HTMLDivElement>(null);
   const pager = useRef<HTMLElement>(null);
-  // The list this component last handed up, so that its own "Load 100 more" coming back down does not start over.
+  // The list this component last handed up, so that its own older commits coming back down do not start over.
   const reported = useRef<CommitResult | null>(null);
+  // Goes up when a different list arrives, so a read still on its way for the old one is dropped.
+  const generation = useRef(0);
+  const busy = useRef(false);
 
   useEffect(() => {
     if (result === reported.current) return;
+    generation.current += 1;
+    busy.current = false;
     setCommits(result.commits);
     setHasMore(Boolean(result.hasMore));
     setNextPage(2);
     setPage(0);
+    setQuery("");
+    setAuthor("");
+    setLoadingMore(false);
+    setReloading(false);
     setLoadError(null);
   }, [result]);
 
-  async function handleLoadMore() {
-    if (!projectId || loadingMore) return;
+  const canLoad = projectId !== undefined && hasMore && commits.length < MAX_LOADED_COMMITS;
+
+  // Reads older commits, 100 at a time, until `count` are loaded, the history ends or the cap is reached. False if a read failed.
+  async function reload() {
+    if (busy.current) return;
+    busy.current = true;
+    const started = generation.current;
+    setReloading(true);
+    setLoadError(null);
+    let data: CommitResult | null = null;
+    try {
+      const res = await fetch(`/api/projects/${projectId}/commits?page=1`);
+      if (res.ok) data = (await res.json()) as CommitResult;
+    } catch {
+      data = null;
+    }
+    if (started !== generation.current) return;
+    busy.current = false;
+    setReloading(false);
+    // A failed reload keeps the list already on screen.
+    if (!data || (data.error && commits.length > 0)) {
+      setLoadError("Couldn't reload the commits. Try again in a moment.");
+      return;
+    }
+    setReloaded(data);
+    onCommitsChange?.(data);
+  }
+  const reloadButton = projectId !== undefined && (
+    <Button type="button" variant="outline" size="sm" aria-disabled={reloading} onClick={() => void reload()}>
+      {reloading ? "Reloading..." : "Reload"}
+    </Button>
+  );
+  const withReload = (notice: ReactNode) => (
+    <div className="flex flex-col items-start gap-2">
+      {notice}
+      <div className="px-4">{reloadButton}</div>
+    </div>
+  );
+
+  async function loadUpTo(count: number): Promise<boolean> {
+    if (busy.current) return false;
+    busy.current = true;
+    const started = generation.current;
     setLoadingMore(true);
     setLoadError(null);
+    let loaded = commits;
+    let more = hasMore;
+    let next = nextPage;
+    let failure: string | null = null;
     try {
-      const res = await fetch(`/api/projects/${projectId}/commits?page=${nextPage}`);
-      if (!res.ok) {
-        setLoadError(`Failed to load more commits (HTTP ${res.status})`);
-        return;
+      while (more && loaded.length < Math.min(count, MAX_LOADED_COMMITS)) {
+        const res = await fetch(`/api/projects/${projectId}/commits?page=${next}`);
+        if (!res.ok) {
+          failure = `Failed to load older commits (HTTP ${res.status})`;
+          break;
+        }
+        const data = (await res.json()) as CommitResult;
+        if (data.error) {
+          failure =
+            data.error === "rate_limited"
+              ? "GitHub's rate limit was hit, so older commits were not loaded. Try again in a bit."
+              : "Failed to load older commits. Try again in a moment.";
+          break;
+        }
+        const grown = appendCommits(loaded, data.commits);
+        more = Boolean(data.hasMore) && grown.length > loaded.length;
+        loaded = grown;
+        next += 1;
       }
-      const data = (await res.json()) as CommitResult;
-      if (data.error) {
-        setLoadError("Failed to load more commits. Try again in a moment.");
-        return;
-      }
-      if (data.commits.length > 0) {
-        const updated = [...commits, ...data.commits];
-        setCommits(updated);
-        setNextPage((p) => p + 1);
-        reported.current = { ...result, commits: updated, hasMore: Boolean(data.hasMore) };
-        onCommitsChange?.(reported.current);
-      }
-      setHasMore(Boolean(data.hasMore));
     } catch {
-      setLoadError("Network error loading commits");
-    } finally {
-      setLoadingMore(false);
+      failure = "Network error loading commits";
     }
+    if (started !== generation.current) return false;
+    busy.current = false;
+    setLoadingMore(false);
+    setLoadError(failure);
+    if (next !== nextPage) {
+      setCommits(loaded);
+      setHasMore(more);
+      setNextPage(next);
+      reported.current = { ...result, commits: loaded, hasMore: more };
+      onCommitsChange?.(reported.current);
+    }
+    return failure === null;
   }
 
   // Not a repo url, or a host that answers neither the Forgejo (Gitea/Codeberg)
@@ -405,50 +481,73 @@ export function CommitList({
       </EmptyState>
     );
   if (result.error === "not_found")
-    return (
+    return withReload(
       <Notice tone="danger">
         <Mono>{result.repo}</Mono>: repo not found or private (404){result.host ? ` on ${result.host}` : ""}.
       </Notice>
     );
   if (result.error === "rate_limited")
-    return (
+    return withReload(
       <Notice tone="warning">
         {hostLabel(result)} API rate limit hit. This is not &ldquo;no commits&rdquo;, the list just couldn&apos;t be
-        fetched right now. Wait a bit and reload, or ask an owner to set {tokenEnv(result)} on the dashboard to raise
+        fetched right now. Wait a bit, then reload, or ask an owner to set {tokenEnv(result)} on the dashboard to raise
         the limit.
       </Notice>
     );
   if (result.error === "forbidden")
-    return (
+    return withReload(
       <Notice tone="warning">
         {hostLabel(result)} refused this request. Not a rate limit, and not &ldquo;no commits&rdquo;.
         {result.detail && <span className="hc-caption mt-1 block text-sm">{result.detail}</span>}
       </Notice>
     );
   if (result.error)
-    return (
+    return withReload(
       <EmptyState title="Couldn't load commits" icon="github">
-        Open the repo link to check the commits, or reload to try again.
+        Open the repo link to check the commits, or reload.
       </EmptyState>
     );
-  if (result.commits.length === 0 && commits.length === 0) return <EmptyState title="No commits" icon="github" />;
+  if (result.commits.length === 0 && commits.length === 0) return withReload(<EmptyState title="No commits" icon="github" />);
 
-  const total = commits.length;
-  const range = commitPage(total, page);
-  const shown = commits.slice(range.from - 1, range.to);
-  const atStart = range.page === 0;
-  const atEnd = range.page === range.pages - 1;
+  const loaded = commits.length;
+  // All the commits there are, when known: everything is loaded, or GitHub said how many.
+  const total = !hasMore ? loaded : result.total === undefined ? undefined : Math.max(result.total, loaded);
+  const scope = total === undefined ? MAX_LOADED_COMMITS : Math.min(total, MAX_LOADED_COMMITS);
+  const searching = query.trim() !== "" || author !== "";
+  const byAuthor = author === "" ? commits : commits.filter((c) => c.author === author || c.coAuthors?.includes(author));
+  const matches = query.trim() !== "" ? searchCommits(byAuthor, query) : byAuthor;
+  const authors = [...new Set(commits.flatMap((c) => [c.author, ...(c.coAuthors ?? [])]))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  // While browsing, the pages that can still be read are counted too.
+  const count = searching ? matches.length : canLoad && total !== undefined ? scope : loaded;
+  const range = commitPage(count, page);
+  const shown = matches.slice(range.from - 1, range.to);
+  const atStart = range.page === 0 || loadingMore;
+  const atEnd = range.page === range.pages - 1 || loadingMore;
+  const open = !searching && total === undefined;
+  const older = hasMore && (total === undefined ? loaded >= MAX_LOADED_COMMITS : total > MAX_LOADED_COMMITS);
+  const github = result.provider === "github" && result.repo ? result.repo : null;
+  const covered = !hasMore
+    ? `all ${number(loaded)} commits`
+    : total === undefined
+      ? `the newest ${number(loaded)} commits only`
+      : `the newest ${number(loaded)} of ${number(total)} commits only`;
   // aria-disabled, not disabled: the button keeps keyboard focus when it reaches the first or last page.
-  const turn = (to: number) => {
-    if (to < 0 || to >= range.pages) return;
+  const turn = async (to: number) => {
+    if (loadingMore || to < 0 || to >= range.pages || to === range.page) return;
+    const needed = Math.min(count, (to + 1) * COMMITS_PER_PAGE);
+    if (!searching && needed > loaded && !(await loadUpTo(needed))) return;
     setPage(to);
     if (tableWrap.current) tableWrap.current.scrollTop = 0;
     // A shorter or longer page moves the pager; keep it in view so it can be pressed again.
     requestAnimationFrame(() => pager.current?.scrollIntoView({ block: "nearest" }));
   };
-  const hasTracking = commits.some((c) => c.tracked !== undefined);
+  const search = (value: string) => {
+    setQuery(value);
+    setPage(0);
+    if (tableWrap.current) tableWrap.current.scrollTop = 0;
+  };
   const hasStats = commits.some((c) => c.additions !== undefined);
-  const headers = ["When", "Commit", "Message", ...(hasStats ? ["Lines"] : []), ...(hasTracking ? ["Coded"] : []), "Author"];
+  const headers = ["When", "Commit", "Message", ...(hasStats ? ["Lines"] : []), "Coded", "Author"];
 
   // Wall-clock gap to the previous commit, in date order.
   const gaps = new Map<string, number>();
@@ -460,28 +559,100 @@ export function CommitList({
 
   return (
     <div className="rv-commits">
-      <p className="hc-caption border-b border-[var(--border)] px-4 py-3 text-sm">
-        <Mono>{result.repo}</Mono> · {total} commits{hasMore ? "+" : ""}
-        {asc.length > 0 && (
-          <>
-            {" "}
-            · {formatDate(asc[0].date)} to {formatDate(asc[asc.length - 1].date)}
-          </>
+      {/* One row: what is listed, and the search. What the search covers shows once something is typed. */}
+      <div className="rv-commit-bar">
+        <p className="hc-caption text-sm">
+          <Mono>{result.repo}</Mono> · {total === undefined ? `${number(loaded)}+` : number(total)} commits
+          {asc.length > 0 && (
+            <>
+              {" "}
+              · {hasMore ? `${number(loaded)} loaded, ` : ""}
+              {formatDate(asc[0].date)} to {formatDate(asc[asc.length - 1].date)}
+            </>
+          )}
+        </p>
+        {team && authors.length > 1 && (
+          <select
+            className="hc-input rv-commit-author"
+            aria-label="Commit author"
+            value={author}
+            onChange={(e) => {
+              setAuthor(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">All authors</option>
+            {authors.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
         )}
-        {hasTracking && (
-          <>
-            {" "}
-            · &ldquo;Coded&rdquo; is Hackatime time since the previous commit. <Badge tone="danger">~0m coded</Badge>{" "}
-            means code landed with no tracked coding behind it.
-          </>
+        <label className="sr-only" htmlFor={searchId}>
+          Search commits
+        </label>
+        <Input
+          ref={searchInput}
+          id={searchId}
+          type="search"
+          value={query}
+          placeholder="Search commits"
+          title="Message, author, co-author or SHA"
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={`${searchId}-scope`}
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || query === "") return;
+            e.preventDefault();
+            search("");
+          }}
+        />
+        {reloadButton}
+      </div>
+      <div className={searching ? "rv-commit-search" : "sr-only"}>
+        <p role="status" className="text-sm font-bold tabular-nums">
+          {searching ? `${number(matches.length)} matching ${matches.length === 1 ? "commit" : "commits"}` : ""}
+        </p>
+        <p id={`${searchId}-scope`} className="hc-caption text-sm">
+          Searches {covered}.
+        </p>
+        {searching && canLoad && (
+          <Button type="button" variant="outline" size="sm" aria-disabled={loadingMore} onClick={() => void loadUpTo(scope)}>
+            {loadingMore ? "Loading..." : `Search the newest ${number(scope)}`}
+          </Button>
         )}
-      </p>
+        {query.trim() !== "" && hasMore && github && (
+          <TextLink href={githubFindUrl(github, query).href} external>
+            {githubFindUrl(github, query).sha ? "Open this SHA on GitHub" : "Search all history on GitHub"}
+          </TextLink>
+        )}
+      </div>
+      {searching && matches.length === 0 ? (
+        <EmptyState title="No matching commits" icon="github">
+          Nothing in {covered} matches.{" "}
+          <button
+            type="button"
+            className="hc-link"
+            onClick={() => {
+              setAuthor("");
+              search("");
+              searchInput.current?.focus();
+            }}
+          >
+            Clear search
+          </button>
+        </EmptyState>
+      ) : (
       <div ref={tableWrap} className="hc-table-wrap" role="region" aria-label="Commits" tabIndex={0}>
         <table className="hc-table">
           <thead>
             <tr>
               {headers.map((h) => (
-                <th key={h}>{h}</th>
+                <th key={h} title={h === "Coded" ? `${team ? "The whole team's" : ""} Hackatime time since the previous commit`.trim() : undefined}>
+                  {team && h === "Coded" ? "Team coded" : h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -492,44 +663,63 @@ export function CommitList({
                 c.additions !== undefined &&
                 c.additions >= 200 &&
                 c.additions / (Math.max(c.tracked, 60) / 3600) > 1500;
+              // Newest first, so the line goes above the first commit dated at or before the approval.
+              const before = commits[commits.indexOf(c) - 1];
+              const boundary = since !== undefined && c.date <= since && (before === undefined || before.date > since);
               return (
-                <CommitRow
-                  key={c.sha}
-                  commit={c}
-                  dump={dump}
-                  gap={gaps.get(c.sha)}
-                  projectId={projectId}
-                  columns={headers.length}
-                  hasStats={hasStats}
-                  hasTracking={hasTracking}
-                />
+                <Fragment key={c.sha}>
+                  {boundary && (
+                    <tr className="rv-since">
+                      <td colSpan={headers.length}>Approved {formatDate(since)} · older commits below</td>
+                    </tr>
+                  )}
+                  <CommitRow commit={c} dump={dump} gap={gaps.get(c.sha)} projectId={projectId} columns={headers.length} hasStats={hasStats} />
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
+      )}
 
       <nav ref={pager} aria-label="Commit pages" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] px-4 py-3">
-        <span className="hc-caption text-sm tabular-nums" aria-live="polite">
-          {range.from} to {range.to} of {total}
-          {hasMore ? "+" : ""} commits
+        <span className="hc-caption text-sm tabular-nums" aria-live={searching ? "off" : "polite"}>
+          {loadingMore
+            ? "Loading older commits..."
+            : `Page ${range.page + 1} of ${range.pages}${open ? " or more" : ""} · ${number(range.from)} to ${number(range.to)} of ${number(count)} ${searching ? "matches" : "commits"}`}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" aria-disabled={atStart} onClick={() => turn(range.page - 1)}>
+          <Button type="button" variant="outline" size="sm" aria-disabled={atStart} onClick={() => void turn(0)}>
+            First
+          </Button>
+          <Button type="button" variant="outline" size="sm" aria-disabled={atStart} onClick={() => void turn(range.page - 1)}>
             Previous
           </Button>
-          <Button type="button" variant="outline" size="sm" aria-disabled={atEnd} onClick={() => turn(range.page + 1)}>
+          <Button type="button" variant="outline" size="sm" aria-disabled={atEnd} onClick={() => void turn(range.page + 1)}>
             Next
           </Button>
-          {projectId && hasMore && (
-            <Button type="button" variant="outline" size="sm" disabled={loadingMore} onClick={handleLoadMore}>
-              {loadingMore ? "Loading..." : "Load 100 more"}
+          <Button type="button" variant="outline" size="sm" aria-disabled={atEnd} onClick={() => void turn(range.pages - 1)}>
+            Last
+          </Button>
+          {open && canLoad && (
+            <Button type="button" variant="outline" size="sm" aria-disabled={loadingMore} onClick={() => void loadUpTo(loaded + 100)}>
+              Load 100 more
             </Button>
           )}
         </div>
       </nav>
+      {older && (
+        <p className="hc-caption border-t border-[var(--border)] px-4 py-3 text-sm">
+          The desk pages through the newest {number(MAX_LOADED_COMMITS)} commits.{" "}
+          {github && (
+            <TextLink href={githubHistoryUrl(github)} external>
+              Read older history on GitHub
+            </TextLink>
+          )}
+        </p>
+      )}
       {loadError && (
-        <div className="hc-problem px-4 py-2 text-sm border-t border-[var(--border)]">
+        <div role="alert" className="hc-problem px-4 py-2 text-sm border-t border-[var(--border)]">
           {loadError}
         </div>
       )}

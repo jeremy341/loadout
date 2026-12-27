@@ -1,9 +1,10 @@
 import { db } from "@/lib/platform/db";
 import { addDays, dayKey, HISTORY_DAYS, MEDIAN_DAYS } from "@/lib/platform/hackatime/rules";
 import { REVIEW_SHIPS, type ReviewShip } from "@/lib/platform/review";
+import { shipHourRows } from "@/lib/platform/hackatime/freeze";
 import { buildHackatimeReport, buildLapseEvidence, emptyHackatimeReport, sampleHackatimeReport, type HackatimeLinkRow, type HackatimePersonReport, type HackatimeProjectRow, type HackatimeHoursRow, type HackatimeReport, type LapseEvidence } from "./hackatimeEvidence";
 import { isRealReviewId, reviewerSamplesOn } from "./reviewerSamples";
-import { slackIdFor } from "./sample/index";
+import { dayToIso, slackIdFor } from "./sample/index";
 import { fetchLapseRecordingsForProject } from "@/lib/platform/lapse-server";
 
 export type { HackatimePersonReport, HackatimeReport, LapseEvidence } from "./hackatimeEvidence";
@@ -37,7 +38,11 @@ function sampleReportFor(identity: string | null | undefined, names: string[], e
   if (!reviewerSamplesOn(env)) return emptyHackatimeReport();
   const ship = sampleShipFor(identity, names);
   if (!ship || ship.evidence.source !== "hackatime") return emptyHackatimeReport(true);
-  return sampleHackatimeReport(ship.evidence.projects, env);
+  return sampleHackatimeReport(ship.evidence.projects, env, {
+    journalDays: ship.journals.map((entry, index) => ({ day: dayToIso(entry.day, index).slice(0, 10), minutes: entry.minutes })),
+    languages: ship.evidence.languages,
+    trust: ship.evidence.trust,
+  });
 }
 
 function sampleReports(
@@ -90,6 +95,8 @@ export async function fetchHackatimeReportsForProject(
       },
       createdAt: true,
       submittedAt: true,
+      status: true,
+      hoursFrozenAt: true,
     },
   });
   if (!project) return requestedContributors.map((person) => ({ userId: person.userId, name: person.name ?? person.userId, report: emptyHackatimeReport() }));
@@ -116,7 +123,8 @@ export async function fetchHackatimeReportsForProject(
   const linkRows = links as ({ personId: string } & HackatimeLinkRow)[];
   const linkByPerson = new Map<string, HackatimeLinkRow>(linkRows.map((link) => [link.personId, link]));
   const mappingRows = mappings as HackatimeProjectRow[];
-  const hourRows = hours as HackatimeHoursRow[];
+  // A locked ship reads the copy taken when it was submitted.
+  const hourRows = (await shipHourRows(project, hours as HackatimeHoursRow[], mappingRows)) as HackatimeHoursRow[];
 
   return contributors.map((person) => ({
     userId: person.userId,

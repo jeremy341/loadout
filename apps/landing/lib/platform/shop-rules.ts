@@ -18,6 +18,7 @@
 //   fulfilmentPayoutOre({ items, grant })     2 Ore per item shipped, 1 Ore per grant (settled at ship in orders-data.ts)
 
 import { formatOre, dayKey } from "./ledger";
+import { REVIEWER_GRANT } from "./food-grant";
 import { isOrderStatus, nextStatus, ORDER_STATUSES, type Order, type OrderLine, type OrderStatus } from "./orders";
 import { TRACKS, type Track } from "./progress";
 import { priceFor, lockFor, type ShopItem, type TrackHours } from "./shop";
@@ -178,7 +179,7 @@ export function stockNeeds(lines: readonly StockNeed[]): StockNeed[] {
 export type PricingItem = { item: ShopItem; option: string; quantity: number; stock: number | null; active: boolean };
 // unitOre is what the builder pays per unit; baseUnitOre is the item's price before any discount, for the buy budget.
 export type PricedLine = { itemId: string; option: string; quantity: number; unitOre: number; baseUnitOre: number; requisition: boolean };
-export type PricedOrder = { lines: PricedLine[]; totalOre: number; requisitionTrack: Track | null };
+export type PricedOrder = { lines: PricedLine[]; totalOre: number; requisitionTrack: Track | null; requisitionSavedOre: number };
 
 // Counts for one track only, so an offer cannot pick a different track from the one the builder chose.
 function onlyTrack(available: RequisitionCounts, track: Track): RequisitionCounts {
@@ -218,6 +219,7 @@ export function priceOrder(input: {
     priced.push({ itemId: line.item.id, option: line.option, quantity: line.quantity, unitOre: price.final, baseUnitOre: price.base, requisition: false });
   }
 
+  let requisitionSavedOre = 0;
   if (track) {
     if (!usedOn) {
       const message = firstReason ?? `No item in this order is in ${track}.`;
@@ -225,6 +227,7 @@ export function priceOrder(input: {
     }
     // Split the chosen line so only one unit gets the requisition price.
     const original = priced[usedOn.index];
+    requisitionSavedOre = original.unitOre - usedOn.priceWith;
     const rest: PricedLine[] = original.quantity > 1 ? [{ ...original, quantity: original.quantity - 1 }] : [];
     priced.splice(usedOn.index, 1, { ...original, quantity: 1, unitOre: usedOn.priceWith, requisition: true }, ...rest);
   }
@@ -237,7 +240,7 @@ export function priceOrder(input: {
   if (totalOre > input.confirmedOre) {
     return refuse("insufficient_ore", `This order costs ${formatOre(totalOre)} and you have ${formatOre(input.confirmedOre)}.`);
   }
-  return pass({ lines: priced, totalOre, requisitionTrack: usedOn ? track : null });
+  return pass({ lines: priced, totalOre, requisitionTrack: usedOn ? track : null, requisitionSavedOre });
 }
 
 // Spent requisitions for the availability check: the RequisitionUse rows the database returns, with unknown tracks dropped.
@@ -488,8 +491,11 @@ export const SPRITE_FALLBACK = "/loadout/sprites/ore.png";
 
 // The database holds the fields staff change (name, price, tracks, blurb, limited). The photo, the level lock and the credit stay in
 // the static catalog, matched by id.
-export function shopItemFromRow(row: ShopItemRow, base: ShopItem | null): ShopItem {
-  const tracks = row.tracks.filter(isTrack);
+export function shopItemFromRow(row: ShopItemRow, catalogued: ShopItem | null): ShopItem {
+  // The grant keeps its own entry and stays General whatever staff tick, so no level discount or Requisition can apply.
+  const grant = row.id === REVIEWER_GRANT.id;
+  const base = grant ? REVIEWER_GRANT : catalogued;
+  const tracks = grant ? [] : row.tracks.filter(isTrack);
   const delivery = row.delivery === "digital" ? { delivery: "digital" as const } : row.delivery === "parcel" ? { delivery: "parcel" as const } : {};
   if (base) {
     return { ...base, name: row.name, kind: row.kind, baseOre: row.baseOre, blurb: row.blurb, tracks, limited: row.limited, ...delivery };

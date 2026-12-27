@@ -45,6 +45,8 @@ export default async function ProjectsPage({
     await listProjects(q, {
       archived,
       includeArchived: !archived && isAdmin,
+      // Every match, so the count and the last page are true; the page is cut below.
+      limit: Number.POSITIVE_INFINITY,
     })
   )
     // Added for the role model (R roles): the list shows what the detail page would open (the viewer's queue).

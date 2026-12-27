@@ -182,6 +182,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.hackatimeOAuthAttempt.deleteMany({ where: { personId } });
   await tx.hackatimeProject.deleteMany({ where: { personId } });
   await tx.hoursDay.deleteMany({ where: { personId } });
+  await tx.shipHoursDay.deleteMany({ where: { personId } });
   await tx.projectBookmark.deleteMany({ where: { personId } });
   await tx.projectKudos.deleteMany({ where: { personId } });
   await tx.shopSave.deleteMany({ where: { personId } });
@@ -201,6 +202,7 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.projectComment.deleteMany({ where: { authorId: personId } });
   await tx.journalEntry.deleteMany({ where: { authorId: personId } });
   await tx.project.deleteMany({ where: { ownerId: personId } });
+  await tx.reviewDraft.deleteMany({ where: { byId: personId } });
   await tx.impersonation.deleteMany({ where: { OR: [{ actorId: personId }, { subjectId: personId }] } });
   await tx.formSubmission.deleteMany({ where: { personId } });
   await tx.reportViewer.deleteMany({ where: { viewerId: personId } });
@@ -370,6 +372,7 @@ async function redactRetainedRows(
       birthday: null,
       verificationStatus: null,
       hcaSyncedAt: null,
+      hcaHasAddress: null,
       statsVisible: false,
       slackId: null,
     },

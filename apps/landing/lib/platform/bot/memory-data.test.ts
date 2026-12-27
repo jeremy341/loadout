@@ -107,6 +107,12 @@ describe("reads, forgetting and the view audit", () => {
     expect(view.facts.map((f) => f.id)).toEqual([`${PERSON}-0`]);
   });
 
+  test("memory reads as on until someone turns it off", async () => {
+    expect((await memory.memoryFor(PERSON)).optedIn).toBe(true);
+    consents.set(PERSON, { slackId: PERSON, optedIn: false });
+    expect((await memory.memoryFor(PERSON)).optedIn).toBe(false);
+  });
+
   test("forgetting another person's fact id removes nothing", async () => {
     seed(OTHER, 1);
     expect(await memory.forgetFacts(PERSON, `${OTHER}-0`)).toBe(0);

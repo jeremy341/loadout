@@ -35,6 +35,7 @@ import { eligibilityRefusal } from "@/lib/platform/eligibility-gate";
 import { journalOpen } from "@/lib/platform/journal";
 import { journalStats, listJournal } from "@/lib/platform/journal-data";
 import { coverOf, photosByEntry, shipJournals } from "@/lib/platform/media-data";
+import { pendingTracked, trackedShipJournals } from "@/lib/platform/tracked-time";
 import { uploadsEnabled } from "@/lib/platform/uploads";
 import { listUsersOfTool, listUsesForProject, usedByCounts } from "@/lib/platform/profile-data";
 import { normalizeStatus } from "@/lib/platform/profile";
@@ -55,7 +56,9 @@ import { activeUses, EQUIP_STATUSES, TOOLBELT_MAX_PER_PROJECT } from "@/lib/plat
 export const metadata: Metadata = { title: "Project - LOADOUT" };
 
 // Ship blockers a builder clears by editing the project's details, so the next step opens Settings and not the journal.
-const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_invalid"];
+const FIXED_IN_SETTINGS: readonly string[] = ["description_required", "track_required", "source_required", "source_invalid", "demo_required", "demo_invalid", "demo_is_repo", "design_demo_invalid", "build_demo_video_required", "repo_not_git", "repo_not_found", "demo_unreachable"];
+// A journal entry cannot clear these, so it is not offered as the next step for them.
+const NOT_FIXED_BY_JOURNAL: readonly string[] = ["cover_required", "hackatime_hours", "address_required"];
 
 export default async function ProjectPage({
   params,
@@ -75,32 +78,43 @@ export default async function ProjectPage({
   if (!project) return (await CollaboratorProject({ id, viewerId: viewer.id })) ?? notFound();
 
   const hours = projectHours(project);
-  // A level belongs to the whole track, so it counts the approved hours of all the builder's projects on it.
-  const trackHours = (await trackProgressForPerson(viewer.id)).find((row) => row.track === project.track)?.approved ?? 0;
-  const trackLevel = levelForHours(trackHours);
-  const hoursToNextTrackLevel = hoursToNextLevel(trackHours);
-  const trackDiscount = formatDiscount(discountForHours(trackHours));
   const status = normalizeStatus(project.status);
   const hardware = project.track === "Hardware";
   const open = journalOpen(status);
-  const entries = await listJournal(project.id);
-  const stats = await journalStats(project.id);
-  const photos = await photosByEntry(entries.map((entry) => entry.id));
-  const cover = await coverOf(project.id);
-  const collaborators = await listCollaborators(project.id, viewer.id);
   const uploadsOn = uploadsEnabled();
+  // Every read below is scoped to this project or this builder and none depends on another, so they run together.
+  const [trackProgress, entries, stats, cover, collaborators, tracked, refusal, sources, uses, users, blockRows, usedByAll, pinnedCount] = await Promise.all([
+    trackProgressForPerson(viewer.id),
+    listJournal(project.id),
+    journalStats(project.id),
+    coverOf(project.id),
+    listCollaborators(project.id, viewer.id),
+    pendingTracked(db(), project, new Date()),
+    eligibilityRefusal(viewer),
+    shipSources(project),
+    listUsesForProject(project.id),
+    listUsersOfTool(project.id, viewer.id),
+    db().toolbeltBlock.findMany({ where: { makerId: viewer.id }, select: { blockedId: true } }),
+    usedByCounts([project.id]),
+    db().project.count({ where: { ownerId: viewer.id, pinned: true, ...NOT_ARCHIVED } }),
+  ]);
+  // A level belongs to the whole track, so it counts the approved hours of all the builder's projects on it.
+  const trackHours = trackProgress.find((row) => row.track === project.track)?.approved ?? 0;
+  const trackLevel = levelForHours(trackHours);
+  const hoursToNextTrackLevel = hoursToNextLevel(trackHours);
+  const trackDiscount = formatDiscount(discountForHours(trackHours));
+  const [photos, journals] = await Promise.all([photosByEntry(entries.map((entry) => entry.id)), shipJournals(entries)]);
   // The 8 hour rule is a warning while the builder works and a blocker only at submit (checkShip).
-  const ship = checkShip(project, await shipJournals(entries), new Date(), {
+  const ship = checkShip(project, [...journals, ...trackedShipJournals(tracked)], new Date(), {
     uploadsOn,
-    eligibilityRefusal: await eligibilityRefusal(viewer),
+    eligibilityRefusal: refusal,
     priorApprovedMinutes: project.approvedMinutes,
-    ...(await shipSources(project)),
+    ...sources,
   });
   const trigger = firstTriggerBlocker(ship);
   const triggerReason = trigger?.message ?? null;
 
   // Toolbelt: the uses this project equips, the saved tools it could equip next, and (for a maker) who equipped it.
-  const uses = await listUsesForProject(project.id);
   const canEquipMore = EQUIP_STATUSES.includes(status) && activeUses(uses).length < TOOLBELT_MAX_PER_PROJECT;
   const savedTools = canEquipMore
     ? (await searchEquippableTools(viewer.id, project.id, "", { limit: 30 })).rows
@@ -111,12 +125,10 @@ export default async function ProjectPage({
           return row;
         })
     : [];
-  const users = await listUsersOfTool(project.id, viewer.id);
-  const blocked = new Set((await db().toolbeltBlock.findMany({ where: { makerId: viewer.id }, select: { blockedId: true } })).map((row) => row.blockedId));
+  const blocked = new Set(blockRows.map((row) => row.blockedId));
   const showMakerView = (status === "approved" && Boolean(project.repoUrl)) || users.length > 0;
-  const usedBy = (await usedByCounts([project.id]))[project.id] ?? 0;
+  const usedBy = usedByAll[project.id] ?? 0;
 
-  const pinnedCount = await db().project.count({ where: { ownerId: viewer.id, pinned: true, ...NOT_ARCHIVED } });
   const shipLeft = shipChecksLeft(ship.items);
   const shipLine = shipChecksLine(shipLeft);
   // The one text link beside the title that points at Ship. It only restates the status and the checks the Ship tab already shows.
@@ -127,7 +139,7 @@ export default async function ProjectPage({
   const shipHint = shipStatus === "needs-changes" ? "Read the changes requested" : !canShip ? "See where it stands" : triggerReason === null ? "Ready to ship" : null;
   const nextStepText = shipStatus === "needs-changes" ? (shipHint ?? "Read the changes requested") : canShip ? (triggerReason ?? shipHint ?? "Add a journal entry when you have work to record.") : (shipHint ?? "Check the current status in Ship.");
   // Which control is the one filled button for this state. It changes no rule: the ship page and the server still check everything.
-  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open ? "journal" : "wait";
+  const nextAction = !canShip ? "wait" : shipStatus === "needs-changes" ? "changes" : trigger === null ? "ship" : FIXED_IN_SETTINGS.includes(trigger.code) ? "details" : open && !NOT_FIXED_BY_JOURNAL.includes(trigger.code) ? "journal" : "wait";
   const shipRequirementsSummary = canShip ? (shipLine ?? "No blocking ship checks right now.") : "Check the Ship tab for the current project status.";
   // Same unit as the approved hours beside it: a number and H, hundredths at most.
   const loggedHours = Number.isInteger(stats.hours) ? stats.hours : Math.round(stats.hours * 100) / 100;
@@ -232,7 +244,7 @@ export default async function ProjectPage({
       panel: (
         <>
           <Panel title="Project details" className="pf-op-tab-panel">
-            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, researchMode: project.researchMode, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
+            <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
           </Panel>
           <div className="pf-wb-pair">
             <Panel title="Collaborator management" className="pf-op-tab-panel">

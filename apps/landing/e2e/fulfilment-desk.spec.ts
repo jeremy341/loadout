@@ -98,27 +98,55 @@ test.describe("as a fulfiller", () => {
     await actAs(context, "fulfiller");
   });
 
+  test("the top bar search finds an order by number and opens it", async ({ page }) => {
+    await page.goto("/fulfillment");
+    // The button is on the page before its script is, so the press is repeated until the dialog opens.
+    const input = page.getByRole("textbox", { name: "Search" });
+    await expect(async () => {
+      await page.getByRole("button", { name: /^Search order numbers or items/ }).click();
+      await expect(input).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await input.fill("LO-9106");
+    const hit = page.locator(".hc-search-item", { hasText: "LO-9106" });
+    await expect(hit).toContainText("Delivered");
+    await hit.click();
+    await expect(page).toHaveURL(/\/fulfillment\/lo-9106/);
+  });
+
   test("the list opens on open orders, filters by stage, and finds an order by number", async ({ page }) => {
     await page.goto("/fulfillment");
     await expect(page.getByRole("heading", { level: 1, name: "Fulfilment" })).toBeVisible();
     for (const number of ["LO-9101", "LO-9102", "LO-9103", "LO-9104", "LO-9105", "LO-9107"]) await expect(table(page)).toContainText(number);
     await expect(table(page)).not.toContainText("LO-9106");
 
-    const stages = page.getByRole("navigation", { name: "Filter by stage" });
-    for (const name of ["Open", "Placed", "Sourcing", "Ordered", "Shipped", "Delivered", "Cancelled", "All"]) await expect(stages.getByRole("link", { name, exact: true })).toBeVisible();
-    await expect(stages.getByRole("link", { name: "Open", exact: true })).toHaveAttribute("aria-current", "page");
+    const menu = page.locator("details.fd-menu").filter({ has: page.getByRole("group", { name: "Stage", includeHidden: true }) });
+    const stages = menu.getByRole("group", { name: "Stage" });
+    const tick = (name: string) => stages.getByRole("checkbox", { name, exact: true });
+    const apply = () => stages.getByRole("button", { name: "Apply" }).click();
+    await menu.locator("> summary").click();
+    await expect(tick("Placed")).toBeChecked();
+    // Finished stages are folded away until one of them is ticked.
+    await expect(tick("Delivered")).toBeHidden();
 
-    await stages.getByRole("link", { name: "Delivered", exact: true }).click();
-    await expect(page).toHaveURL(/stage=delivered/);
+    // Several stages at once.
+    await stages.getByRole("button", { name: "Clear" }).click();
+    await tick("Placed").check();
+    await stages.locator("summary", { hasText: "Finished" }).click();
+    await tick("Delivered").check();
+    await apply();
+    await expect(page).toHaveURL(/stage=placed&stage=delivered/);
+    await expect(table(page)).toContainText("LO-9101");
     await expect(table(page)).toContainText("LO-9106");
-    await expect(table(page)).not.toContainText("LO-9101");
+    await expect(table(page)).not.toContainText("LO-9104");
 
-    await stages.getByRole("link", { name: "All", exact: true }).click();
+    await menu.locator("> summary").click();
+    for (const name of ["Sourcing", "Ordered", "Shipped", "Cancelled"]) await tick(name).check();
+    await apply();
     // The search form carries the current filters, so wait for the All page before searching from it.
-    await expect(stages.getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(table(page)).toContainText("LO-9104");
     await page.getByRole("searchbox", { name: "Search orders" }).fill("LO-9105");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page).toHaveURL(/stage=all&q=LO-9105/);
+    await expect(page).toHaveURL(/q=LO-9105&stage=/);
     await expect(table(page).locator("tbody tr")).toHaveCount(1);
     await expect(table(page)).toContainText("LO-9105");
   });
@@ -213,6 +241,9 @@ test.describe("as a fulfiller", () => {
     await page.getByRole("button", { name: "Mark ordered" }).click();
     await expect(page.getByRole("complementary", { name: "Next step" }).getByRole("alert")).toContainText("over the $43.50 budget");
     await expect(page.locator(".fd-steps [aria-current=step]")).toContainText("Sourcing");
+    // A refusal keeps what was typed.
+    await expect(page.getByLabel("Bought from")).toHaveValue("Example parts shop");
+    await expect(page.getByLabel("What you paid, in US dollars")).toHaveValue("99.00");
 
     await page.getByLabel("What you paid, in US dollars").fill("20.00");
     await page.getByRole("button", { name: "Mark ordered" }).click();
@@ -234,7 +265,8 @@ test.describe("other roles", () => {
     await actAs(context, "owner");
     await page.goto("/fulfillers");
     await expect(page.getByRole("heading", { level: 1, name: "Fulfillers" })).toBeVisible();
-    const row = page.getByRole("row").filter({ hasText: "Test fulfiller" });
+    // The leaderboard below lists the same names, so the roster is the first table.
+    const row = page.getByRole("table").first().getByRole("row").filter({ hasText: "Test fulfiller" });
     await expect(row).toBeVisible();
     // The roster is read-only: Team & roles is the one place that adds or removes staff.
     await expect(page.getByRole("heading", { name: "Add a fulfiller" })).toHaveCount(0);

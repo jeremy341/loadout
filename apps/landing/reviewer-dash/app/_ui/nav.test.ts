@@ -107,7 +107,7 @@ function legacyHrefs(access: ReviewerAccess): string[] {
     [owner && access.isFulfiller, "/fulfillment"],
     // The moderator role added the Moderation hub (its three tabs) to a non-owner's bar.
     ...["/reports", "/violations", "/bans"].map((href): [boolean, string] => [!owner && access.isModerator, href]),
-    ...["/fulfillment/grants", "/shop", "/shop-detail", "/events", "/show-n-tell", "/community-goals", "/referrals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
+    ...["/fulfillment/custom", "/fulfillment/grants", "/shop", "/events", "/show-n-tell", "/community-goals", "/referrals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
       (href): [boolean, string] => [owner, href],
     ),
   ];
@@ -120,6 +120,8 @@ const ADDED_FOR_OWNERS = [
   "/mcp",
   "/news",
   "/operations",
+  "/ore",
+  "/program-stats",
   "/review/macros",
   "/review/fields",
   "/review/pay",
@@ -250,7 +252,7 @@ describe("the nav offers each role exactly what it did, plus the new owner pages
     expect(railItems(owner).map((item) => item.label)).toEqual([
       "Overview", "Review", "Projects", "Tickets", "Fulfilment",
       "Builders", "Reviewers", "Team & roles", "Notify",
-      "Moderation", "Community", "Operations", "Budget", "Review settings",
+      "Moderation", "Community", "Operations", "Budget", "Ore", "Program stats", "Review settings",
       "MCP access",
     ]);
     // The no-review marker takes reviewing from an owner but not their menu, as before.
@@ -275,11 +277,10 @@ describe("hubs and their tabs", () => {
     const nav = owner();
     const shop = hubTabsFor("/shop", nav);
     expect(shop?.hub.label).toBe("Fulfilment");
-    expect(shop?.tabs.map((tab) => tab.label)).toEqual(["Orders", "Grants", "Shop", "Item details", "Fulfillers"]);
+    expect(shop?.tabs.map((tab) => tab.label)).toEqual(["Orders", "Custom requests", "Grants", "Shop", "Fulfillers"]);
     expect(hubTabsFor("/fulfillment/grants", nav)?.active).toBe("/fulfillment/grants");
     expect(shop?.active).toBe("/shop");
     expect(hubTabsFor("/fulfillment/lo-1101", nav)?.active).toBe("/fulfillment");
-    expect(hubTabsFor("/shop-detail", nav)?.active).toBe("/shop-detail");
     expect(hubTabsFor("/bans", nav)?.hub.label).toBe("Moderation");
     // Ideas are moderated, so they are a Moderation tab and not a Community one (owner decision, 21 Dec 2026).
     expect(hubTabsFor("/ideas", nav)?.tabs.map((tab) => tab.label)).toEqual(["Reports", "Violations", "Bans", "Ideas"]);
@@ -288,6 +289,7 @@ describe("hubs and their tabs", () => {
     expect(activeNavHref("/violations", nav)).toBe("/reports");
     expect(activeNavHref("/news", nav)).toBe("/events");
     expect(activeNavHref("/fulfillers/abc", nav)).toBe("/fulfillment");
+    expect(activeNavHref("/fulfillment/lo-1101", nav)).toBe("/fulfillment");
   });
 
   test("Review settings draws its own strip, and a page outside a hub has none", () => {

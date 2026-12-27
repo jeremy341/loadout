@@ -23,7 +23,7 @@ mock.module("@/reviewer-dash/lib/db", () => ({
   listAdmins: async () => [],
   listHelpers: async () => [{ slack_user_id: "cmhelper" }],
   listFulfillers: async () => [],
-  listEvents: async () => [{ id: 1, type: "show_and_tell", name: "Demo night", config: {}, starts_at: "2027-01-01T10:00:00.000Z", ends_at: "2027-01-01T11:00:00.000Z", stopped_at: null, created_by: "cmowner" }],
+  pageEvents: async () => ({ page: 1, pages: 1, per: 50, total: 1, skip: 0, rows: [{ id: 1, type: "show_and_tell", name: "Demo night", config: {}, starts_at: "2027-01-01T10:00:00.000Z", ends_at: "2027-01-01T11:00:00.000Z", stopped_at: null, created_by: "cmowner" }] }),
   listFormSubmissions: async () => [{ id: 1, form_key: "review", slack_id: "U1", name: "Applicant", answers: {}, status: "accepted", decided_by: "cmowner", decided_at: "2026-12-20T10:00:00.000Z", interesting_at: null, interesting_by: "", created_at: "2026-12-19T10:00:00.000Z" }],
   listFormConfigs: async () => [{ form_key: "review", title: "Review", description: "", questions: [], close_at: null, updated_by: "cmowner", updated_at: null }],
 }));
@@ -66,5 +66,23 @@ describe("staff names on the desk", () => {
     expect(html).toContain("last edited by Jane Doe");
     expect(html).toMatch(/by (<!-- -->)?Jane Doe/);
     expect(html).not.toContain("cmowner");
+  });
+});
+
+describe("the one team list", () => {
+  const render = async (params: { role?: string }) => renderToStaticMarkup(await (await import("./admins/page")).default({ searchParams: Promise.resolve(params) }));
+
+  test("an owner has no remove, and a helper's remove names the role", async () => {
+    const html = await render({});
+    expect(html).toContain("Owners are set in the deployment settings");
+    expect(html).toContain("Helper role from Sam Field");
+    expect(html).not.toContain("Owner role from");
+    expect(html).not.toContain('value="cmowner"');
+  });
+
+  test("the role filter keeps only that role's people", async () => {
+    const html = await render({ role: "helper" });
+    expect(html).toContain("Sam Field");
+    expect(html).not.toContain("Jane Doe");
   });
 });

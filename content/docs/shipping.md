@@ -12,7 +12,7 @@ Once you've got a version working, take a moment to look at it as someone who ha
 
 1. **Try a fresh copy.** Follow your own README. For software, check the dependencies and run commands from a clean checkout. For hardware, check that the design files match the device you're showing.
 2. **Show it working.** Include a demo, recording, release or photos that demonstrate the actual behavior. A picture of the interface alone won't show whether the underlying system works.
-3. **Match the hours to this version.** Check the project name, journal entries and time records. Leave out hours already paid for an earlier ship.
+3. **Match the hours to this version.** Check the project name, tracked time and journal entries. Don't write down time Hackatime already recorded. Leave out hours already paid for an earlier ship.
 4. **Explain the decisions.** Keep the failed attempts and tests that led to the result. Those often explain the difficult part better than a list of finished features.
 5. **Credit the help.** Say what you built, what came from teammates, libraries or AI, and what you haven't tested yet.
 
@@ -26,16 +26,21 @@ Before you can submit, LOADOUT checks a few things for you. Each one that isn't 
 | --- | --- |
 | Description | At least 40 characters explaining the project. |
 | Track | One track chosen. |
-| Source | A public `https` link to your source code. A demo link is optional. If you add one, it must also be a public `https` link. |
+| Source | A public `https` link to your source code. |
+| Demo | A public `https` link that shows your project working, such as a live page, a release or a video. |
+| Links | The source address opens a git repository and the demo address opens. A software demo is something to try, so a GitHub page is only accepted if it is a releases page. |
+| Project image | One image on the project page. Needed once uploads are on; until then it waits. |
 | Journal | Optional. You can ship with no entries. An entry that is too short to save never reaches this check. [Your project journal](/docs/journal) has the entry rules. |
 | Photos | Waiting for uploads. Once uploads are on, each entry needs one photo for every 4 hours it logs, and at least one. |
 | README | A README of at least 100 words, in a public GitHub repository: only GitHub repositories are read, so a README anywhere else doesn't count. Badges, links and code don't count. |
 | Eligibility | Your account is eligible to take part. |
+| Mailing address | A mailing address on your Hack Club Auth account. After adding it, sign out and sign in again. It waits until LOADOUT can check. |
+| Coding time | Software needs at least 1 hour in the linked Hackatime project. It waits if LOADOUT has no Hackatime time to check. Hardware has no minimum. |
 | Your statement | You confirm the work isn't school work and isn't paid Hack Club work. |
 | Update note | For an update, or a resubmit after changes, a note of at least 100 characters about what changed. |
 | Hardware | At least one Lapse recording linked to a journal entry. |
 
-Hackatime hours show as waiting for now. They don't block you yet. Hardware ships are also checked for a `.csv` bill of materials, a `.step` or `.stp` export, a CAD source file or an Onshape link, a README image and at least one Lapse recording. A check that can't read its source doesn't block you.
+A check marked waiting doesn't block you. Hardware ships are also checked for a `.csv` bill of materials, a `.step` or `.stp` export, a CAD source file or an Onshape link, a README image and at least one Lapse recording. A check that can't read its source doesn't block you.
 
 ## Examples {#examples}
 

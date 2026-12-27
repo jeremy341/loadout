@@ -56,6 +56,7 @@ describe("fraudy", () => {
     let clock = new Date("2026-11-19T10:00:00Z");
     const client = {
       project: { findMany: async () => [{ id: "p1", ownerId: "o1", submittedAt }] },
+      projectCollaborator: { findMany: async () => [] },
       hackatimeLink: { findUnique: async () => ({ hackatimeUserId: "42" }) },
       hackatimeProject: { findMany: async () => [{ name: "thing" }] },
       fraudCheck: {
@@ -87,4 +88,21 @@ describe("fraudy", () => {
     expect(calls).toBe(FRAUDY_MAX_ATTEMPTS);
     expect(rows).toHaveLength(FRAUDY_MAX_ATTEMPTS);
   });
+});
+
+test("a team ship is asked about person by person, and the row keeps each one's split", async () => {
+  const created: { detail?: unknown }[] = [];
+  const client = {
+    project: { findMany: async () => [{ id: "p1", ownerId: "o1", submittedAt: new Date("2026-11-19T09:00:00Z") }] },
+    projectCollaborator: { findMany: async () => [{ personId: "m1" }, { personId: "m2" }] },
+    hackatimeLink: { findUnique: async ({ where }: { where: { personId: string } }) => (where.personId === "m2" ? null : { hackatimeUserId: where.personId === "o1" ? "1" : "2" }) },
+    hackatimeProject: { findMany: async () => [{ name: "thing" }] },
+    fraudCheck: { findMany: async () => [], findFirst: async () => null, create: async ({ data }: { data: { detail?: unknown } }) => (created.push(data), data) },
+  };
+  const fetch = async (_url: unknown, init?: RequestInit) => {
+    const owner = JSON.parse(String(init?.body)).hackatime_id === 1;
+    return new Response(JSON.stringify({ human_seconds: 3600, ai_seconds: owner ? 3600 : 0 }));
+  };
+  await sweepFraudy({ env: { LOADOUT_FRAUDY_KEY: "k" }, client: client as never, fetch, now: () => new Date("2026-11-19T10:00:00Z") });
+  expect(created[0]?.detail).toMatchObject({ humanSeconds: 7200, aiSeconds: 3600, people: [{ personId: "o1", humanSeconds: 3600, aiSeconds: 3600 }, { personId: "m1", humanSeconds: 3600, aiSeconds: 0 }] });
 });

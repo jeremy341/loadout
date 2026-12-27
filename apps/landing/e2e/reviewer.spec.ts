@@ -41,9 +41,21 @@ test.describe("the queue", () => {
   test("shows the review tabs and a table of ships", async ({ page }) => {
     await page.goto("/review");
     await expect(page).toHaveTitle(/LOADOUT Review/);
-    for (const name of [/^Needs review/, /^Reviewed/, /^Stats/, /^Ending score/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/, /^Reviewer log/, /^Audit notes/, /^Guidelines/]) {
+    for (const name of [/^Needs review/, /^Reviewed/, /^Fraud reviews/, /^Proposed bans/, /^Spot check/]) {
       await expect(page.getByRole("link", { name }).first()).toBeVisible();
     }
+    const more = page.getByRole("navigation", { name: "Review sections" }).getByRole("button", { name: "More" });
+    // A press before the page has hydrated does nothing, so press again until the list shows.
+    await expect(async () => {
+      if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+      await expect(page.getByRole("link", { name: "Stats" })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20000 });
+    for (const name of ["Stats", "Reviewer log", "Audit notes", "Guidelines"]) {
+      await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(more).toBeFocused();
     await expect(page.getByRole("link", { name: /^Needs review/ }).first()).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("columnheader", { name: "Maker" })).toBeVisible();
     await expect(page.locator(SHIP_LINKS).first()).toBeVisible();
@@ -79,15 +91,17 @@ test.describe("the queue", () => {
 
   test("the type filter narrows the table to the chosen type", async ({ page }) => {
     await page.goto("/review");
-    const type = page.getByLabel("Project type");
-    const games = type.locator('option[value="games"]');
-    const expected = Number((await games.textContent())!.replace(/\D/g, ""));
-    await type.selectOption("games");
-    await page.getByRole("button", { name: "Apply" }).click();
+    const menu = page.locator("details.fd-menu").filter({ has: page.getByRole("group", { name: "Project type", includeHidden: true }) });
+    const type = menu.getByRole("group", { name: "Project type" });
+    await menu.locator("> summary").click();
+    const expected = Number((await type.locator("label", { hasText: "Games" }).textContent())!.replace(/\D/g, ""));
+    await type.getByRole("radio", { name: /^Games/ }).check();
+    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=games/);
     await expect(page.locator(SHIP_LINKS)).toHaveCount(expected);
-    await type.selectOption("all");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await menu.locator("> summary").click();
+    await type.getByRole("radio", { name: /^All types/ }).check();
+    await type.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/type=all/);
   });
 });
@@ -102,19 +116,17 @@ test.describe("the review desk", () => {
     // The form shows with no click and no "Start reviewing" step: viewing claims nothing, the first edit does.
     await expect(page.getByLabel("Hours to credit")).toBeVisible();
     await expect(page.getByRole("button", { name: "Start reviewing" })).toHaveCount(0);
-    await expect(page.getByText("Not claimed yet").or(page.getByText("Review claimed by you"))).toBeVisible();
   });
 
-  test("editing the form shows the one-track line, the live credit line and the verdict buttons", async ({ page }) => {
+  test("editing the form shows the live credit line and the verdict buttons", async ({ page }) => {
     await startReviewing(page);
-    await expect(page.getByText(/All Track XP from this ship goes to this track/)).toBeVisible();
-    const credit = page.getByText(/^Credit: \d+ Ore/);
-    await expect(credit).toBeVisible();
-    // Hours can only be lowered; the credit line follows without a save.
+    // Hours and Ore are stated once, by the buttons, and follow the hours field without a save.
+    const credit = page.locator(".rf-bar-credit");
+    await expect(credit).toHaveText("Proposes 6h · 60 Ore for the final pass");
     await page.getByLabel("Hours to credit").fill("5");
-    await expect(credit).toHaveText(/^Credit: 50 Ore/);
+    await expect(credit).toContainText("50 Ore");
     await page.getByLabel("Hours to credit").fill("6");
-    await expect(credit).toHaveText(/^Credit: 60 Ore/);
+    await expect(credit).toContainText("60 Ore");
     for (const name of ["Approve", "Request changes", "Propose ban"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     }
@@ -172,16 +184,50 @@ test.describe("the review desk", () => {
     await expect(page.getByLabel("Note to the builder")).toHaveValue("Nice work on the assembler. Keep it up!");
   });
 
+  test("what Approve still needs is listed, and each item focuses its field", async ({ page }) => {
+    await startReviewing(page);
+    const needs = page.locator(".rf-needs");
+    await needs.getByRole("button", { name: "Technical features" }).click();
+    await expect(page.getByLabel("Technical features")).toBeFocused();
+    await page.getByLabel("Technical features").fill("A two pass assembler with a symbol table, expression parser, listing output and tests for each opcode form.");
+    await needs.getByRole("button", { name: "Why lower the hours?" }).click();
+    await page.getByLabel("Why lower the hours?").fill("Two journal entries were cut.");
+    await needs.getByRole("button", { name: "Additional notes" }).click();
+    await expect(page.getByLabel("Additional notes")).toBeFocused();
+    await page.getByLabel("Additional notes").fill("Checked on the repository.");
+    await expect(needs.getByRole("button", { name: "Additional notes" })).toHaveCount(0);
+  });
+
+  test("Request changes offers the reasons first, Esc backs out and a second press sends", async ({ page }) => {
+    await startReviewing(page);
+    await page.getByLabel("Note to the builder").fill("Please add run steps to the README.");
+    const reasons = page.getByRole("group", { name: "Reason for requesting changes" });
+    const send = page.getByRole("button", { name: "Request changes", exact: true });
+    await expect(reasons).toHaveCount(0);
+    await send.click();
+    await expect(reasons.getByRole("button").first()).toBeFocused();
+    await expect(page.getByText(/Sending your verdict in/)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(reasons).toHaveCount(0);
+    await expect(send).toBeFocused();
+    await page.keyboard.press("Control+Shift+Enter");
+    await expect(reasons).toBeVisible();
+    await page.keyboard.press("Control+Shift+Enter");
+    await expect(page.getByText("Sending your verdict in 5s")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText(/Sending your verdict in/)).toHaveCount(0);
+  });
+
   test("there is one ban path: the Actions tab points to the verdict bar", async ({ page }) => {
     await startReviewing(page);
     await page.getByRole("tab", { name: "Actions" }).click();
-    await expect(page.getByText("use the ban button beside the verdicts")).toBeVisible();
+    await expect(page.getByText("use the ban button on the Review tab")).toBeVisible();
     await expect(page.getByText("Ban project (permanent)")).toHaveCount(0);
   });
 
   test("/track in the note expands to the reason for the ship's track", async ({ page }) => {
     await startReviewing(page);
-    const note = page.getByPlaceholder(/Say what works/);
+    const note = page.getByPlaceholder(/restaurant menu/);
     // Typing before the page has hydrated is lost when React takes over, so type again until the shortcut expands.
     await expect(async () => {
       await note.fill("");
@@ -267,26 +313,31 @@ test("an address that does not exist stays inside the desk for staff", async ({ 
 
 test.describe("shop and fulfilment", () => {
   test("the shop prices items in Ore and has no regions", async ({ page }) => {
-    // The browser database is seeded, so both pages show the real catalogue: stock and visibility on Shop, the price on Item details.
+    // The browser database is seeded, so this is the real catalogue: one searchable list whose rows open to stock, price and visibility.
     await page.goto("/shop");
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toBeVisible();
     await expect(page.getByText(/\d+ Ore/).first()).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Units left" })).toBeVisible();
+    await expect(page.getByText(/Showing 1-25 of \d+ items/)).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/region/i);
     // The shop-wide sale is set here: a whole percent and an optional end in UTC. Nothing is saved, so the shop's prices stay as seeded.
     await expect(page.getByRole("heading", { name: "Shop-wide sale" })).toBeVisible();
     await expect(page.getByLabel("Percent off")).toHaveAttribute("max", "40");
     await expect(page.getByLabel("Ends (UTC), optional")).toHaveAttribute("type", "datetime-local");
-    await page.goto("/shop-detail");
-    await expect(page.getByText(/Base price \(Ore\)/).first()).toBeVisible();
-    await expect(page.locator("main")).not.toContainText(/region/i);
+    const row = page.locator(".sp-row").first();
+    await row.locator("summary").first().click();
+    await expect(row.getByLabel(/Units left/).first()).toBeVisible();
+    await expect(row.getByText(/Base price \(Ore\)/)).toBeVisible();
+    // The old Item details address leads to the same list, keeping its search.
+    await page.goto("/shop-detail?q=zzz-no-such-item");
+    await expect(page).toHaveURL(/\/shop\?q=zzz-no-such-item$/);
+    await expect(page.getByText("No item matches.")).toBeVisible();
   });
 
   test("the fulfilment desk filters by its six stages", async ({ page }) => {
     await page.goto("/fulfillment");
-    const stages = page.getByRole("navigation", { name: "Filter by stage" });
+    const stages = page.getByRole("group", { name: "Stage", includeHidden: true });
     for (const stage of ["Placed", "Sourcing", "Ordered", "Shipped", "Delivered", "Cancelled"]) {
-      await expect(stages.getByRole("link", { name: stage, exact: true })).toBeVisible();
+      await expect(stages.getByRole("checkbox", { name: stage, exact: true, includeHidden: true })).toHaveCount(1);
     }
   });
 });

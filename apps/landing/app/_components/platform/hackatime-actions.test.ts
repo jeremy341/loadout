@@ -7,11 +7,10 @@ import * as realRateLimit from "@/lib/platform/rate-limit-db";
 import * as realSession from "@/lib/platform/session";
 
 // Impersonation is read-only (lib/platform/session.ts canWriteAsViewer): a staff member acting as a builder must not refresh,
-// unlink or re-link that builder's Hackatime account. The real canWriteAsViewer runs here; only the viewer and the writes are fake.
+// or re-link that builder's Hackatime account. The real canWriteAsViewer runs here; only the viewer and the writes are fake.
 type TestViewer = { id: string; impersonation?: { id: string; actorId: string; actorName: string } };
 let viewer: TestViewer | null = null;
 const calls: string[] = [];
-const unlinkActors: string[] = [];
 
 mock.module("@/lib/platform/session", () => ({ ...realSession, readViewer: async () => viewer }));
 mock.module("@/lib/platform/db", () => ({ ...realDb, databaseConfigured: () => true }));
@@ -21,11 +20,6 @@ mock.module("@/lib/platform/hackatime/data", () => ({
   manualRefresh: async () => {
     calls.push("refresh");
     return { ok: true, days: 0, flagged: 0 };
-  },
-  unlinkHackatime: async (personId: string, actorId: string = personId) => {
-    calls.push("unlink");
-    unlinkActors.push(actorId);
-    return { ok: true };
   },
   syncPerson: async () => {
     calls.push("sync");
@@ -67,7 +61,7 @@ mock.module("@/lib/platform/hackatime/oauth-data", () => ({
 }));
 mock.module("@/lib/platform/rate-limit-db", () => ({ ...realRateLimit, checkLimit: async () => ({ ok: true, limit: 10, remaining: 9, resetAt: new Date() }) }));
 
-const { refreshHackatimeAction, unlinkHackatimeAction } = await import("./hackatime-actions");
+const { refreshHackatimeAction } = await import("./hackatime-actions");
 const { POST: start } = await import("@/app/api/auth/hackatime/start/route");
 const { GET: callback } = await import("@/app/api/auth/hackatime/callback/route");
 
@@ -105,21 +99,17 @@ describe("Hackatime writes during an impersonation", () => {
   beforeEach(() => {
     delete process.env.LOADOUT_IMPERSONATION_WRITES;
     calls.length = 0;
-    unlinkActors.length = 0;
   });
 
-  test("the builder can refresh and unlink their own link", async () => {
+  test("the builder can refresh their own link", async () => {
     viewer = builder;
     expect(await refreshHackatimeAction()).toEqual({ ok: true });
-    expect(await unlinkHackatimeAction()).toEqual({ ok: true });
-    expect(calls).toEqual(["refresh", "unlink"]);
-    expect(unlinkActors).toEqual(["builder"]);
+    expect(calls).toEqual(["refresh"]);
   });
 
-  test("an impersonating staff member cannot refresh or unlink", async () => {
+  test("an impersonating staff member cannot refresh", async () => {
     viewer = impersonated;
     expect(await refreshHackatimeAction()).toEqual({ ok: false, code: "read-only" });
-    expect(await unlinkHackatimeAction()).toEqual({ ok: false, code: "read-only" });
     expect(calls).toEqual([]);
   });
 
@@ -145,12 +135,5 @@ describe("Hackatime writes during an impersonation", () => {
     const response = await callback(callbackRequest());
     expect(response.headers.get("location")).toContain("hackatime=connected");
     expect(calls).toEqual(["start", "consume", "link", "sync"]);
-  });
-
-  test("with impersonation writes switched on, the unlink audit row names the staff member", async () => {
-    process.env.LOADOUT_IMPERSONATION_WRITES = "1";
-    viewer = impersonated;
-    expect(await unlinkHackatimeAction()).toEqual({ ok: true });
-    expect(unlinkActors).toEqual(["staff"]);
   });
 });

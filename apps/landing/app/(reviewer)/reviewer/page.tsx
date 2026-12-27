@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage, can, landingFor } from "@/reviewer-dash/lib/guard";
 import { loadOverview, type OverviewData } from "@/reviewer-dash/lib/deskViews";
+import { waitingItems, type WaitingItem } from "@/reviewer-dash/lib/waiting";
 import DataNote from "@/reviewer-dash/app/_ui/DataNote";
 import NotAvailableYet from "@/reviewer-dash/app/_ui/NotAvailableYet";
 import { GrowthChart } from "@/reviewer-dash/app/_components/GrowthChart";
@@ -78,12 +79,38 @@ export default async function Overview({
       </div>
     );
   }
+  const waiting = await waitingItems(access);
+
   return (
     <div className="flex flex-col gap-6">
       {header}
+      <WaitingForYou items={waiting} />
       {loaded.source === "sample" && <DataNote kind="sample">These figures count fixture records.</DataNote>}
       <OverviewBody data={loaded.data} showModeration={showModeration} />
     </div>
+  );
+}
+
+// The same counts as the sidebar (lib/waiting.ts). A count that could not be read is absent, so it is never reported as clear.
+function WaitingForYou({ items }: { items: WaitingItem[] }) {
+  const open = items.filter((item) => item.count > 0);
+  return (
+    <Card padding="flush">
+      <CardHeader title="Waiting for you" icon="notification" />
+      {open.length === 0 ? (
+        <p className="hc-caption px-4 pb-4 text-sm">{items.length === 0 ? "The counts could not be read." : "No open reports, proposed bans, tickets or form submissions."}</p>
+      ) : (
+        <ul>
+          {open.map((item) => (
+            <li key={item.key} className="hc-list-row px-4 py-3">
+              <TextLink href={item.href} className="font-bold">
+                {item.text}
+              </TextLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

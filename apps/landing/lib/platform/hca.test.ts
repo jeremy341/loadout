@@ -204,6 +204,12 @@ describe("parseIdentity", () => {
   test("has no address unless Hack Club Auth sent one", () => {
     const identity = parseIdentity({ identity: { id: "ident!abc123", first_name: "Sam" } });
     expect(identity?.shipTo).toBeNull();
+    expect(identity?.hasAddress).toBeNull();
+  });
+  test("says whether the address list held a complete address", () => {
+    expect(parseIdentity({ identity: { id: "x1", addresses: [] } })?.hasAddress).toBe(false);
+    expect(parseIdentity({ identity: { id: "x1", addresses: [{ line_1: "9 Lane" }] } })?.hasAddress).toBe(false);
+    expect(parseIdentity({ identity: { id: "x1", addresses: [{ line_1: "9 Lane", city: "Oslo", country: "NO" }] } })?.hasAddress).toBe(true);
   });
   test("keeps the primary address and never the phone number", () => {
     const identity = parseIdentity({

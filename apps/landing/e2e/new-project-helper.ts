@@ -60,14 +60,12 @@ export async function openProjectTab(page: Page, tab: ProjectTab) {
 }
 
 // Fills the Settings tab form. Only the fields given are changed. Does not press Save.
-export async function fillProjectSettings(page: Page, fields: { name?: string; description?: string; capabilityStatement?: string; openSourceLicense?: string; researchMode?: boolean; repoUrl?: string; demoUrl?: string; track?: WizardTrack }) {
+export async function fillProjectSettings(page: Page, fields: { name?: string; description?: string; capabilityStatement?: string; openSourceLicense?: string; repoUrl?: string; demoUrl?: string; track?: WizardTrack }) {
   const form = page.getByRole("region", { name: "Project details" });
   if (fields.name !== undefined) await form.getByLabel("Project name").fill(fields.name);
   if (fields.description !== undefined) await form.getByLabel(/^Description/).fill(fields.description);
   if (fields.capabilityStatement !== undefined) await form.getByLabel("Capability Statement").fill(fields.capabilityStatement);
   if (fields.openSourceLicense !== undefined) await form.getByLabel("Open-source licence").fill(fields.openSourceLicense);
-  if (fields.researchMode === true) await form.getByLabel("Research Mode").check();
-  else if (fields.researchMode === false) await form.getByLabel("Research Mode").uncheck();
   if (fields.repoUrl !== undefined) await form.getByLabel(/^Source code address/).fill(fields.repoUrl);
   if (fields.demoUrl !== undefined) await form.getByLabel(/^Demo address/).fill(fields.demoUrl);
   if (fields.track) await form.getByRole("radio", { name: new RegExp(`^${fields.track}`) }).check();

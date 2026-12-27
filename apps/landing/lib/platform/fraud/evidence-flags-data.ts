@@ -4,6 +4,7 @@
 // API:
 //   flagInputFor(client, projectId)          the rules' input for one ship, or null
 //   shipFlags(seq, client?)                  this ship's flags by its desk number, each with its dismissal if there is one
+import { shipHourRows } from "../hackatime/freeze";
 import type { PrismaClient } from "../../generated/prisma/client";
 import { databaseConfigured, db } from "../db";
 import { kindOfTrack } from "../review-decisions";
@@ -24,9 +25,11 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
       track: true,
       status: true,
       ownerId: true,
+      submittedAt: true,
+      hoursFrozenAt: true,
       collaborators: { where: { status: "accepted" }, select: { personId: true } },
       hackatimeProjects: { select: { personId: true, name: true } },
-      journal: { select: { seq: true, authorId: true, hours: true, body: true, createdAt: true, status: true } },
+      journal: { where: { tracked: false }, select: { seq: true, authorId: true, hours: true, body: true, createdAt: true, status: true } },
     },
   });
   if (!project) return null;
@@ -37,7 +40,7 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
     client.person.findMany({ where: { id: { in: team } }, select: { id: true, displayName: true } }),
     client.hackatimeLink.findMany({ where: { personId: { in: team } }, select: { personId: true } }),
     client.journalEntry.findMany({
-      where: { authorId: { in: team }, projectId: { not: project.id } },
+      where: { authorId: { in: team }, projectId: { not: project.id }, tracked: false },
       select: { body: true, project: { select: { title: true, seq: true } } },
       orderBy: { createdAt: "desc" },
       take: OTHER_ENTRIES_MAX,
@@ -45,12 +48,13 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
   ]);
   const names = new Map(people.map((person) => [person.id, person.displayName]));
   const mapped = project.hackatimeProjects;
-  const rows = mapped.length
+  const live = mapped.length
     ? await client.hoursDay.findMany({
         where: { OR: mapped.map((m) => ({ personId: m.personId, hackatimeName: m.name })) },
-        select: { personId: true, day: true, seconds: true },
+        select: { personId: true, hackatimeName: true, day: true, seconds: true },
       })
     : [];
+  const rows = await shipHourRows(project, live, mapped.map((m) => ({ ...m, projectId: project.id })));
   const perDay = new Map<string, { personId: string; day: string; seconds: number }>();
   for (const row of rows) {
     const day = row.day.toISOString().slice(0, 10);
@@ -70,6 +74,22 @@ export async function flagInputFor(client: Store, projectId: string): Promise<{ 
       names,
     },
   };
+}
+
+export type Dismissal = { by: string; reason: string };
+
+// Which of a ship's flagged checks a reviewer has dismissed, by key, with who did it and why.
+export async function checkDismissals(seq: number, client?: Store): Promise<Record<string, Dismissal>> {
+  if (!client && !databaseConfigured()) return {};
+  try {
+    const store: Store = client ?? db();
+    const rows = await store.evidenceFlagDismissal.findMany({ where: { project: { seq }, key: { startsWith: "check:" } } });
+    const people = await store.person.findMany({ where: { id: { in: rows.map((row) => row.dismissedById) } }, select: { id: true, displayName: true } });
+    const names = new Map(people.map((person) => [person.id, person.displayName]));
+    return Object.fromEntries(rows.map((row) => [row.key, { by: names.get(row.dismissedById) ?? "A reviewer", reason: row.reason }]));
+  } catch {
+    return {};
+  }
 }
 
 export async function shipFlags(seq: number, client?: Store): Promise<ShownFlag[]> {

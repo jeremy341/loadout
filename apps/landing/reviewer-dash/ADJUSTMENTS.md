@@ -234,6 +234,7 @@ Rules: `.ulpi/design/reviewer-roles.md`. Matrix: `lib/reviewer/route-matrix.ts` 
 | `app/_ui/ViewAs.tsx`, `app/(reviewer)/reviewer/layout.tsx` | Development-only "View as" menu; badge count scoped to the viewer's queue. | role preview |
 | `review/hardware`, `removed`, `stats` pages | Added the missing `requirePage`. | unguarded pages |
 | `review/(tabs)/layout.tsx`, `lib/db.ts` | Queue-scoped counts (`countReviewTabs(kind)`). | hardware-only reviewers never see software counts |
+| `_components/ReviewTabs.tsx`, `reviewer-root.css` | Stats, Reviewer log, Audit notes and Guidelines sit under a More button. Ending score is hidden (`ENDING_SCORE_SHOWN`); its code stays. | ten tabs were too many to scan (owner, Dec 2026) |
 | `projects/page.tsx`, `projects/[id]/page.tsx` | Queue and stage visibility (`canReadReviewEvidence`), as the desk and search. | Pixl leaves the project pages open to every reviewer |
 | `review/[id]/page.tsx` | Read-only notice and no Flagship card for a person set to not review. | no_review |
 | `reviewers/[id]/page.tsx` | Full-queue control. | marker had no control |
@@ -455,7 +456,7 @@ Brief: `.ulpi/design/reviewer-mcp.md`. Owner decision: port Pixl's staff MCP ser
 | `lib/mcp/tokenStore.ts` | Prisma and a serializable transaction where Pixl uses SQL and an advisory lock. | LOADOUT's data access is Prisma. |
 | `lib/mcp/safe.ts`, `safe.test.ts` | Only the text and number guards, plus `safeHttp`. | Pixl's SQL readers are replaced by `sources.ts`. |
 | `lib/mcp/sources.ts` (new) | The data behind the tools: the functions the reviewer pages call, and `accessForPerson`. | A tool answers from what the dashboard shows, sample rows in development included, and says so. |
-| `lib/mcp/tools.ts`, `tools.test.ts`, `e2e.test.ts` | Tools read `McpSources` instead of running SQL; `pixl_*` became `loadout_*`; `ban_player` became `ban_propose` (a different owner confirms on Bans, as the dashboard's own rule); review tools need the guidelines acknowledged; `loadout_stats` is owner-only like the Overview; tools with no LOADOUT data are not ported. Applied confirm tokens are rows of `McpConfirmUse` (Pixl stamps them into `mod_actions`). | LOADOUT's moderation rule, its pages' role gates, and its schema. |
+| `lib/mcp/tools.ts`, `tools.test.ts`, `e2e.test.ts` | Tools read `McpSources` instead of running SQL; `pixl_*` became `loadout_*`; `ban_player` became `ban_propose` (a different owner confirms on Bans, as the dashboard's own rule); review tools need the guidelines acknowledged; `loadout_stats` is owner-only like the Overview; `tools-more.ts` holds the rest of Pixl's tools on Prisma (all but `ban_player` and `bounty_claims`). Applied confirm tokens are rows of `McpConfirmUse` (Pixl stamps them into `mod_actions`). | LOADOUT's moderation rule, its pages' role gates, and its schema. |
 | `app/api/mcp/route.ts` | Answers on the review host only; audits with the Person id. | Every reviewer API answers only there (`lib/reviewer/host.ts`). |
 | `lib/mcp/clients.ts`, `clients.test.ts` (new) | Setup text for Claude Code, Codex, T3 Code, OpenCode, Gemini CLI, Cursor and other clients, in a "Connect an app" card on the page. | Pixl shows the Claude Code command only; staff here use other clients too. |
 | `app/(reviewer)/reviewer/mcp/` | Pixl's page, actions and client component; owners see other people's tokens by display name; no-database notice. | Person ids are opaque to read. |
@@ -511,7 +512,7 @@ Brief: `.ulpi/design/reviewer-fields-deflation.md`. Owner decision, 21 Dec 2026.
 Brief: `.ulpi/design/reviewer-staff-shop.md`. Owner decision, 21 Dec 2026.
 
 - Staff settings (theme, macros, panel width, review defaults) are saved per person in `StaffSetting` (migration `20261221140000_staff_settings`), read through `parseStaffSettings`. They were kept in memory and refused in production. Erasure removes the row and the export includes it. Only a preview with no database still keeps them in memory.
-- With a database, Shop and Item details edit the real catalogue (`lib/platform/shop-admin-data.ts`): show or hide an item, set its units left, set its price and price links, each audited as `shop.item.*`. A price set by hand (`ShopItem.priceSetAt`, migration `20261221150000_shop_item_staff_price`) is kept by the shop seed and not posted as a change. The sample catalogue editor stays for a preview with no database.
+- With a database, Shop edits the real catalogue (one searchable list; `/shop-detail` redirects to it, brief `.ulpi/design/shop-admin-cleanup.md`; `lib/platform/shop-admin-data.ts`): show or hide an item, set its units left, set its price and price links, each audited as `shop.item.*`. A price set by hand (`ShopItem.priceSetAt`, migration `20261221150000_shop_item_staff_price`) is kept by the shop seed and not posted as a change. The sample catalogue editor stays for a preview with no database.
 - An owner who holds an order's claim or raised its over-budget flag cannot approve that flag (`clearOrderFlag`, `nextStep`): another owner does.
 - Custom Orders are quoted, sent back for changes or declined by owners only, and never by the person who asked for one.
 
@@ -565,6 +566,15 @@ Owner decision: journal edits, the public journal link and the project actions b
 - The pending-queue poll writes no audit row when allowed (refusals still do) and pauses while the tab is hidden.
 - Archive, unarchive, reject, restore and send back to review work on real ships (`lib/platform/desk-extras.ts`, `review-actions.ts`). Owners only, never on their own or a team project, with a reason and an audit row. Rejected is a flag beside the status. Send back takes back the Ore the ship earned (the same code as Unship) and puts it at the front of the first-pass queue.
 - Spot check counts claimed ships, as its list does. A decided ban proposal returns to Proposed bans when no ship follows. `/second-pass?view=bans` opens Proposed bans. Desk text says Spot check.
+
+## Hackatime tab: stats and charts (26 Dec 2026)
+
+Brief: `.ulpi/design/reviewer-hackatime-tab.md`. Matches Pixl's `HackatimePanel`, `FileTimeCard` and trust card, on LOADOUT's stored daily rows.
+
+- `HackatimePanel.tsx`: tiles (tracked time, coding sessions, days coded, longest day), `HackatimeDays.tsx` (time by day or week, flagged days striped, a table of every value) and a bar per linked Hackatime project. Project and builder pages use the same panel without the live parts.
+- `HackatimeDetail.tsx` (`HackatimePerson`): coding sessions through `loadSessions` (`lib/platform/hackatime/review-evidence.ts`), counted from the spans commits already use; trust factor, `HackatimeBreakdown.tsx` donut and time by file stay behind `LOADOUT_HACKATIME_REVIEW_DETAIL`. Read once, when the tab is first opened.
+- Not taken from Pixl: "% of all-time" per project, because it would show how much a builder codes elsewhere.
+- `ChartFills.tsx`: the budget page's pattern fills, now shared. Sample ships fill the charts from their own journal days, languages and trust.
 
 ## Hand edits the copy script would have undone (25 Dec 2026)
 

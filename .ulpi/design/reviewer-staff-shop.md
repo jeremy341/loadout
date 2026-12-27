@@ -1,6 +1,6 @@
 # Reviewer site: the real shop for owners
 
-**Status:** Scoped implementation brief, 21 Dec 2026.
+**Status:** Scoped implementation brief, 21 Dec 2026. The layout rules below are replaced by [shop-admin-cleanup.md](shop-admin-cleanup.md): one searchable Shop list, with `/shop-detail` redirecting to it.
 **Owner decision:** the staff Shop and Item details pages change the real catalogue, not a sample copy (owner, 21 Dec 2026).
 **Binds to:** [`DESIGN.md`](DESIGN.md), the [design system](../../docs/design/system/design-system.md), [reviewer-orchard-layout.md](reviewer-orchard-layout.md).
 **Surfaces:** `/shop` and `/shop-detail` on the reviewer site, when a database is configured.

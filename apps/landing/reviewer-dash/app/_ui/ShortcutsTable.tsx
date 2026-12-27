@@ -78,8 +78,18 @@ export default function ShortcutsTable({ hrefs }: { hrefs: ReadonlySet<string> }
             </>
           }
         >
-          On a ship: approve (add Shift to request changes)
+          On a ship: approve
         </Row>
+        <Row
+          keys={
+            <>
+              <Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Enter</Kbd>
+            </>
+          }
+        >
+          On a ship: request changes (once to pick a reason, again to send)
+        </Row>
+        <Row keys={<Kbd>Esc</Kbd>}>On a ship: undo a verdict before it is sent, or leave the reason step</Row>
       </tbody>
     </table>
   );

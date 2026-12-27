@@ -4,6 +4,7 @@
 // Stages are derived, not stored: Placed -> Sourcing -> Ordered -> Shipped, then Delivered or Cancelled. "Sourcing" is a placed order
 // with an open fulfiller claim, and "Ordered" is the stored status "packed", so every existing order renders without a migration.
 import { USD_PER_TEN_ORE } from "./review";
+import { FLAG_CLEARED_STATUS, FLAG_STATUS, UNFULFILLED_STATUS } from "./shop-rules";
 
 export const DESK_STAGES = ["placed", "sourcing", "ordered", "shipped", "delivered", "cancelled"] as const;
 export type DeskStage = (typeof DESK_STAGES)[number];
@@ -18,7 +19,7 @@ export const DESK_STAGE_LABEL: Record<DeskStage, string> = {
 };
 
 // The stages still waiting on someone. The list opens on these.
-const OPEN_STAGES: readonly DeskStage[] = ["placed", "sourcing", "ordered", "shipped"];
+export const OPEN_STAGES: readonly DeskStage[] = ["placed", "sourcing", "ordered", "shipped"];
 // The steps an order walks through, in order, as the order page lists them.
 export const DESK_STEPS: readonly DeskStage[] = ["placed", "sourcing", "ordered", "shipped", "delivered"];
 
@@ -69,33 +70,55 @@ export function formatUsd(cents: number): string {
   return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
 }
 
-export type FlagEvent = { status: string; at: Date };
+export type FlagEvent = { status: string; at: Date; approvedCents?: number | null };
 
-// An owner approved spending over the budget: the newest flag event is a clear.
-export function overBudgetApproved(events: readonly FlagEvent[]): boolean {
-  const flags = events.filter((event) => event.status === "flagged" || event.status === "flag_cleared");
-  if (flags.length === 0) return false;
+// The most an owner or lead approved spending, when the newest flag event is their approval. An approval given before a shipment was
+// undone no longer counts (the next attempt is a new purchase), and one with no amount recorded approves nothing over the budget.
+export function approvedSpendCents(events: readonly FlagEvent[]): number | null {
+  const undone = Math.max(-Infinity, ...events.filter((event) => event.status === UNFULFILLED_STATUS).map((event) => event.at.getTime()));
+  const flags = events.filter((event) => (event.status === FLAG_STATUS || event.status === FLAG_CLEARED_STATUS) && event.at.getTime() > undone);
+  if (flags.length === 0) return null;
   const newest = flags.reduce((latest, event) => (event.at.getTime() >= latest.at.getTime() ? event : latest));
-  return newest.status === "flag_cleared";
+  return newest.status === FLAG_CLEARED_STATUS ? (newest.approvedCents ?? null) : null;
+}
+
+// What may be spent on an order: its budget, or the approved amount when that is higher.
+export function spendLimitCents(budgetOre: number, approvedCents: number | null): number {
+  return Math.max(budgetCents(budgetOre), approvedCents ?? 0);
 }
 
 export type Verdict = { ok: true } | { ok: false; code: string; message: string };
 
-// The over-budget check on Sourcing -> Ordered. A cost within the budget goes through. A cost above it goes through only after an
-// owner approved it (cleared a flag); otherwise the fulfiller flags it with the supplier and price instead of buying.
-// budgetOre is the order's Ore before discounts (budgetOreOf).
-export function checkOrderedCost(input: { costCents: number; budgetOre: number; flagged: boolean; approved: boolean }): Verdict {
+// The over-budget check on Sourcing -> Ordered. A cost within the budget goes through. A cost above it goes through only up to the
+// amount an owner or lead approved (cleared a flag with); otherwise the fulfiller flags it with the supplier and price instead of
+// buying. budgetOre is the order's Ore before discounts (budgetOreOf).
+export function checkOrderedCost(input: { costCents: number; budgetOre: number; flagged: boolean; approvedCents: number | null }): Verdict {
   if (input.flagged) {
     return { ok: false, code: "flagged", message: "This order is flagged over budget. An owner has to approve it before you buy." };
   }
   const budget = budgetCents(input.budgetOre);
-  if (input.costCents <= budget || input.approved) return { ok: true };
-  return {
-    ok: false,
-    code: "over_budget",
-    message: `That is ${formatUsd(input.costCents - budget)} over the ${formatUsd(budget)} budget. Don't buy it: flag the order over budget with the supplier and price, and an owner will decide.`,
-  };
+  const limit = spendLimitCents(input.budgetOre, input.approvedCents);
+  if (input.costCents <= limit) return { ok: true };
+  const message =
+    limit > budget
+      ? `That is ${formatUsd(input.costCents - limit)} over the ${formatUsd(limit)} that was approved. Don't buy it: flag the order over budget again with the new price.`
+      : `That is ${formatUsd(input.costCents - budget)} over the ${formatUsd(budget)} budget. Don't buy it: flag the order over budget with the supplier and price, and an owner will decide.`;
+  return { ok: false, code: "over_budget", message };
 }
+
+// ---- Prefills and suggestions ----
+
+// The shop a link points at, for "Bought from". Empty when it is not a web address.
+export function supplierFromUrl(url: string | null | undefined): string {
+  try {
+    const parsed = new URL(url ?? "");
+    return /^https?:$/.test(parsed.protocol) ? parsed.hostname.replace(/^www\./, "").slice(0, 80) : "";
+  } catch {
+    return "";
+  }
+}
+
+export const CARRIER_SUGGESTIONS = ["Royal Mail", "DHL", "UPS", "FedEx", "USPS", "DPD", "GLS", "Deutsche Post", "PostNL", "Canada Post", "Australia Post", "India Post"] as const;
 
 // ---- What the viewer does next ----
 
@@ -174,9 +197,12 @@ export function nextStep(input: NextStepInput): NextStep {
   };
 
   switch (stage) {
-    case "placed":
+    case "placed": {
       if (ownOrder) return { ...base, sentence: "This is your own order. Another fulfiller has to take it." };
-      return { ...base, sentence: "Nobody has this yet. Claim it to see where it ships.", primary: "claim" };
+      // An owner already sees the address, so the sentence does not promise it to them.
+      const claim = noParcel ? "Claim it, then send the link or code." : owner ? "Claim it to buy and send it." : "Claim it to see where it ships.";
+      return { ...base, sentence: `Nobody has this yet. ${claim}`, primary: "claim" };
+    }
     case "sourcing":
       if (flagged) return flaggedStep(base, input, lead);
       if (claimer && noParcel) return { ...base, sentence: `Get it for ${input.budget} or less, then send the link or code. Nothing is posted.`, primary: "send_delivery" };
@@ -242,8 +268,6 @@ export function deskRefFor(ref: DeskRef): string {
   return ref.kind === "shop" ? ref.number.toLowerCase() : `co-${ref.id}`;
 }
 
-export const STAGE_FILTERS = ["open", ...DESK_STAGES, "all"] as const;
-export type StageFilter = (typeof STAGE_FILTERS)[number];
 export const TYPE_FILTERS = ["all", "shop", "custom"] as const;
 export type TypeFilter = (typeof TYPE_FILTERS)[number];
 
@@ -258,7 +282,8 @@ export function idleDays(lastAt: Date, now: Date = new Date()): number {
 
 export type DeskFilters = {
   sort: DeskSort;
-  stage: StageFilter;
+  // The stages shown, in their usual order. Never empty.
+  stages: readonly DeskStage[];
   type: TypeFilter;
   mine: boolean;
   flagged: boolean;
@@ -273,28 +298,44 @@ const one = (value: string | string[] | undefined): string => (Array.isArray(val
 
 // Reads the list's address. Unknown values fall back to the defaults; the fulfiller filter is for owners only.
 export function parseDeskFilters(params: Record<string, string | string[] | undefined>, viewerIsOwner: boolean): DeskFilters {
-  const stage = one(params.stage);
-  const type = one(params.type);
+  const asked = [params.stage ?? []].flat();
+  const types = [params.type ?? []].flat();
+  // Ticking both kinds is the same as ticking neither.
+  const type = types.includes("shop") === types.includes("custom") ? "all" : types.includes("shop") ? "shop" : "custom";
   const page = Number(one(params.page));
   const fulfiller = one(params.fulfiller).trim();
   const sort = one(params.sort);
   return {
     sort: (DESK_SORTS as readonly string[]).includes(sort) ? (sort as DeskSort) : "newest",
-    stage: (STAGE_FILTERS as readonly string[]).includes(stage) ? (stage as StageFilter) : "open",
-    type: (TYPE_FILTERS as readonly string[]).includes(type) ? (type as TypeFilter) : "all",
+    stages: stagesAsked(asked),
+    type,
     mine: one(params.mine) === "1",
     flagged: one(params.flagged) === "1",
     q: one(params.q).trim().slice(0, 100),
     fulfiller: viewerIsOwner && /^[a-z0-9]{8,40}$/i.test(fulfiller) ? fulfiller : null,
-    page: Number.isSafeInteger(page) && page > 1 ? Math.min(page, 1000) : 1,
+    page: Number.isSafeInteger(page) && page > 1 ? Math.min(page, 1_000_000) : 1,
   };
+}
+
+// "open" and "all" are shorthands; anything else names one stage. Nothing usable means the open stages.
+function stagesAsked(asked: readonly string[]): readonly DeskStage[] {
+  const picked = DESK_STAGES.filter((stage) => asked.includes(stage) || asked.includes("all") || (asked.includes("open") && OPEN_STAGES.includes(stage)));
+  return picked.length > 0 ? picked : OPEN_STAGES;
+}
+
+// What a set of stages is called: "open", "all", or null for any other mix.
+export function stagePreset(stages: readonly DeskStage[]): "open" | "all" | null {
+  if (stages.length === DESK_STAGES.length) return "all";
+  return stages.length === OPEN_STAGES.length && OPEN_STAGES.every((stage) => stages.includes(stage)) ? "open" : null;
 }
 
 // The list address for a set of filters, with defaults left out so links stay short.
 export function deskHref(filters: DeskFilters, patch: Partial<DeskFilters> = {}): string {
   const next = { ...filters, page: 1, ...patch };
   const params = new URLSearchParams();
-  if (next.stage !== "open") params.set("stage", next.stage);
+  const preset = stagePreset(next.stages);
+  if (preset === "all") params.set("stage", "all");
+  else if (preset === null) for (const stage of next.stages) params.append("stage", stage);
   if (next.type !== "all") params.set("type", next.type);
   if (next.mine) params.set("mine", "1");
   if (next.flagged) params.set("flagged", "1");
@@ -306,13 +347,6 @@ export function deskHref(filters: DeskFilters, patch: Partial<DeskFilters> = {})
   return query ? `/fulfillment?${query}` : "/fulfillment";
 }
 
-// Which stages a stage filter shows.
-export function stagesForFilter(stage: StageFilter): readonly DeskStage[] {
-  if (stage === "open") return OPEN_STAGES;
-  if (stage === "all") return DESK_STAGES;
-  return [stage];
-}
-
 // ---- Custom Orders in the same list ----
 
 export const CUSTOM_STATUS_LABEL: Record<string, string> = {
@@ -322,6 +356,7 @@ export const CUSTOM_STATUS_LABEL: Record<string, string> = {
   accepted: "Accepted",
   declined: "Declined",
   offer_declined: "Quote declined",
+  cancelled: "Cancelled and refunded",
   ordered: "Ordered from a supplier",
   shipped: "Shipped",
   delivered: "Delivered",

@@ -2,7 +2,8 @@ import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { listTeamLog, type TeamLogRow } from "@/reviewer-dash/lib/db";
 import { ActionsHeader } from "@/reviewer-dash/app/_components/ActionsHeader";
 import { undoTeamChange } from "@/reviewer-dash/app/actions";
-import { ActionButton, Badge, Card, CardHeader, Muted, Table, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
+import { ActionButton, Badge, Card, CardHeader, Muted, formatDateTime, type Tone } from "@/reviewer-dash/app/_ui/ui";
+import PaginatedTable from "@/reviewer-dash/app/_ui/PaginatedTable";
 
 // The stored grants in words (Pixl's fraud_review is the integrity reviewer here).
 const PERM_WORDS: Record<string, string> = {
@@ -57,16 +58,18 @@ const ACTION_TONE: Record<string, Tone> = {
   "super removed": "danger",
 };
 
-// The last 20 team changes (reviewers page and admins page), each undoable.
+// The last 100 team changes, 20 to a page, each undoable (Team & roles).
 export async function TeamLog() {
-  const rows = await listTeamLog(20);
+  const rows = await listTeamLog(100);
   if (rows.length === 0) return null;
   return (
     <Card padding="flush">
       <CardHeader title="Team log" icon="history" />
       <div className="stk">
-        <Table headers={["Change", "By", <ActionsHeader key="a" />]}>
-          {rows.map((row) => (
+        <PaginatedTable
+          pageSize={20}
+          headers={["Change", "By", <ActionsHeader key="a" />]}
+          rows={rows.map((row) => (
             <tr key={`${row.source}-${row.id}`} className="align-top">
               <td className="min-w-64 whitespace-normal" data-wide>
                 <div className="flex flex-wrap items-center gap-2">
@@ -97,7 +100,7 @@ export async function TeamLog() {
               </td>
             </tr>
           ))}
-        </Table>
+        />
       </div>
     </Card>
   );

@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { Badge, EmptyState, formatDateTime } from "@/reviewer-dash/app/_ui/ui";
-import type { LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
+import { formatSeconds, type LapseEvidence } from "@/reviewer-dash/lib/hackatimeEvidence";
 import { isSafeUrl } from "@/reviewer-dash/lib/safeUrl";
 
 function safeHttpsUrl(value: string | null): value is string {
@@ -20,7 +20,7 @@ function AutomaticLapse({ lapse }: { lapse: Extract<LapseEvidence, { source: "ha
     <>
       <Badge tone="success">Hackatime recording</Badge>
       <p className="text-sm font-bold">{lapse.name}</p>
-      {lapse.duration > 0 ? <p className="hc-caption text-xs">{lapse.duration} seconds</p> : null}
+      {lapse.duration > 0 ? <p className="hc-caption text-xs">{formatSeconds(lapse.duration)}</p> : null}
       {playbackUrl ? (
         <video
           aria-label={`Playback for ${lapse.name}`}

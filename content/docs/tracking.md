@@ -15,10 +15,10 @@ Keep those records as you build. If you leave them until shipping day, you'll ha
 | Record | What it tells us |
 | --- | --- |
 | Tracked work | How much time you recorded for this project. |
-| Journal | What you tried, changed and decided during that time. |
+| Journal | What you tried, changed and decided, plus time Hackatime couldn't see, such as art or design. |
 | Approved work | The eligible contribution the evidence supports. |
 
-These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Software projects need Hackatime, and the ship check shows it as waiting until the connection is live. Hardware projects need a Lapse recording, and the ship check blocks a Hardware ship without one. The Hackatime connection to LOADOUT is not live yet, and neither is a Lapse account link. For Hardware you already paste a Lapse recording link into a [journal entry](/docs/journal#lapse). The setup section below explains the planned steps.
+Time tracked in your linked Hackatime projects counts toward your hours by itself. Journal time is added on top, so only write down hours Hackatime didn't record. On a Hardware project, only Hackatime time beyond your journal hours is added. These figures can differ. If a session is unclear, we may ask about it or approve only the part we can verify. Software projects need at least 1 hour in Hackatime to ship, and the ship check shows it as waiting when it has no Hackatime time to check. Hardware projects need a Lapse recording, and the ship check blocks a Hardware ship without one. The Hackatime connection to LOADOUT is not live yet, and neither is a Lapse account link. For Hardware you already paste a Lapse recording link into a [journal entry](/docs/journal#lapse). The setup section below explains the planned steps.
 
 The journal is optional, and there is no rule about how many entries you need. [Your project journal](/docs/journal) has the entry rules. Hardware ships also need a bill of materials, though the ship check doesn't block on it yet. Project pages are public, drafts included. Only a banned project is hidden. Lapse links are shown to reviewers, not on public pages.
 
@@ -42,7 +42,7 @@ The footage and entry should explain the same session. For example, photos of an
 
 Whichever tracker you use, check it after a session. Does the project name look right, and does the record match what you were doing? If something is missing, make a note of the gap. We can look at what happened with you, but we need an honest record to do that.
 
-When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project, and you can unlink at any time to remove the copy LOADOUT holds. Synced time is checked before it counts. A day counts at most 16 hours. If two Hackatime projects map to one LOADOUT project on the same day, only the larger of the two counts for that day. Reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
+When the Hackatime connection opens, you'll choose which Hackatime projects belong to each LOADOUT project. The connection can't be removed once it's made; deleting your LOADOUT account removes the copy LOADOUT holds. Synced time is checked before it counts. A day counts at most 16 hours. If two Hackatime projects map to one LOADOUT project on the same day, only the larger of the two counts for that day. Reviewers see days that look unusual. Final setup instructions will follow once the integrations and eligible-time rules are ready.
 
 ## What a useful journal says
 
@@ -62,7 +62,7 @@ Match the evidence to the claim. For a benchmark, include inputs and conditions;
 
 Count each stretch of work once. If a session covered two tasks, split its time between them instead of assigning the full session to both.
 
-A team's hours follow the journal entries each person has approved. See [Teams & credit](/docs/teams). When you ship an update, include the new hours since the earlier ship. Work already approved and paid doesn't earn again.
+A team's hours follow each person's own tracked time and approved journal entries. See [Teams & credit](/docs/teams). When you ship an update, include the new hours since the earlier ship. Work already approved and paid doesn't earn again.
 
 ## What if I'm missing a record? {#when-evidence-has-gaps}
 

@@ -7,18 +7,20 @@ import {
   discountRatio,
   formatOre,
   formatUsd,
+  fundingEstimate,
   openOrdersToBuy,
   oreByTrack,
   oreCents,
   ordersByMonth,
+  ordersByWeek,
   PLATFORM_BUDGET_CENTS,
   platformCentsPerDay,
   reserves,
   RUN_DAYS,
   sampleBudgetData,
-  UNDECIDED,
   type BudgetData,
   type BudgetOrder,
+  UNIFIED_FUNDING_CENTS_PER_HOUR,
 } from "./budget";
 import { baseOreTotal, FULFILMENT_ORDERS, oreTotal } from "./fulfilment";
 import { PLAYERS } from "./people";
@@ -40,6 +42,17 @@ describe("the decided figures", () => {
     expect(formatUsd(oreCents(1000))).toBe("$435.00");
   });
 
+  test("expected funding is $8.50 an approved hour, less what may still be paid and past order items", () => {
+    expect(UNIFIED_FUNDING_CENTS_PER_HOUR).toBe(850);
+    const orders: BudgetOrder[] = [
+      { open: false, placedAt: new Date(0), paidOre: 8, baseOre: 10 },
+      { open: true, placedAt: new Date(0), paidOre: 20, baseOre: 20 },
+    ];
+    const data: BudgetData = { ...sampleBudgetData(), approvedHours: 10, orders, builders: [], reviewerPay: { pendingOre: 0, paidOre: 0 } };
+    expect(fundingEstimate(data)).toEqual({ hours: 10, fundingCents: 8500, owedCents: 870, pastOrderCents: 435, leftCents: 7195 });
+    expect(fundingEstimate({ ...data, approvedHours: 0 }).leftCents).toBe(-1305);
+  });
+
   test("money and Ore read plainly", () => {
     expect(formatUsd(5)).toBe("$0.05");
     expect(formatUsd(123456)).toBe("$1,234.56");
@@ -47,13 +60,6 @@ describe("the decided figures", () => {
     expect(formatOre(1234)).toBe("1,234 Ore");
   });
 
-  test("what is not decided is never given a number", () => {
-    expect(UNDECIDED.length).toBeGreaterThanOrEqual(3);
-    for (const item of UNDECIDED) {
-      expect(item.value).toMatch(/^Not /);
-      expect(`${item.label} ${item.value} ${item.note}`).not.toMatch(/\$\d/);
-    }
-  });
 });
 
 describe("what is still owed", () => {
@@ -164,6 +170,16 @@ describe("the tables", () => {
     expect(rows[0].month).toBe("Nov 2026");
     expect(Math.max(...rows.map((row) => row.share))).toBe(100);
     expect(ordersByMonth([])).toEqual([]);
+  });
+
+  test("orders by week run oldest first, at least four weeks, and add up to every order", () => {
+    const now = new Date("2026-12-26T12:00:00Z");
+    const at = (daysAgo: number): BudgetOrder => ({ open: false, placedAt: new Date(now.getTime() - daysAgo * 86_400_000), paidOre: 10, baseOre: 20 });
+    expect(ordersByWeek([], now)).toEqual([]);
+    expect(ordersByWeek([at(0)], now).map((row) => row.orders)).toEqual([0, 0, 0, 1]);
+    const rows = ordersByWeek([at(1), at(8), at(40)], now);
+    expect(rows.map((row) => row.orders)).toEqual([1, 0, 0, 0, 1, 1]);
+    expect(rows.at(-1)).toMatchObject({ ore: 10, cents: oreCents(20), to: now });
   });
 
   test("Ore by track covers the four tracks at ten Ore an hour", () => {

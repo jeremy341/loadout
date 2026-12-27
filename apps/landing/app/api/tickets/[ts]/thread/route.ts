@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardedRoute } from "@/reviewer-dash/lib/ticketsApi";
-import { isMissingThread, isValidTicketTs, ticketThread } from "@/reviewer-dash/lib/tickets";
+import { findTicket, isMissingThread, isValidTicketTs, ticketThread } from "@/reviewer-dash/lib/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,9 @@ export const GET = guardedRoute<Ctx>("api.tickets.thread", "helper", async (_acc
   const { ts } = await params;
   if (!isValidTicketTs(ts)) return NextResponse.json({ error: "invalid ticket id" }, { status: 400 });
   try {
-    return NextResponse.json({ messages: await ticketThread(ts) });
+    const [messages, ticket] = await Promise.all([ticketThread(ts), findTicket(ts)]);
+    // The ticket comes with its thread, so a link to one outside the listed page or tab still shows it.
+    return NextResponse.json({ messages, ticket });
   } catch (e) {
     if (isMissingThread(e)) return NextResponse.json({ error: "thread_not_found" }, { status: 404 });
     // Keep upstream details (URLs, tokens or stack text) out of the response.

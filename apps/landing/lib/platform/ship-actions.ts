@@ -16,12 +16,18 @@ import { after } from "next/server";
 import type { FormState } from "./actions";
 import { queueReviewInvite } from "./bot/channel-invites-data";
 import { runDoubleDipCheck } from "./fraud/double-dip-data";
+import { runFraudyForShip } from "./fraud/fraudy";
+import { syncPerson } from "./hackatime/data";
+import { freezeShipHours } from "./hackatime/freeze";
+import { hackatimeLinkEnabled } from "./hackatime/oauth";
 import { db } from "./db";
 import { admissionRefusal, eligibilityRefusal } from "./eligibility-gate";
 import { toShipJournal } from "./media-data";
+import { pendingTracked, trackedShipJournals, writeTrackedEntries } from "./tracked-time";
 import { lockProjectJournal } from "./journal-lock";
 import { uploadsEnabled } from "./uploads";
 import { shipSources } from "./ship-sources";
+import { checkShipLinks } from "./link-check";
 import { checkShip, needsChangeNote, shipsAgain, type ShipBlocker } from "./ship-gate";
 import { checkProjectRecordInput } from "./project-record";
 import { notifyResubmitted } from "./review-notify";
@@ -48,6 +54,7 @@ function refresh(projectId: string) {
 const FIELD_FOR_CODE: Record<string, string> = { attestation_required: "attested", change_note_required: "changeNote" };
 const SHIP_FIELDS = {
   id: true,
+  ownerId: true,
   title: true,
   status: true,
   description: true,
@@ -68,7 +75,7 @@ const JOURNAL_FIELDS = { id: true, hours: true, body: true, createdAt: true, kep
 // A hold is not part of the review that starts over: only staff lift it (actions.ts refuses to delete a held project).
 const SHIPPED_AGAIN = {
   rejectedAt: null, rejectReason: null, rejectBy: null, isUpdate: false, secondPassChecks: [],
-  firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
+  firstPassBy: null, firstPassAt: null, firstPassNote: null, firstPassMinutes: null, firstPassAiMinutes: null, triage: null, triageBy: null, triageNote: null, triageAt: null,
   proposedBanBy: null, proposedBanReason: null, claimedBy: null, claimedAt: null, claimHeartbeatAt: null,
 };
 
@@ -104,10 +111,6 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
 
   const recordInput: Parameters<typeof checkProjectRecordInput>[0] = {};
   if (formData.has("capabilityStatement")) recordInput.capabilityStatement = formData.get("capabilityStatement");
-  if (formData.get("researchModePresent") === "1") {
-    recordInput.researchModePresent = true;
-    recordInput.researchMode = formData.get("researchMode");
-  }
   if (formData.get("aiDeclarationPresent") === "1") {
     recordInput.aiUseCategories = formData.getAll("aiUseCategories");
     recordInput.aiEstimatedPercent = formData.get("aiEstimatedPercent");
@@ -121,8 +124,13 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   const deadline = submissionDeadline();
   if (submissionsClosedFor({ ...project, status: canonicalStatus(project.status) }, now, deadline)) return error(SUBMISSIONS_CLOSED_MESSAGE);
   const changeNote = text(formData.get("changeNote"));
+  // The frozen copy taken below should hold today's time. A failed sync leaves the last one, and never blocks the submit.
+  const team = hackatimeLinkEnabled() ? await db().projectCollaborator.findMany({ where: { projectId: project.id, status: "accepted" }, select: { personId: true } }) : [];
+  if (hackatimeLinkEnabled()) await Promise.allSettled([viewer.id, ...team.map((c) => c.personId)].map((id) => syncPerson(id, now)));
   // The README and the account checks wait on other services, so they run before the journal lock is taken.
   const sources = await shipSources(project);
+  // Only at submit, never on page views. Off in tests, whose addresses are made up.
+  const links = process.env.LOADOUT_LINK_CHECK === "off" || process.env.NODE_ENV === "test" ? undefined : await checkShipLinks(project);
   const eligibility = await eligibilityRefusal(viewer);
   const uploadsOn = uploadsEnabled();
   const attested = text(formData.get("attested")) === "on";
@@ -136,18 +144,23 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
     const current = await tx.project.findFirst({ where: { id: project.id, ownerId: viewer.id, status: project.status, rejectedAt: project.rejectedAt, ...NOT_ARCHIVED }, select: SHIP_FIELDS });
     if (!current) return { ok: false as const, state: error(CHANGED) };
     // README text was fetched before the transaction. If the source link changed meanwhile, that text no longer belongs to this project.
-    if (current.repoUrl !== project.repoUrl) return { ok: false as const, state: error(CHANGED) };
+    if (current.repoUrl !== project.repoUrl || current.demoUrl !== project.demoUrl) return { ok: false as const, state: error(CHANGED) };
     if (submissionsClosedFor({ ...current, status: canonicalStatus(current.status) }, now, deadline)) return { ok: false as const, state: error(SUBMISSIONS_CLOSED_MESSAGE) };
     const entries = await tx.journalEntry.findMany({
-      where: { projectId: current.id, author: { bannedAt: null } },
+      where: { projectId: current.id, author: { bannedAt: null }, tracked: false },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: JOURNAL_FIELDS,
     });
     const photos = await photoCounts(tx, entries.map((entry) => entry.id));
-    const check = checkShip(current, entries.map((entry) => toShipJournal(entry, photos.get(entry.id) ?? 0)), now, {
+    // Hackatime time counts, with the journals on top (tracked-time.ts).
+    const tracked = await pendingTracked(tx, { id: current.id, ownerId: viewer.id, track: current.track }, now);
+    const check = checkShip(current, [...entries.map((entry) => toShipJournal(entry, photos.get(entry.id) ?? 0)), ...trackedShipJournals(tracked)], now, {
       uploadsOn,
       eligibilityRefusal: eligibility,
       ...sources,
+      links,
+      // Read again under the lock: removing a cover takes it too, so one cannot disappear between the check and the submit.
+      ...(uploadsOn ? { hasCover: Boolean(await tx.journalMedia.findFirst({ where: { projectId: current.id, kind: "cover", deletedAt: null }, select: { id: true } })) } : {}),
       attested,
       changeNote,
       priorApprovedMinutes: current.approvedMinutes,
@@ -174,10 +187,13 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
       },
     });
     if (result.count === 0) return { ok: false as const, state: error(CHANGED) };
+    const members = await tx.projectCollaborator.findMany({ where: { projectId: current.id, status: "accepted" }, select: { personId: true } });
+    await freezeShipHours(tx, current.id, [viewer.id, ...members.map((c) => c.personId)], now);
     // The rejected review may have left Ore pending from its first pass. The new first pass writes its own.
     if (again) await releasePendingFor(tx, project, people, "Pending Ore released: the rejected project was shipped again.", now, { holdBanned: true });
     // A new ship is a new review: the last one's journal decisions go.
     await clearJournalDecisions(tx, current.id);
+    await writeTrackedEntries(tx, current.id, tracked);
     return { ok: true as const };
   });
   if (!submitted.ok) return submitted.state;
@@ -191,6 +207,8 @@ export async function submitShip(_prev: FormState, formData: FormData): Promise<
   // It runs after the response so the archive lookup never makes the builder wait, and a failure here never fails the submit.
   try {
     after(() => runDoubleDipCheck(project.id));
+    // Asked now, so the time split describes what was submitted.
+    after(() => runFraudyForShip(project.id));
   } catch {
     // after() outside a request scope throws; the check is evidence only, so the submit stands.
   }

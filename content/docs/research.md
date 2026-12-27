@@ -1,43 +1,17 @@
 ---
-title: "Research Mode"
-description: "Ship an experiment, benchmark or finding that somebody else can reproduce."
+title: "Research Mode (future idea)"
+description: "An experimental idea for later. It is not part of LOADOUT today."
 group: "START HERE"
 order: 50
 status: draft
 ---
 
-You changed an algorithm, ran the benchmark and got a faster result. Before calling it an improvement, you run it again. This time it's slower. Was the first result luck, a warm cache, or a real difference you haven't isolated yet?
+Research Mode is an experimental idea for a later version of LOADOUT. You can't mark a project as research, reviewers don't treat it differently, and it pays nothing extra.
 
-That's the sort of question Research Mode is for. You investigate it, keep the evidence and ship what you found, including enough detail for another builder to check it. The work still belongs to Tools, Systems, Compute or Hardware; Research Mode describes the kind of project you're doing.
+## What it might be
 
-## What makes it research?
+The idea is a way to ship an investigation: an experiment, a benchmark or a reproduced result, with enough detail for another builder to check it. Nothing about how it would work is decided.
 
-Begin with a question you can test. “Can I make this faster?” is a starting point; “Does this buffer layout reduce memory use under the same workload?” gives you a comparison you can actually run.
+## What to do today
 
-Write down the inputs, versions and conditions, then decide what you'll measure. Keep those conditions consistent when comparing approaches. If you change several things at once, it becomes much harder to explain which change produced the result.
-
-## What should I send? {#what-to-include}
-
-Your submission should let another builder follow the investigation:
-
-1. **The question.** What were you trying to find out, and what did you expect?
-2. **The method.** Inputs, environment, versions and steps to repeat the comparison.
-3. **The evidence.** Measurements, correctness checks, failed attempts and anything you excluded, with the reason.
-4. **The result.** What the evidence supports, what surprised you and what remains uncertain.
-5. **The files.** Code, designs, data or instructions needed to reproduce it, with credit for existing work.
-
-Let's go back to the buffer comparison. Someone looking at your graph might want to try it on their own machine, so include the workload and raw measurements too. They can then run the same comparison and see whether the improvement holds, or whether something about your test conditions explains it.
-
-## Negative results count if you explain them
-
-What if your new approach turns out slower? That's still something worth explaining. Show us how you reached the result and what you ruled out. Keeping the runs that disagree with your original idea lets someone else follow the investigation, and might help them avoid the same dead end.
-
-An abandoned attempt still needs enough investigation and evidence to stand on its own. Explain what you learned from the failure and where the limits of that finding are.
-
-## Review and progress
-
-Keep tracking and journaling while you investigate. Research goes through the usual fit, authorship, evidence and quality checks, so the [shipping checklist](/docs/shipping#checklist) still applies.
-
-[Project review](/docs/review) explains how the work itself is checked.
-
-A Research bonus is planned. Research isn't part of the platform yet, so nothing extra is paid for research today.
+Today, a technical investigation ships like any other project, in one of the four [tracks](/docs/tracks). The [shipping checklist](/docs/shipping#checklist) applies to it.

@@ -65,7 +65,7 @@ export default async function ShopItemPage({
   const noParcel = item.delivery === "digital";
   // The buyer's own address, shown back to them before they spend anything. Only read when there is something to order and post.
   const address = ordering && !noParcel && !soldOut && !lock ? openShipTo(await sessionShipTo(viewer.id)) : null;
-  const maxQuantity = item.personal ? 1 : Math.max(1, Math.min(ORDER_MAX_QUANTITY, item.stock ?? ORDER_MAX_QUANTITY));
+  const maxQuantity = item.personal ? 1 : Math.max(1, Math.min(ORDER_MAX_QUANTITY, item.grantsLeft ?? item.stock ?? ORDER_MAX_QUANTITY));
   // Only when the builder simply has none yet: say how one is earned, from the same level table the offer uses.
   const unlock = offer.reason === "no_requisition_available" ? `You earn one at each coupon level in a track: LV.${COUPON_LEVELS.join(", ")}.` : null;
 
@@ -101,7 +101,7 @@ export default async function ShopItemPage({
 
         <div className="pf-shop-item-side">
           <section className="pf-shop-buy pf-paper" aria-labelledby="price-heading">
-            <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.kind}</span>
+            <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.reviewerGrant ? `Reviewers only · ${item.kind}` : item.kind}</span>
             <h1 className="pf-z-title" data-long="">{item.name}</h1>
             {item.limited || lock || soldOut ? (
               <span className="pf-shop-states">
@@ -110,6 +110,7 @@ export default async function ShopItemPage({
               </span>
             ) : null}
             {left !== null ? <p className="pf-hint">{left} left</p> : null}
+            {item.grantsLeft ? <p className="pf-hint">You have {item.grantsLeft} to use.</p> : null}
             <OrePrice base={price.base} final={final} large />
             <p className="pf-hint">That is about {hoursOfWork(final)} approved hours of work.</p>
 
@@ -126,7 +127,7 @@ export default async function ShopItemPage({
               <DataRow mono label="Base price">
                 {ore(price.base)}
               </DataRow>
-              <DataRow mono label={price.track ? `${price.track} level discount` : item.tracks.length === 0 ? "General item" : "Level discount"}>
+              <DataRow mono label={price.track ? `${price.track} level discount` : item.reviewerGrant ? "Reviewer grant" : item.tracks.length === 0 ? "General item" : "Level discount"}>
                 {price.track ? `−${formatDiscount(price.percent - price.sale)}` : item.tracks.length === 0 ? (price.sale > 0 ? "No level discount" : "No discount") : "None yet"}
               </DataRow>
               {price.sale > 0 ? (
@@ -145,7 +146,9 @@ export default async function ShopItemPage({
             </DataList>
             {using ? <p className="pf-hint">You save {ore(price.final - offer.priceWith)} more with the requisition.</p> : null}
 
-            <RequisitionChoice useRequisition={using} available={offer.available} reason={offer.eligible ? null : reason} unlock={unlock} ordering={ordering} />
+            {item.reviewerGrant ? null : (
+              <RequisitionChoice useRequisition={using} available={offer.available} reason={offer.eligible ? null : reason} unlock={unlock} ordering={ordering} />
+            )}
 
             {ordering && soldOut ? (
               <>

@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sampleActionRefusal } from "../lib/sample/availability";
-import { withNotice } from "../lib/sample/referer";
+import { refererClean, withNotice } from "../lib/sample/referer";
 import { requirePage } from "../lib/guard";
 import { MAX_ORE_PRICE, parseOrePrice } from "../lib/amounts";
 import { serializeGroups } from "../lib/shopOptions";
@@ -18,6 +18,8 @@ import {
   createDbEvent,
   decideDbSubmission,
   deleteDbCommunityGoal,
+  deleteDbGoalLevel,
+  saveDbGoalLevel,
   deleteDbEvent,
   FORM_QUESTIONS_MAX,
   formExists,
@@ -398,29 +400,44 @@ async function writeOrExplain(page: "/events" | "/forms", write: () => Promise<v
 }
 
 // A stop sets the event's stopped time, and leaves its end alone (lib/platform/content-data.ts). An event that is already stopped is refused.
+const eventNotice = (kind: "ok" | "error", message: string): never => redirect(withNotice("/events", kind, message));
+
 export async function stopEvent(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
     const by = await personId();
-    await writeOrExplain("/events", () => stopDbEvent(id, by));
-    return;
+    let problem = "";
+    try {
+      await stopDbEvent(id, by);
+    } catch (error) {
+      problem = error instanceof Error && error.message ? error.message : "The event could not be stopped.";
+    }
+    if (problem) eventNotice("error", problem);
+  } else {
+    const event = content.events.find((e) => e.id === id);
+    if (event && !event.stopped_at) event.stopped_at = new Date().toISOString();
   }
-  const event = content.events.find((e) => e.id === id);
-  if (event && !event.stopped_at) event.stopped_at = new Date().toISOString();
   refresh();
+  eventNotice("ok", "Event stopped.");
 }
 
 export async function deleteEvent(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
   if (writeTarget() === "db" && !isSampleId(id)) {
-    await deleteDbEvent(id, await personId());
-    refresh();
-    return;
+    let problem = "";
+    try {
+      await deleteDbEvent(id, await personId());
+    } catch (error) {
+      problem = error instanceof Error && error.message ? error.message : "The event could not be deleted.";
+    }
+    if (problem) eventNotice("error", problem);
+  } else {
+    content.events = content.events.filter((e) => e.id !== id);
   }
-  content.events = content.events.filter((e) => e.id !== id);
   refresh();
+  eventNotice("ok", "Event deleted.");
 }
 
 // ---- Forms ----
@@ -522,34 +539,60 @@ export async function createFormConfig(formData: FormData): Promise<void> {
   back("ok", `Form "${formKey}" created. Add its questions under Form settings.`);
 }
 
+// Each form action answers with a notice on the page it came from, so a decision is never silent. A refusal from the database
+// (already decided, gone) is shown in the same place instead of the error page.
+async function formNotice(kind: "ok" | "error", message: string): Promise<never> {
+  return redirect(withNotice(await refererClean("/forms"), kind, message));
+}
+
+const problemOf = (error: unknown, fallback: string): string => (error instanceof Error && error.message ? error.message : fallback);
+
 export async function decideFormSubmission(formData: FormData): Promise<void> {
   await requirePage("owner");
   const decision = String(formData.get("decision") ?? "");
   const id = text(formData, "id", 64);
+  if (decision !== "accepted" && decision !== "rejected") return;
+  const word = decision === "accepted" ? "Accepted" : "Rejected";
   if (writeTarget() === "db" && !isSampleId(id)) {
-    if (decision !== "accepted" && decision !== "rejected") return;
     const by = await personId();
-    await writeOrExplain("/forms", () => decideDbSubmission(id, decision, text(formData, "note", 1000), by));
-    return;
+    let problem = "";
+    try {
+      await decideDbSubmission(id, decision, text(formData, "note", 1000), by);
+    } catch (error) {
+      problem = problemOf(error, "The decision could not be saved.");
+    }
+    if (problem) return formNotice("error", problem);
+    refresh();
+    return formNotice("ok", `${word}. The builder is told the decision, with your note if you wrote one.`);
   }
   const row = content.submissions.find((s) => s.id === id);
-  if (!row || (decision !== "accepted" && decision !== "rejected")) return;
+  if (!row) return formNotice("error", "That submission does not exist.");
   Object.assign(row, { status: decision, decided_by: actor(), decided_at: new Date().toISOString(), decision_note: text(formData, "note", 1000) });
   refresh();
+  return formNotice("ok", `${word}. This is a sample submission, so nothing was sent.`);
 }
 
 export async function markFormSubmissionInteresting(formData: FormData): Promise<void> {
   await requirePage("owner");
   const id = text(formData, "id", 64);
+  const note = text(formData, "note", 1000);
   if (writeTarget() === "db" && !isSampleId(id)) {
     const by = await personId();
-    await writeOrExplain("/forms", () => setDbSubmissionInterest(id, true, by));
-    return;
+    let problem = "";
+    try {
+      await setDbSubmissionInterest(id, true, by, new Date(), note);
+    } catch (error) {
+      problem = problemOf(error, "The submission could not be kept.");
+    }
+    if (problem) return formNotice("error", problem);
+    refresh();
+    return formNotice("ok", "Kept for later. The builder is told they passed the first look. Your note is saved for staff.");
   }
   const row = content.submissions.find((s) => s.id === id);
-  if (!row || row.status !== "pending") return;
-  Object.assign(row, { interesting_at: new Date().toISOString(), interesting_by: actor() });
+  if (!row || row.status !== "pending") return formNotice("error", "Only a pending submission can be kept.");
+  Object.assign(row, { interesting_at: new Date().toISOString(), interesting_by: actor(), interesting_note: note });
   refresh();
+  return formNotice("ok", "Kept for later. This is a sample submission, so nothing was sent.");
 }
 
 export async function unmarkFormSubmissionInteresting(formData: FormData): Promise<void> {
@@ -663,6 +706,9 @@ function communityGoalDraft(formData: FormData): CommunityGoalDraft {
     target: goalIntegerField(formData, "target"),
     endsAt: goalDateField(formData, "endsAt"),
     closedAt: goalDateField(formData, "closedAt"),
+    metric: (goalTextField(formData, "metric") || "manual") as CommunityGoalDraft["metric"],
+    track: goalTextField(formData, "track") || null,
+    startsAt: goalDateField(formData, "startsAt"),
   };
 }
 
@@ -675,7 +721,8 @@ function validCommunityGoalDraft(formData: FormData): CommunityGoalDraft {
 
 function goalWriteMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
-  if (message === "That goal key is already in use." || message.startsWith("That Community Goal does not exist.")) return message;
+  // Messages written for the desk; anything else (a database error) is not shown.
+  if (/^(That goal |That Community Goal |That reward level |A reward level |A goal holds |A level is |Write the reward )/.test(message)) return message;
   return "The goal could not be saved. Check the fields and try again.";
 }
 
@@ -709,6 +756,38 @@ export async function updateCommunityGoal(formData: FormData): Promise<void> {
   const input = validCommunityGoalDraft(formData);
   try {
     await updateDbCommunityGoal(id, input, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
+  refresh();
+  redirect("/community-goals?saved=1");
+}
+
+export async function saveGoalLevel(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const id = requiredGoalId(formData);
+  const input = {
+    levelId: goalTextField(formData, "levelId") || undefined,
+    threshold: goalIntegerField(formData, "threshold"),
+    reward: goalTextField(formData, "reward"),
+  };
+  try {
+    await saveDbGoalLevel(id, input, access.session.personId);
+  } catch (error) {
+    goalsError(goalWriteMessage(error));
+  }
+  refresh();
+  redirect("/community-goals?saved=1");
+}
+
+export async function deleteGoalLevel(formData: FormData): Promise<void> {
+  const access = await requirePage("owner");
+  requireGoalDatabase();
+  const levelId = goalTextField(formData, "levelId");
+  if (!levelId || levelId.length > 128) goalsError("Choose a reward level.");
+  try {
+    await deleteDbGoalLevel(levelId, access.session.personId);
   } catch (error) {
     goalsError(goalWriteMessage(error));
   }

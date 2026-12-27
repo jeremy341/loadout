@@ -36,7 +36,7 @@ const form = (fields: Record<string, string>) => {
 // A submitted-ready project whose one new entry was rejected last cycle, and one entry approved on an earlier ship.
 async function project(status: "needs-changes" | "submitted") {
   const row = await db().project.create({
-    data: { ownerId: ids.builder, title: `${RUN} ${status}`, description: DESCRIPTION, track: "Tools", repoUrl: "https://github.com/example/keep", status, firstShippedAt: new Date(), submittedAt: new Date() },
+    data: { ownerId: ids.builder, title: `${RUN} ${status}`, description: DESCRIPTION, track: "Tools", repoUrl: "https://github.com/example/keep", demoUrl: "https://keep.example.dev/demo", status, firstShippedAt: new Date(), submittedAt: new Date() },
     select: { id: true, seq: true },
   });
   const entry = (data: { status?: string; reviewAction: string; keptMinutes: number }) =>

@@ -14,7 +14,6 @@ const submitted = (held: boolean, takeBackFinal = false) =>
       projectTitle="Project"
       track="Tools"
       capabilityStatement={null}
-      researchMode={null}
       aiUseCategories={[]}
       aiEstimatedPercent={null}
       aiGeneratedDescription={null}

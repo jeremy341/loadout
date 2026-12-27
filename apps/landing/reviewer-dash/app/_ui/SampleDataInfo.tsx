@@ -40,7 +40,7 @@ export default function SampleDataInfo() {
       </button>
       {open && (
         <p id="rv-info-panel" className="reviewer-sample-note rv-info-panel">
-          Each page says where its data comes from. Anything marked sample data is kept in memory and is gone when the server restarts.
+          Pages that may list sample rows say so. Sample data is kept in memory and is gone when the server restarts.
         </p>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db } from "./db";
@@ -234,7 +235,9 @@ async function readImpersonatedViewer(now: Date): Promise<Viewer | null> {
   return { ...viewer, access: null, impersonation: { id: active.id, actorId: active.actor.id, actorName: active.actor.displayName } };
 }
 
-export async function readViewer(now = new Date()): Promise<Viewer | null> {
+// The shell layout, the page and the components on it all ask who is signed in. cache() answers them with one read per render;
+// nothing is kept between requests, and server actions and route handlers read afresh.
+export const readViewer = cache(async (now: Date = new Date()): Promise<Viewer | null> => {
   const acting = await readImpersonatedViewer(now);
   if (acting) return acting;
   // The preview roles sign people in without a password, so they only work when the request itself came from this machine.
@@ -251,7 +254,7 @@ export async function readViewer(now = new Date()): Promise<Viewer | null> {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return readSessionViewer(token, now);
-}
+});
 
 // Pages behind the shell only render when a viewer exists; the shell layout shows the closed notice otherwise.
 export async function requireViewer(): Promise<Viewer> {

@@ -1,6 +1,6 @@
 /* The participant navigation: a sidebar from 900px up, a drawer below it. Existing --pf-* tokens only; both themes follow them.
    Square edges, a 1px outline, a hard offset edge on the right, Pixelify for the sections. The only motion is the drawer sliding in
-   (transform, 180ms) and the scrim fading; both are off under reduced motion (platform.css and the query below). */
+   (transform, var(--pf-dur)) and the scrim fading; both are off under reduced motion (platform.css and the query below). */
 
 /* ---- Shell widths ----
    The sidebar is 216px from 900px up and nothing is reserved beside it: the Display button in the top bar opens the accessibility
@@ -41,10 +41,10 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
 }
 .pf .pf-side[data-open="true"] { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .pf-side { transition: transform 180ms var(--pf-ease), visibility 0s linear 180ms; }
-  html:not([data-motion-paused="true"]) .pf .pf-side[data-open="true"] { transition: transform 180ms var(--pf-ease), visibility 0s; }
-  html:not([data-motion-paused="true"]) .pf .pf-scrim { transition: opacity 180ms var(--pf-ease), visibility 0s linear 180ms; }
-  html:not([data-motion-paused="true"]) .pf .pf-scrim[data-open="true"] { transition: opacity 180ms var(--pf-ease), visibility 0s; }
+  html:not([data-motion-paused="true"]) .pf .pf-side { transition: transform var(--pf-dur) var(--pf-ease), visibility 0s linear var(--pf-dur); }
+  html:not([data-motion-paused="true"]) .pf .pf-side[data-open="true"] { transition: transform var(--pf-dur) var(--pf-ease), visibility 0s; }
+  html:not([data-motion-paused="true"]) .pf .pf-scrim { transition: opacity var(--pf-dur) var(--pf-ease), visibility 0s linear var(--pf-dur); }
+  html:not([data-motion-paused="true"]) .pf .pf-scrim[data-open="true"] { transition: opacity var(--pf-dur) var(--pf-ease), visibility 0s; }
 }
 .pf .pf-scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.6); opacity: 0; visibility: hidden; }
 .pf .pf-scrim[data-open="true"] { opacity: 1; visibility: visible; }
@@ -187,10 +187,16 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf.pf-wor
 .pf .pf-side-mark { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; z-index: 1; }
 .pf .pf-side-mark::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--pf-link); }
 .pf.pf-workbench .pf-side-mark::before { background: var(--pf-paper-title); }
-.pf .pf-side-mark[data-ready="true"] { transition: transform 260ms var(--pf-ease), height 260ms var(--pf-ease); }
+.pf .pf-side-mark[data-ready="true"] { transition: transform var(--pf-dur-slide) var(--pf-ease), height var(--pf-dur-slide) var(--pf-ease); }
 @media not (forced-colors: active) {
   .pf .pf-tabs[data-pill="on"] > .pf-side-mark { visibility: visible; }
   .pf.pf .pf-tabs[data-pill="on"] a[aria-current="page"] { border-left-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .pf .pf-side-mark[data-ready="true"] { transition: none; } }
 html[data-motion-paused="true"] .pf .pf-side-mark { transition: none; }
+
+/* Press feedback on the sidebar links, transform only (.ulpi/design/staff-builder-motion.md). */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-tabs a { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-tabs a:active { transform: scale(0.98); }
+}

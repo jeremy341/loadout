@@ -24,18 +24,14 @@ export async function publishNews(formData: FormData): Promise<void> {
   if (!viewer) redirect("/news?error=Sign%20in%20again%20to%20publish.");
 
   let error = "";
-  let id = "";
   try {
-    ({ id } = await createNews({ title, body }, viewer.id));
+    await createNews({ title, body }, viewer.id);
   } catch (e) {
     error = e instanceof Error ? e.message : "Could not publish the news.";
   }
   if (error) fail(error);
 
-  // The builders' pages read these rows per request; the revalidate keeps any cached copy honest too. This Era shows the latest
-  // notes, the News list shows them all, and the note's own page is at its id.
-  revalidatePath("/dashboard/community/news");
+  // The builders' Community page reads these rows per request; the revalidate keeps any cached copy honest too.
   revalidatePath("/dashboard/community");
-  if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) revalidatePath(`/dashboard/community/news/${id}`);
   redirect("/news?created=1");
 }

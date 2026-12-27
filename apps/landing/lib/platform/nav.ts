@@ -2,7 +2,7 @@
 // are no group headings. Everything else lives in the account area at the top right: the Ore chip links to the Ledger, the bell to
 // Notifications, and the account menu holds Profile, Ledger, Notifications, Orders, Referrals and Settings. Explore is a section
 // with its own tab row (EXPLORE_TABS) so Ideas is one step inside; Expeditions and Orders are sidebar links again.
-// Community owns every page under its own address (the tab row on those pages is its own).
+// Community is one page and owns every address under its own (the old ones redirect to it).
 // There is no staff group, ever: reviewer and admin pages are a separate site on their own host (see lib/reviewer/host.ts).
 export type NavItem = { href: string; label: string };
 

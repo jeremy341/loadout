@@ -1,7 +1,7 @@
 // Server reader for the configured current Era. CommunityGoal has no Era start or current name, so the complete live definition
 // is supplied by environment configuration until a persisted current-Era record exists.
 import { LIVE_PROJECT } from "./project-shelf";
-import { calculateEraPoints, eraMinutesFor, eraPointsForApproval, type ApprovedHourRecord, type EraPointCalculation, type EraWindow } from "./era-points";
+import { calculateEraPoints, eraMinutesFor, type ApprovedHourRecord, type EraPointCalculation, type EraWindow } from "./era-points";
 import { db } from "./db";
 
 type EraEnvironment = Readonly<Record<string, string | undefined>>;
@@ -13,13 +13,10 @@ type EraConfiguration = {
   targetIsProvisional: true;
 };
 
-type EraContribution = { id: string; title: string; handle: string | null; points: number };
-
 type CurrentEraPoints = {
   era: EraConfiguration;
   calculation: EraPointCalculation;
   yours: number;
-  latest: EraContribution[];
 };
 
 function parseIsoDate(value: string | undefined): Date | null {
@@ -42,40 +39,22 @@ export function eraConfigFromEnvironment(env: EraEnvironment = process.env): Era
 }
 
 type ApprovalRow = {
-  id: string;
   ownerId: string;
-  title: string;
   track: string | null;
   approvedMinutes: number;
   eraBaseMinutes?: number;
   eraBaseStartedAt?: Date | null;
   statusChangedAt: Date | null;
-  status: string;
-  owner: { handle: string | null; bannedAt: Date | null; blocksSent?: unknown[]; blocksGot?: unknown[] };
+  owner: { bannedAt: Date | null };
 };
 
-type CurrentApproval = {
-  id: string;
-  ownerId: string;
-  title: string;
-  handle: string | null;
-  // Blocked either way between the viewer and the owner: kept in the totals, left out of the feed.
-  blocked: boolean;
-  // Approved now, not working on an update: only these are shown in the feed.
-  shown: boolean;
-  record: ApprovedHourRecord;
-};
+type CurrentApproval = { ownerId: string; record: ApprovedHourRecord };
 
 // Only the minutes approved in this Era count (eraMinutesFor): a project re-approved here does not bring an earlier Era's minutes.
 function approvalFromRow(row: ApprovalRow, eraStart: Date): CurrentApproval | null {
   if (!row.statusChangedAt) return null;
   return {
-    id: row.id,
     ownerId: row.ownerId,
-    title: row.title,
-    handle: row.owner.handle,
-    blocked: Boolean(row.owner.blocksSent?.length || row.owner.blocksGot?.length),
-    shown: row.status === "approved",
     record: {
       approvedAt: row.statusChangedAt,
       approvedHours: eraMinutesFor({ approvedMinutes: row.approvedMinutes, eraBaseStartedAt: row.eraBaseStartedAt ?? null, eraBaseMinutes: row.eraBaseMinutes ?? 0 }, eraStart) / 60,
@@ -104,25 +83,14 @@ export async function readCurrentEraPoints(
         { status: { notIn: ["approved", "banned"] }, eraBaseStartedAt: era.startedAt },
       ],
     },
-    orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     select: {
-      id: true,
       ownerId: true,
-      title: true,
       track: true,
       approvedMinutes: true,
       eraBaseMinutes: true,
       eraBaseStartedAt: true,
       statusChangedAt: true,
-      status: true,
-      owner: {
-        select: {
-          handle: true,
-          bannedAt: true,
-          blocksSent: { where: { blockedId: viewerId ?? "" }, select: { blockedId: true } },
-          blocksGot: { where: { blockerId: viewerId ?? "" }, select: { blockerId: true } },
-        },
-      },
+      owner: { select: { bannedAt: true } },
     },
   });
   const approvals = (rows as ApprovalRow[]).flatMap((row) => {
@@ -133,15 +101,6 @@ export async function readCurrentEraPoints(
   const yours = viewerId
     ? calculateEraPoints(approvals.filter((approval) => approval.ownerId === viewerId).map((approval) => approval.record), window).totalPoints
     : 0;
-  const latest = approvals
-    .filter((approval) => approval.shown && !approval.blocked && eraPointsForApproval(approval.record, window) > 0)
-    .slice(0, 3)
-    .map((approval) => ({
-      id: approval.id,
-      title: approval.title,
-      handle: approval.handle,
-      points: eraPointsForApproval(approval.record, window),
-    }));
 
-  return { era, calculation, yours, latest };
+  return { era, calculation, yours };
 }

@@ -1,88 +1,26 @@
 import { describe, expect, test } from "bun:test";
 import {
   BUILDERS,
-  COMMUNITY_TABS,
-  communityTabFor,
-  depthLabel,
   EVENT_STATUS_LABELS,
   eventStatus,
   goalPercent,
   goalValueText,
-  isCommunityTabCurrent,
   isRsvpOpen,
   leaderboardHref,
   parseLeaderboardRange,
-  pastSessions,
   rankRows,
   rsvpCountText,
-  SESSIONS,
-  upcomingSessions,
   visibleSnapshotRows,
-  eraBannerText,
   formatEraNumber,
   eraPointsFromMinutes,
   eraProgress,
-  ERA_BONUS_PERCENT,
   GOALS,
   isEraReady,
   makeEraState,
   SAMPLE_ERA,
-  findSession,
+  eraPreviewFor,
 } from "./community";
 import { TRACKS } from "./progress";
-
-const testEnv: Record<string, string | undefined> = process.env;
-
-describe("tabs", () => {
-  const ERA = "/dashboard/community";
-  const EVENTS = "/dashboard/community/events";
-  const LEADERBOARD = "/dashboard/community/leaderboard";
-
-  test("every Community page highlights its tab", () => {
-    const pages: [string, string][] = [
-      ["/dashboard/community", ERA],
-      ["/dashboard/community/news", ERA],
-      ["/dashboard/community/news/a1b2c3", ERA],
-      ["/dashboard/community/events", EVENTS],
-      ["/dashboard/community/events/a1b2c3", EVENTS],
-      ["/dashboard/community/show-and-tell/s2", EVENTS],
-      ["/dashboard/community/leaderboard", LEADERBOARD],
-    ];
-    for (const [pathname, tab] of pages) {
-      expect(communityTabFor(pathname)).toBe(tab);
-      for (const { href } of COMMUNITY_TABS) expect(isCommunityTabCurrent(pathname, href)).toBe(href === tab);
-    }
-  });
-
-  test("a query string and a trailing slash do not change the tab", () => {
-    expect(communityTabFor("/dashboard/community/leaderboard?range=all")).toBe(LEADERBOARD);
-    expect(communityTabFor("/dashboard/community/leaderboard/")).toBe(LEADERBOARD);
-    expect(communityTabFor("/dashboard/community/events#show-and-tell")).toBe(EVENTS);
-  });
-
-  test("removed and unknown addresses highlight no tab", () => {
-    const unknown = [
-      "/dashboard/community/goals",
-      "/dashboard/community/show-and-tell",
-      "/dashboard/community/ideas",
-      "/dashboard/community/ideas/pin-a-project",
-      "/dashboard/community/news/a/b",
-      "/dashboard/community/events/a/b",
-      "/dashboard/communityx",
-      "/dashboard/community/nope",
-      "/dashboard/ideas",
-    ];
-    for (const pathname of unknown) {
-      expect(communityTabFor(pathname)).toBeNull();
-      for (const { href } of COMMUNITY_TABS) expect(isCommunityTabCurrent(pathname, href)).toBe(false);
-    }
-  });
-
-  test("the three tabs are This Era, Events and Leaderboard, in that order", () => {
-    expect(COMMUNITY_TABS.map((tab) => tab.label)).toEqual(["This Era", "Events", "Leaderboard"]);
-    expect(COMMUNITY_TABS.map((tab) => tab.href)).toEqual([ERA, EVENTS, LEADERBOARD]);
-  });
-});
 
 describe("sample Era state", () => {
   test("is typed sample data: stage, points, one threshold, days open and the minimum", () => {
@@ -91,7 +29,6 @@ describe("sample Era state", () => {
     expect(SAMPLE_ERA.points).toBe(1240);
     expect(SAMPLE_ERA.threshold).toBe(2000);
     expect(SAMPLE_ERA.ready).toBe(false);
-    expect(ERA_BONUS_PERCENT).toBe(10);
   });
 
   test("ready needs only the goal: no minimum number of days", () => {
@@ -135,46 +72,13 @@ describe("eraProgress", () => {
     expect(era.statusText).toContain("not happen on a timer");
   });
 
-  test("the banner text is one short line", () => {
-    expect(eraBannerText()).toBe("Electrification Era: 1,240 of 2,000 Era Points, 62%");
-  });
 });
 
 describe("production community previews", () => {
-  test("production with no preview flag exposes no Era or Show & Tell fixtures", () => {
-    const previousNodeEnv = testEnv.NODE_ENV;
-    const previousPreview = process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-    testEnv.NODE_ENV = "production";
-    delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-    try {
-      expect(eraBannerText()).toBe("No live Era yet");
-      expect(pastSessions()).toEqual([]);
-      expect(upcomingSessions()).toEqual([]);
-      expect(findSession("session-1")).toBeUndefined();
-    } finally {
-      if (previousNodeEnv === undefined) delete testEnv.NODE_ENV;
-      else testEnv.NODE_ENV = previousNodeEnv;
-      if (previousPreview === undefined) delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-      else process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = previousPreview;
-    }
-  });
-
-  test("an explicit production preview flag keeps the sample Era and sessions available", () => {
-    const previousNodeEnv = testEnv.NODE_ENV;
-    const previousPreview = process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-    testEnv.NODE_ENV = "production";
-    process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = "1";
-    try {
-      expect(eraBannerText()).toContain("1,240 of 2,000");
-      expect(pastSessions()).toHaveLength(3);
-      expect(upcomingSessions()).toHaveLength(2);
-      expect(findSession("session-1")?.status).toBe("past");
-    } finally {
-      if (previousNodeEnv === undefined) delete testEnv.NODE_ENV;
-      else testEnv.NODE_ENV = previousNodeEnv;
-      if (previousPreview === undefined) delete process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW;
-      else process.env.NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW = previousPreview;
-    }
+  test("the sample Era shows only outside production or behind the preview flag", () => {
+    expect(eraPreviewFor({ NODE_ENV: "production" })).toBeNull();
+    expect(eraPreviewFor({ NODE_ENV: "production", NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW: "1" })).toEqual(SAMPLE_ERA);
+    expect(eraPreviewFor({ NODE_ENV: "development" })).toEqual(SAMPLE_ERA);
   });
 });
 
@@ -235,14 +139,9 @@ describe("leaderboard", () => {
     expect(parseLeaderboardRange(["all", "week"])).toBe("all");
   });
 
-  test("the address leaves the default window out", () => {
-    expect(leaderboardHref("week")).toBe("/dashboard/community/leaderboard");
-    expect(leaderboardHref("all")).toBe("/dashboard/community/leaderboard?range=all");
-  });
-
-  test("depth is one metre for each approved hour", () => {
-    expect(depthLabel("all", 96)).toBe("96 M");
-    expect(depthLabel("week", 7)).toBe("7 M deeper");
+  test("the address leaves the default window out and stays on the leaderboard", () => {
+    expect(leaderboardHref("week")).toBe("/dashboard/community#leaderboard");
+    expect(leaderboardHref("all")).toBe("/dashboard/community?range=all#leaderboard");
   });
 
   test("the reviewer fulfilment fixtures never report fewer hours all time than in a week", () => {
@@ -306,19 +205,6 @@ describe("events", () => {
     expect(rsvpCountText(0)).toBe("No builders going yet");
     expect(rsvpCountText(1)).toBe("1 builder going");
     expect(rsvpCountText(12)).toBe("12 builders going");
-  });
-});
-
-describe("sessions", () => {
-  test("past sessions run newest first and upcoming ones run in order", () => {
-    expect(pastSessions().map((session) => session.number)).toEqual([3, 2, 1]);
-    expect(upcomingSessions().map((session) => session.number)).toEqual([4, 5]);
-  });
-
-  test("an upcoming session lists no showcases", () => {
-    expect(upcomingSessions().every((session) => session.showcases.length === 0)).toBe(true);
-    expect(findSession("nope")).toBeUndefined();
-    expect(SESSIONS.map((session) => session.id)).toContain("session-2");
   });
 });
 

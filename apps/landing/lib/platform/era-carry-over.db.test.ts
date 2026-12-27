@@ -103,7 +103,6 @@ describe.skipIf(!HAS_DB)("Era Points across two Eras", () => {
     await db().project.update({ where: { id: project.id }, data: { status: "draft", isUpdate: true, statusChangedAt: new Date() } });
     const updating = await readCurrentEraPoints(owner, era2);
     expect(updating?.yours).toBe(5);
-    expect(updating?.latest.some((row) => row.id === project.id)).toBe(false);
 
     // A ban on the project still removes them.
     await db().project.update({ where: { id: project.id }, data: { status: "banned" } });

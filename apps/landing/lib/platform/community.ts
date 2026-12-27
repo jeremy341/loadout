@@ -1,51 +1,16 @@
-// The Community section: the pure rules and fixtures for the pages under /dashboard/community. The parts that are stored read
-// the database through lib/platform/community-data.ts: goals (CommunityGoal rows, staff-written figures), news (News rows,
-// staff-authored), events (Event rows, with a live RSVP count from EventRsvp) and the leaderboard (the same nightly snapshot
-// the /api/v1 leaderboards/hours endpoint serves). The Era and Show & Tell fixtures are previews only; participant pages gate
-// them to non-production or the explicit sample-preview flag and label them. The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts)
-// still borrows BUILDERS, the invented team. The Era rules are in plans/ROADMAP.md. The other rules here (no shop suggestions or
-// voting, no permanent discounts for rank, no endless feed, no reposts) are in the internal plans.
+// The Community page: the pure rules and fixtures behind /dashboard/community. The parts that are stored read the database
+// through lib/platform/community-data.ts: goals (CommunityGoal rows, staff-written figures), news (News rows, staff-authored),
+// events (Event rows, with a live RSVP count from EventRsvp) and the leaderboard (the same nightly snapshot the /api/v1
+// leaderboards/hours endpoint serves). The Era fixture is a preview only; the page gates it to non-production or the explicit
+// sample-preview flag and labels it. The reviewer fulfilment fixture (lib/reviewer/fulfilment.ts) still borrows BUILDERS, the
+// invented team. The Era rules are in plans/ROADMAP.md. The other rules here (no shop suggestions or voting, no permanent
+// discounts for rank, no endless feed, no reposts) are in the internal plans.
 
-import { formatDepth, type Track } from "./progress";
+import type { Track } from "./progress";
 
 const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? "") : (value ?? "")).trim().toLowerCase();
 
 export const COMMUNITY_HOME = "/dashboard/community";
-
-// The three tabs of the Community section. Ideas live on their own board (/dashboard/ideas), linked from This Era.
-export const COMMUNITY_TABS: readonly { href: string; label: string }[] = [
-  { href: COMMUNITY_HOME, label: "This Era" },
-  { href: `${COMMUNITY_HOME}/events`, label: "Events" },
-  { href: `${COMMUNITY_HOME}/leaderboard`, label: "Leaderboard" },
-];
-
-// Every Community page and the tab it highlights. A segment written "[id]" matches any one segment (a detail page). Query strings
-// and trailing slashes are not part of an address. A path that is not in this list highlights no tab.
-const COMMUNITY_PAGE_TABS: readonly { page: string; tab: string }[] = [
-  { page: COMMUNITY_HOME, tab: COMMUNITY_HOME },
-  { page: `${COMMUNITY_HOME}/news`, tab: COMMUNITY_HOME },
-  { page: `${COMMUNITY_HOME}/news/[id]`, tab: COMMUNITY_HOME },
-  { page: `${COMMUNITY_HOME}/events`, tab: `${COMMUNITY_HOME}/events` },
-  { page: `${COMMUNITY_HOME}/events/[id]`, tab: `${COMMUNITY_HOME}/events` },
-  { page: `${COMMUNITY_HOME}/show-and-tell/[id]`, tab: `${COMMUNITY_HOME}/events` },
-  { page: `${COMMUNITY_HOME}/leaderboard`, tab: `${COMMUNITY_HOME}/leaderboard` },
-];
-
-// The tab a Community address highlights, or null when no Community page lives at that address.
-export function communityTabFor(pathname: string): string | null {
-  const path = (pathname.split(/[?#]/)[0] ?? "").replace(/\/+$/, "");
-  const parts = path.split("/").filter(Boolean);
-  for (const { page, tab } of COMMUNITY_PAGE_TABS) {
-    const segments = page.split("/").filter(Boolean);
-    if (segments.length !== parts.length) continue;
-    if (segments.every((segment, index) => segment === "[id]" || segment === parts[index])) return tab;
-  }
-  return null;
-}
-
-export function isCommunityTabCurrent(pathname: string, href: string): boolean {
-  return communityTabFor(pathname) === href;
-}
 
 // ---- Community Era ----
 // The sequence of Eras and the four objectives are an example, not a launch order. SAMPLE_ERA is preview data only; live Era points
@@ -56,11 +21,9 @@ export function isCommunityTabCurrent(pathname: string, href: string): boolean {
 //   - Each Era has one fixed threshold (the goal). Once it is hit the Era is READY TO ADVANCE, and the owner advances it
 //     whenever they choose. There is no minimum number of days, and nothing advances on its own (owner, 5 December 2026).
 //   - A finished Era keeps the total it had when it closed. A ban removes that builder's points from the current Era.
-//   - A project marked as an Era project (a checkbox on submit) would earn +10% of its approved Ore, once, at final approval. The bonus is planned and not paid yet (plans/ROADMAP.md).
 export const ERA_RULES_HREF = "/docs/eras";
 export const COMMUNITY_ERAS = ["Steam", "Electrification", "Computing", "Networks", "Acceleration"] as const;
 export const ERA_PREVIEW_INDEX = 1;
-export const ERA_BONUS_PERCENT = 10;
 export const ERA_OBJECTIVES = ["Measure", "Control", "Automate", "Optimize"] as const;
 
 type CommunityPreviewEnvironment = Readonly<{
@@ -141,17 +104,8 @@ export function eraProgress(state: EraSummary): EraProgress {
 // One approved hour is one Era Point, counted in whole points per project.
 export const eraPointsFromMinutes = (minutes: number): number => Math.max(0, Math.floor(minutes / 60));
 
-// The goal that repeats the Era meter. This Era leaves it out of Shared goals, so the same figure is not shown twice.
+// The goal that repeats the Era meter. Community leaves it out of Shared goals, so the same figure is not shown twice.
 export const ERA_GOAL_KEY = "era-threshold";
-
-// The Era in one short line, for the slim banner on the other Community pages.
-export function eraBannerText(state?: EraState, env: CommunityPreviewEnvironment = process.env): string {
-  const selected = state ?? eraPreviewFor(env);
-  if (!selected) return "No live Era yet";
-  const progress = eraProgress(selected);
-  return `${progress.current} Era: ${progress.pointsText}, ${progress.percent}%`;
-}
-
 
 // ---- Builders ----
 // Invented handles for the reviewer fulfilment fixtures (lib/reviewer/fulfilment.ts maps a signed-in staff member onto one
@@ -185,7 +139,7 @@ export function parseLeaderboardRange(raw: string | string[] | undefined): Leade
 }
 
 export function leaderboardHref(range: LeaderboardRange): string {
-  return range === "week" ? `${COMMUNITY_HOME}/leaderboard` : `${COMMUNITY_HOME}/leaderboard?range=all`;
+  return `${COMMUNITY_HOME}${range === "week" ? "" : "?range=all"}#leaderboard`;
 }
 
 export type LeaderRow = { handle: string; hours: number; rank: number; tied: boolean };
@@ -224,13 +178,9 @@ export function visibleSnapshotRows(
   );
 }
 
-// Depth is 1 m per approved hour. All time it is the depth reached; in a week it is the depth gained.
-export function depthLabel(range: LeaderboardRange, approvedHours: number): string {
-  return range === "week" ? `${Math.max(0, Math.floor(approvedHours))} M deeper` : formatDepth(approvedHours);
-}
-
 // ---- Show & Tell ----
-// Sessions carry no dates. A past session is a sample recap; an upcoming one says its date is to be announced.
+// Sample sessions, read only by the reviewer site's Show & Tell sample store (reviewer-dash/lib/sample/content-data.ts). Builders
+// do not see them: on Community a Show & Tell is an event.
 export type Showcase = { title: string; handle: string; track: Track; note: string };
 export type Session = {
   id: string;
@@ -294,22 +244,6 @@ export const SESSIONS: readonly Session[] = [
     showcases: [],
   },
 ];
-
-export function pastSessions(sessions?: readonly Session[], env: CommunityPreviewEnvironment = process.env): Session[] {
-  const available = communitySamplePreviewOn(env) ? sessions ?? SESSIONS : [];
-  return available.filter((session) => session.status === "past").sort((a, b) => b.number - a.number);
-}
-
-export function upcomingSessions(sessions?: readonly Session[], env: CommunityPreviewEnvironment = process.env): Session[] {
-  const available = communitySamplePreviewOn(env) ? sessions ?? SESSIONS : [];
-  return available.filter((session) => session.status === "upcoming").sort((a, b) => a.number - b.number);
-}
-
-export function findSession(id: string, env: CommunityPreviewEnvironment = process.env): Session | undefined {
-  return communitySamplePreviewOn(env) ? SESSIONS.find((session) => session.id === id) : undefined;
-}
-
-export const NEXT_SESSION_LINE = "Next session: date to be announced.";
 
 // ---- Goals (CommunityGoal rows) ----
 // A goal counts the whole community's work toward one shared reward. The target is written by staff; the current figure is

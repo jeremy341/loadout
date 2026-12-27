@@ -1,101 +1,92 @@
-# Community section (participant platform)
+# Community (participant platform)
 
-**Status:** Area brief, 15 Dec 2026. Written from the code on this base; where a dated brief disagreed with the code, the code won. The three-tab layout is live. Replaces the Community parts of the Era poster, era-points and participant-release-data briefs (removed; see git history).
+**Status:** Area brief, 27 Dec 2026. Replaces the three-tab layout (This Era, Events, Leaderboard) with one page.
 **Binds to:** [`docs/design/system/ui-theme.md`](../../docs/design/system/ui-theme.md) (Field Zine: paper sheets, pixel headings, one filled button per screen), the Community Eras rules in the [public roadmap](../../plans/ROADMAP.md), and no shop requests or voting (the shop rule is in [shop-and-money.md](shop-and-money.md)).
 
 ## Owner rule (overrides everything else here)
 
-Builders cannot talk to each other. No forum, threads, discussion, comments, replies, chat or direct messages on any Community page, and no links to Slack or any other chat from these pages. A page per event, news note and suggestion is fine; each is read only. A one-line "Team reply" written by staff on a suggestion is not chat.
+Builders cannot talk to each other. No forum, threads, discussion, comments, replies, chat or direct messages on Community, and no links to Slack or any other chat from it. A one-line "Team reply" written by staff on a suggestion is not chat.
 
-## Tabs
+## What the page is for
 
-| Tab | Address | Pages that highlight it |
-| --- | --- | --- |
-| This Era | `/dashboard/community` | `/dashboard/community`, `/dashboard/community/news`, `/dashboard/community/news/[id]` |
-| Events | `/dashboard/community/events` | `/dashboard/community/events`, `/dashboard/community/events/[id]`, `/dashboard/community/show-and-tell/[id]` |
-| Leaderboard | `/dashboard/community/leaderboard` | `/dashboard/community/leaderboard` |
+What builders are doing together. The one main thing is the Era: a shared total and how far it is from the goal. Under it, what can be acted on (the next events), what the team has said (news) and who is putting in hours (leaderboard). One page, no tabs, no detail pages.
 
-- `COMMUNITY_TABS` and the page map `COMMUNITY_PAGE_TABS` in `lib/platform/community.ts` decide which tab a page highlights. A path not in the map highlights no tab.
-- Ideas is not a Community tab. The Ideas board is at `/dashboard/ideas`, linked from This Era, and is described in [explore.md](explore.md).
-- Each Community page opens with `CommunityHead`: a back link on detail pages only, the title, an optional short lead, the tab row, the sample note where sample data is on screen, then the content. Detail bodies belong on their sheet, not in the page header.
+## Layout (`/dashboard/community`)
 
-## This Era (`/dashboard/community`)
+One column, at most 960px. Only the Era is a sheet of paper. Every other part sits on the page under a rule, with its name in a 200px column on the left from 900px (the Edit page's layout); one column below that and at 150% and 200% reading size.
 
-Layout of 27 December 2026: one main thing per page, and only real objects are paper sheets. Paper, faces, colours, sprites and the sidebar are unchanged. Top to bottom:
+1. **The Era** (`EraHero`), a paper sheet. "This Era", the Era's name large, "n more to hit the goal" or "Ready to advance", the points against the target ("Provisional target" when it is one), a 28-cell meter, the viewer's own Era Points when a live Era is configured, and "How Eras work". The cells light once per page load (off under reduced or paused motion). With no Era: "Coming soon. There is no live Era yet." Sample figures say "Sample preview" on the sheet itself.
+2. **Shared goals** (`SharedGoals`, `id="goals"`). Only when there is a goal other than the Era's own. Ruled rows: title, met or end day, body, bar with figures, reward levels.
+3. **Events** (`EventList`, `id="events"`). Upcoming and running events only, soonest first. Each row: the day as a large figure, title, kind, UTC time, count going (never who), body, RSVP. The first event the builder has not joined has the filled button. With none: "No event is planned yet."
+4. **News** (`NewsList`, `id="news"`). The three newest notes in full: title, day, author, text. Older notes are inside "Earlier notes". With none: "No news yet."
+5. **Leaderboard** (`Leaderboard`, `id="leaderboard"`). "This week" and "All time" (`?range=all`), a table of rank, builder and Hackatime hours that scrolls inside itself past about eight rows, and the snapshot's day. With no rows: one line that links to Settings.
 
-1. **The Era panel** (`EraHero`), the main thing. One paper sheet: "This Era", the Era's name, "n more to hit the goal", and "of n Era Points, from everyone". A provisional target adds "Provisional target". A **28-cell meter** fills with the Era's points. The cells light once per page load, 120ms each with a 45ms step from 150ms, so the last cell lands under 1.5 seconds. The power-on is off under reduced motion and paused motion. No earlier Era, next Era or stage count appears anywhere.
-2. **Under it, between two rules** (`EraSide`), no sheets:
-   - **Your part.** The viewer's Era Points from approved hours, the +10% Ore note, and a "Start a project" button.
-   - **When the goal is hit.** A dashed `?` mark and one line that reveals nothing, then "How Eras work" and "Ideas" (`/dashboard/ideas`).
-3. **Two columns** from 1100px, one below that and at 150% and 200% reading size.
-   - *Wide column.* **Next up** (`NextUp`): the soonest upcoming or running team event as a ticket sheet, with its status, UTC time, body, count going (never who) and the RSVP, the only filled button on the page. With no such event: one plain line and "All events". **Shared goals** (`SharedGoals`, `id="goals"`): ruled rows with title, met or end day, body and a `GoalBar` with figures written out. A closed goal keeps its place and says so. The Era's own goal is not repeated.
-   - *Side column.* **Latest power added** (`EraLatest`): the three projects that added Era Points most recently, newest first, as ruled rows. A feed, not a ranking. **News:** the latest two notes as ruled rows, then "All news".
+Each event row has `id="event-{id}"` and each note `id="news-{id}"`.
 
-### The Era rules
+## Removed, and why
+
+| Removed | Why |
+| --- | --- |
+| The tab row, and the Events and Leaderboard pages | Each held one short list. One page shows all of it. |
+| Event pages | The row already shows everything the page did. |
+| The News page and note pages | Notes are a few lines; they are read where they are listed. |
+| Past events | Nothing to do with one. |
+| Show & Tell sessions and their pages | Sample data only, and sign-up was disabled. A real Show & Tell is an event and is listed under Events. |
+| "When the goal is hit" sealed box | It said nothing. |
+| "Latest power added" | Explore already lists approved projects, and the feed was empty. |
+| The +10% Ore line and "Start a project" | The bonus is not built. New projects start from Projects. |
+| "Ideas" link | Ideas is a tab under Explore. |
+| Depth column | One metre per hour, so it repeated the hours. |
+| Sample "Your part" | A real figure beside sample totals reads as part of them. |
+
+Old addresses redirect permanently (`next.config.ts`): `events`, `events/[id]`, `news`, `news/[id]`, `leaderboard`, `show-and-tell`, `show-and-tell/[id]` and `goals` go to their part of the page; `ideas` goes to `/dashboard/ideas`. A leaderboard `?range=all` is kept.
+
+## The Era rules
 
 From `lib/platform/era-points-data.ts` and `lib/platform/era-points.ts`:
 
 - The live Era is read from `LOADOUT_ERA_NAME`, `LOADOUT_ERA_STARTED_AT` (an ISO date) and `LOADOUT_ERA_TARGET_POINTS`. If any value is absent or invalid, there is no configured live Era. The environment target is always labelled Provisional.
 - The database has no current-Era record. Community goal rows and reviewer VaultLevel rows are not the live Era.
 - Only final approved projects count: the approved minutes, the final status-change time, the track, and the owner's current ban state. Points count from the configured start through now. People who are banned are excluded from the current Era. A closed window keeps its closing total, including people banned later.
-- Reaching the target shows **"Ready to advance"**. No action, timer or automatic Era change exists. The owner advances the Era when they choose.
+- Reaching the target shows **"Ready to advance"**. No action, timer or automatic Era change exists. The owner advances the Era when they choose. No earlier or next Era is named.
 
-### States
-
-| State | Shows |
-| --- | --- |
-| Configured, below target | The name, the points, the target with the Provisional label, the points remaining |
-| Configured, target reached | "Ready to advance" |
-| Configured, no approved rows | Zero points, and an empty latest-contributions line |
-| No Era configured, production | "Coming soon. There is no live Era yet." No fixture points, no target, no contribution names |
-| No live Era, sample preview | The "Sample preview" callout and the fixture values |
-| Database error | The route's error boundary (`community/error.tsx`) and its retry on navigation |
-
-Reviewer: the Community Goals page (`/reviewer/community-goals`) shows the same calculated total and the Provisional target. With no Era configured it says "No live Era yet" and shows no progress figure. Its VaultLevel editing sits below the summary and is not described here.
-
-## News (`/dashboard/community/news`, `/news/[id]`)
-
-- `news`: the notes newest first, one ruled row each, each title linking to its note. No counter before the list.
-- `news/[id]`: one note in full as a reading column under a rule, under "Back to News". Its day and author, then the text, with a blank line starting a new paragraph. An unknown id is a 404.
-- With no visible handle, the note shows "Team note", a content label rather than an invented author. A visible handle shows "By {handle}". Author IDs and banned handles are never shown.
-
-## Events (`/dashboard/community/events`)
-
-- **Team events.** The database events, planned first and then past, each title linking to `events/[id]`. The next planned event is the one sheet; the rest are ruled rows. A stopped event is not listed.
-- **Show & Tell** (`id="show-and-tell"`). A visibly separate section below the team events, holding the sample sessions as ruled rows. Upcoming sessions have no dates; past ones are recaps. The sample note sits in this section, not above the real events. Sign-up is disabled with its sentence: "Showcase sign-up opens with the community release. Nothing here is saved."
-- `events/[id]`: one real event, with its kind, status, date and UTC times, body, the count going, the RSVP (the same rules as the list), and a back link, on one sheet: the text, with the facts and RSVP beside it from 900px. A stopped event is a 404. Banned builders' RSVPs are not counted. Only the count is shown, never who is going.
-- `show-and-tell/[id]` keeps its own address and carries a "Sample preview" label. Its back link goes to the Show & Tell section.
-- Redirects in `next.config.ts`: `/dashboard/community/show-and-tell` goes to `/dashboard/community/events#show-and-tell`, and `/dashboard/community/goals` goes to `/dashboard/community#goals`.
-
-## Leaderboard (`/dashboard/community/leaderboard`)
-
-Approved hours, the weekly and all-time views, with ties shared (1, 2, 2, 4), and no Ore for anyone. The table sits on the page between two rules. It has no Era strip and no sample note, because its numbers are real.
+Reviewer: the Community Goals page (`/reviewer/community-goals`) shows the same calculated total and the Provisional target.
 
 ## Shared rules
 
-- Numbers appear once per screen. A figure is not restated in a second sentence on the same page.
-- Empty states are one short sentence (on a sheet only when it is all the page holds), with at most one plain link. They do not apologise and do not show a number.
-- Every title is a heading at its level. A note or goal title inside a section is level 3.
-- Plain text links for navigation inside a page. The page's one filled button is the RSVP.
-- No feed of builders, no reposts, no ranking by Era Points, and no Ore on the leaderboard. Suggestions are never shop requests.
+- Numbers appear once per screen.
+- Empty states are one short sentence with at most one plain link.
+- Titles are headings: the part name is level 2, an event, note or goal title level 3.
+- No feed of builders, no reposts, no ranking by Era Points, and no Ore on the leaderboard.
 - Dates are written with the day, month and year in words. Event times are UTC, and the page says so.
-- Rust stays on headings, accents and key figures. The bars are decoration. The figures beside them carry the meaning.
-- Outside production, and with `NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW=1`, sample data is on screen. Every preview surface carries a visible "Sample preview" label.
+- The leaderboard counts Hackatime hours (the nightly snapshot), not approved hours. It shows only builders who turned stats on.
+- Outside production, and with `NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW=1`, the Era shows sample figures when no live Era is configured, labelled "Sample preview".
+
+## States, keyboard and motion
+
+- Database error: the route's error boundary (`community/error.tsx`).
+- RSVP is a form button; its name says whether pressing it joins or leaves. An error from the action shows under it.
+- "Earlier notes" is a native `details`. The leaderboard's scroll area is a named, focusable region.
+- The only motion is the meter's power-on.
+
+## Acceptance
+
+- One page, one level-1 heading, no tab row, no sideways scroll at 320, 375 and 390px.
+- At most one filled button.
+- No axe violations (WCAG 2.2 AA) at 1440 and 390 in both themes.
+- Every removed address lands on the page.
 
 ## Code map
 
 | Piece | File |
 | --- | --- |
-| Tabs and the page map | `app/_components/platform/community/CommunityTabs.tsx`, `lib/platform/community.ts` |
-| Page head | `app/_components/platform/community/CommunityHead.tsx` |
-| The Era panel | `app/_components/platform/community/EraHero.tsx`, `GoalBar.tsx` |
-| The side column | `app/_components/platform/community/EraSide.tsx` |
-| Next up and shared goals | `app/_components/platform/community/NextUp.tsx`, `SharedGoals.tsx` |
-| News list | `app/_components/platform/community/NewsList.tsx` |
-| Events and sessions | `app/_components/platform/community/EventCard.tsx`, `EventTimes.ts`, `RsvpButton.tsx`, `SessionRow.tsx` |
-| Leaderboard | `app/_components/platform/community/LeaderTable.tsx` |
-| Dates in UTC and in words | `app/_components/platform/community/dates.ts` |
-| Era points rules | `lib/platform/era-points.ts`, `lib/platform/era-points-data.ts` |
-| Data reads | `lib/platform/community-data.ts` |
-| Styles | `app/_components/platform/community.css`, `community-era.css`, `era-poster.css` |
+| The page | `app/(platform)/dashboard/(shell)/community/page.tsx` |
+| The Era sheet | `app/_components/platform/community/EraHero.tsx` |
+| Goals | `app/_components/platform/community/SharedGoals.tsx`, `GoalBar.tsx` |
+| Events | `app/_components/platform/community/EventList.tsx`, `EventTimes.ts`, `RsvpButton.tsx` |
+| News | `app/_components/platform/community/NewsList.tsx` |
+| Leaderboard | `app/_components/platform/community/Leaderboard.tsx` |
+| Dates | `app/_components/platform/community/dates.ts` |
+| Rules and reads | `lib/platform/community.ts`, `community-data.ts`, `era-points.ts`, `era-points-data.ts` |
+| Styles | `app/_components/platform/community.css` |
 | Redirects | `next.config.ts` |

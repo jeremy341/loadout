@@ -107,7 +107,7 @@ The Ledger's kind filter is a `PaperSelect` labelled "Show". The Notifications p
 Data-honesty rules, current on this base. The principle:
 
 - **Every displayed value says its source and status.** Production shows real values or an honest empty state. It never shows a sample number, a fixture, a made-up level or a made-up price.
-- **Sample preview is off in production.** Fixture data (Community Era and Show & Tell, Expeditions missions and rewards) appears only outside production or when `NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW=1` is set. Each enabled preview surface carries a visible "Sample preview" label, including a direct Show & Tell or Expedition page.
+- **Sample preview is off in production.** Fixture data (the Community Era, Expeditions missions and rewards) appears only outside production or when `NEXT_PUBLIC_LOADOUT_SAMPLE_PREVIEW=1` is set. Each enabled preview surface carries a visible "Sample preview" label, including a direct Show & Tell or Expedition page.
 - **Honest empty lines.** Production Era pages say "Coming soon. There is no live Era yet." Expeditions say "Expeditions are not open yet." These are the only "coming soon" lines the platform uses.
 - **Zeros are real zeros.** A builder with no approved time reads `LV.0`, `0 h approved`, `0 XP` and "Not started". There is no pending-hours reader for these surfaces, so the page does not imply pending time.
 - **Shop prices are provisional.** Catalog and item pages, and the wishlist where catalog prices appear, carry a visible Provisional callout that prices, level gates, availability, stock and fulfilment are not confirmed. Ordering is behind the `shop-ordering` flag; the server refuses an order while it is off. The details are in [shop-and-money.md](shop-and-money.md).

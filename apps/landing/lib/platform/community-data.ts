@@ -8,12 +8,11 @@
 //     builders immediately (the reviewer site's Stop says so).
 //   - The leaderboard: the same nightly snapshot totals that serve /api/v1/leaderboards/hours (lib/platform/api-v1/
 //     queries-data.ts), filtered to people who turned stats on. The math is theirs; this file never recomputes hours.
-import { LIVE_PROJECT } from "./project-shelf";
 import { Prisma } from "../generated/prisma/client";
 import { latestSnapshot, visibleStatsPeople } from "./api-v1/queries-data";
 import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
-import { eraPointsFromMinutes, isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
+import { isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
 import { goalCurrent, goalMetric, type GoalLevel, type GoalMetric } from "./community-goals";
 import { createRateLimiter } from "./rate-limit";
 import { LEADERBOARD_SIZE } from "./stats";
@@ -49,32 +48,6 @@ export async function listGoals(): Promise<GoalRow[]> {
 
 export async function openGoals(): Promise<GoalRow[]> {
   return (await listGoals()).filter((goal) => goal.closedAt === null);
-}
-
-// ---- Era contributions ----
-
-export type EraContribution = { id: string; title: string; handle: string | null; points: number };
-
-const ERA_LATEST = 3;
-// Projects that have added at least one Era Point: an hour or more approved, not banned, owner not banned.
-const ERA_COUNTED_WHERE = { ...LIVE_PROJECT, status: { not: "banned" }, approvedMinutes: { gte: 60 }, owner: { bannedAt: null } } as const;
-
-// What This Era shows beside the meter: the viewer's own Era Points and the projects that added points most recently, newest
-// first. It is a feed, not a ranking. A builder blocked either way is left out of the feed, as in Explore.
-export async function eraContributions(viewerId: string): Promise<{ yours: number; latest: EraContribution[] }> {
-  const [latest, mine] = await Promise.all([
-    db().project.findMany({
-      where: { ...ERA_COUNTED_WHERE, owner: { bannedAt: null, ...notBlockedWith(viewerId) } },
-      orderBy: [{ statusChangedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
-      take: ERA_LATEST,
-      select: { id: true, title: true, approvedMinutes: true, owner: { select: { handle: true } } },
-    }),
-    db().project.findMany({ where: { ...ERA_COUNTED_WHERE, ownerId: viewerId }, select: { approvedMinutes: true } }),
-  ]);
-  return {
-    yours: mine.reduce((sum, row) => sum + eraPointsFromMinutes(row.approvedMinutes), 0),
-    latest: latest.map((row) => ({ id: row.id, title: row.title, handle: row.owner.handle, points: eraPointsFromMinutes(row.approvedMinutes) })),
-  };
 }
 
 // ---- News ----

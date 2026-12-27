@@ -1,26 +1,44 @@
-import Link from "next/link";
 import { utcDay } from "@/app/_components/platform/community/dates";
-import { COMMUNITY_HOME } from "@/lib/platform/community";
 import type { NewsRow } from "@/lib/platform/community-data";
 
-// Programme notes, one ruled row each: the day beside the title, the title linking to the note, then the start of the note and its author.
-// The full note is on its own page. headingLevel is 2 on the News page (the title is the page's first heading) and 3 under This Era.
-export function NewsList({ items, headingLevel }: Readonly<{ items: readonly NewsRow[]; headingLevel: 2 | 3 }>) {
-  const Heading = headingLevel === 2 ? "h2" : "h3";
+const OPEN_NOTES = 3;
+
+// Programme notes, newest first, each in full: there is no page behind a note. The newest few are open and the rest are under
+// "Earlier notes". A blank line in a note starts a new paragraph.
+export function NewsList({ items }: Readonly<{ items: readonly NewsRow[] }>) {
+  if (items.length === 0) return <p className="cm-empty">No news yet.</p>;
+
+  const earlier = items.slice(OPEN_NOTES);
+  return (
+    <>
+      <Notes items={items.slice(0, OPEN_NOTES)} />
+      {earlier.length > 0 ? (
+        <details className="cm-earlier">
+          <summary>Earlier notes ({earlier.length})</summary>
+          <Notes items={earlier} />
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+function Notes({ items }: Readonly<{ items: readonly NewsRow[] }>) {
   return (
     <ol className="cm-news">
       {items.map((item) => (
-        <li key={item.id}>
-          <span className="cm-news-kind">
-            <time dateTime={item.publishedAt.toISOString()}>{utcDay(item.publishedAt)}</time>
-          </span>
-          <div>
-            <Heading className="pf-z-heading">
-              <Link href={`${COMMUNITY_HOME}/news/${item.id}`}>{item.title}</Link>
-            </Heading>
-            <p className="cm-news-body">{item.body}</p>
-            <p className="cm-when">{item.authorHandle ? `By ${item.authorHandle}` : "Team note"}</p>
-          </div>
+        <li key={item.id} id={`news-${item.id}`}>
+          <article>
+            <h3 className="pf-z-heading">{item.title}</h3>
+            <p className="cm-when">
+              <time dateTime={item.publishedAt.toISOString()}>{utcDay(item.publishedAt)}</time> &middot; {item.authorHandle ? `By ${item.authorHandle}` : "Team note"}
+            </p>
+            {item.body
+              .split(/\n\s*\n/)
+              .filter((text) => text.trim() !== "")
+              .map((text, index) => (
+                <p key={index} className="cm-news-body">{text}</p>
+              ))}
+          </article>
         </li>
       ))}
     </ol>

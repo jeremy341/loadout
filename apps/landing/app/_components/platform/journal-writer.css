@@ -1,15 +1,39 @@
-/* The journal writer, a focus page. Tokens only: titled Panels for guidance, the compose form and locked state, with the text toolbar and
-   one primary Save with its status beside it. Spacing and flat tints separate parts; there are no rules between them. */
-.pf .pf-jw { display: flex; flex-direction: column; gap: var(--pf-space-5); min-width: 0; }
-.pf .pf-jw > .pf-back { align-self: flex-start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.pf .pf-jw .pf-head { margin: 0; }
-.pf .pf-jw > .ui-panel { margin: 0; }
-.pf .pf-jw-form { display: grid; gap: var(--pf-space-5); min-width: 0; }
-.pf .pf-jw-guide { display: grid; gap: var(--pf-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--pf-text-14); }
-.pf .pf-jw-guide-panel .ui-panel-head { flex-wrap: nowrap; }
-.pf .pf-jw-guide-panel .ui-panel-action { flex: none; }
+/* The journal writer, a focus page laid out like Ship: the fields on one plate, and from 1024px the guidelines and the one filled button
+   beside them. Tokens only. Spacing and hairlines separate the parts; there are no boxes inside the plate but the controls. */
+.pf-focus-card:has(> [data-focus-width="writer"]) { max-width: 1040px; }
+.pf-focus-main:has([data-focus-width="writer"]) .pf-focus-tools { max-width: 1040px; }
+/* The Display button shares the line of the way back where there is room for both. Not below an impersonation bar, which comes first. */
+@media (min-width: 700px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf-focus-main:has(.pf-focus-card > [data-focus-width="writer"]:first-child) .pf-focus-tools { position: relative; z-index: 1; margin-bottom: -44px; pointer-events: none; }
+  .pf-focus-main:has([data-focus-width="writer"]) .pf-focus-tools > * { pointer-events: auto; }
+  .pf .pf-jw > .pf-back { max-width: calc(100% - 200px); }
+}
+
+.pf .pf-jw { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-jw > .pf-back { justify-self: start; margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.pf .pf-jw > .pf-head { margin: 0; overflow-wrap: anywhere; }
+
+.pf .pf-jw-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+@media (min-width: 1024px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-jw-form { grid-template: "main guide" auto "main send" 1fr / minmax(0, 1fr) 300px; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-jw-main { grid-area: main; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-jw-guide { grid-area: guide; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-jw-send { grid-area: send; align-self: start; position: sticky; top: var(--pf-space-5); }
+}
+
+.pf .pf-jw-plate { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-5); min-width: 0; padding: var(--pf-space-5); }
+.pf .pf-jw-send { gap: var(--pf-space-3); }
+.pf .pf-jw-send > .ui-btn { width: 100%; }
+@media (max-width: 560px) { .pf .pf-jw-plate { padding: var(--pf-space-4); } }
+.pf .pf-jw :is(.pf-jw-plate, .pf-jw-guide) > h2 { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+
+/* The guidelines are notes on the page, not a box. */
+.pf .pf-jw-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); min-width: 0; }
+.pf .pf-jw-guide ul { margin: 0; padding: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; list-style: none; }
+.pf .pf-jw-guide li { padding-block: var(--pf-space-2); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+
 .pf .pf-jw-section { display: grid; gap: var(--pf-space-4); min-width: 0; }
-.pf .pf-jw-section + .pf-jw-section { margin-top: var(--pf-space-4); }
+.pf .pf-jw-section + .pf-jw-section { padding-top: var(--pf-space-5); border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-jw-section .ui-field, .pf .pf-jw-section .pf-field { margin: 0; }
 .pf .pf-jw-label { margin: 0; font: 600 var(--pf-text-16) var(--pf-font-ui); }
 .pf .pf-jw-time-field { display: grid; gap: var(--pf-space-2); min-width: 0; }
@@ -25,7 +49,7 @@
 .pf .pf-jw-ore .pf-ore-icon { width: 16px; height: 16px; margin-top: calc((1lh - 16px) / 2); }
 .pf .pf-jw-note-hot { padding-left: var(--pf-space-3); border-left: var(--pf-bw-2) solid var(--pf-warn); }
 
-/* The editor: one ruled box, the toolbar as words on top. */
+/* The editor: the writing box with its toolbar as words on top. */
 .pf .pf-jw-editor { display: grid; min-width: 0; border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-field); }
 .pf .pf-jw-toolbar { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-2); padding: 0 var(--pf-space-2); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-jw-toolbar .ui-btn { min-height: var(--pf-control); padding: 0 var(--pf-space-2); font-size: var(--pf-text-14); font-weight: 500; color: var(--pf-mut); }
@@ -58,8 +82,8 @@ html:is([data-hide-grid="true"], [data-strong-contrast="true"], [data-system-con
 
 .pf .pf-jw-photos { justify-items: start; gap: var(--pf-space-3); }
 .pf .pf-jw-photos .pf-hint { margin: 0; max-width: 62ch; }
-.pf .pf-jw-photolist { display: grid; gap: var(--pf-space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
-.pf .pf-jw-photolist li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--pf-space-3); align-items: start; padding: var(--pf-space-3); background: var(--pf-paper-sunk); }
+.pf .pf-jw-photolist { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.pf .pf-jw-photolist li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--pf-space-3); align-items: start; padding-block: var(--pf-space-3); border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-jw-photolist img { width: 96px; height: 72px; object-fit: cover; border: var(--pf-bw-1) solid var(--pf-rule); }
 @media (max-width: 560px) {
   .pf .pf-jw-photolist li { grid-template-columns: 72px minmax(0, 1fr); }
@@ -68,7 +92,6 @@ html:is([data-hide-grid="true"], [data-strong-contrast="true"], [data-system-con
 }
 
 .pf .pf-jw-callout { margin: 0; }
-.pf .pf-jw-actions { justify-content: space-between; padding: var(--pf-space-3) 0 0; border-top: 0; }
 .pf .pf-jw-saved { margin: 0; font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 /* The locked note keeps its words; the hatched marker the project page draws is not used here. */
 html .pf .pf-jw .pf-journal-locked { padding: 0 0 0 var(--pf-space-3); border-left: var(--pf-bw-2) solid var(--pf-mut); }

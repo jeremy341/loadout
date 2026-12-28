@@ -13,8 +13,8 @@ import { Prisma } from "../generated/prisma/client";
 import { latestSnapshot, visibleStatsPeople } from "./api-v1/queries-data";
 import { notBlockedWith } from "./blocks-data";
 import { db } from "./db";
-import { eraPointsFromMinutes, isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type LeaderRow, type LeaderboardRange } from "./community";
-import { goalCurrent, goalMetric, type GoalLevel, type GoalMetric } from "./community-goals";
+import { eraPointsFromMinutes, isRsvpOpen, visibleSnapshotRows, type CommunityGoalView, type GoalMetric, type LeaderRow, type LeaderboardRange } from "./community";
+import { goalCurrent, goalMetric, type GoalLevel } from "./community-goals";
 import { createRateLimiter } from "./rate-limit";
 import { LEADERBOARD_SIZE } from "./stats";
 

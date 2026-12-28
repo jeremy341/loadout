@@ -442,7 +442,7 @@ export function NewProjectWizard({
         {...(stepKey === "check" ? { tabIndex: 0, role: "region", "aria-label": "Check your project" } : {})}
       >
         {restored ? (
-          <Callout tone="info" title="Draft restored" live className="pf-wiz-callout pf-wiz-state-notice pf-wiz-restored">
+          <Callout tone="info" title="Draft restored" live className="pf-wiz-callout pf-wiz-state-notice pf-wiz-restored pf-paper">
             <div className="pf-wiz-callout-actions">
               <Button variant="ghost" onClick={startOver}>Start over</Button>
               <Button variant="ghost" onClick={() => setRestored(false)}>Dismiss</Button>
@@ -459,11 +459,11 @@ export function NewProjectWizard({
               <fieldset className="pf-wiz-kinds pf-wiz-tracks" aria-describedby="wiz-next-hint wiz-track-error">
                 <legend className="pf-sr">Track</legend>
                 <div className="pf-wiz-track-grid">
-                  {TRACK_BUILDS.map((build) => {
+                  {TRACK_BUILDS.map((build, index) => {
                     const id = `wiz-track-${build.name.toLowerCase()}`;
                     const chosen = draft.track === build.name;
                     return (
-                      <label className="pf-choice pf-wiz-kind" data-track={build.name.toLowerCase()} key={build.name}>
+                      <label className="pf-choice pf-wiz-kind pf-paper" data-track={build.name.toLowerCase()} data-n={String(index + 1).padStart(2, "0")} key={build.name}>
                         {/* The radio is named by the track alone and described by its build line (and the last-track label). */}
                         <input
                           type="radio"
@@ -587,7 +587,7 @@ export function NewProjectWizard({
             {kind === "hardware" ? (
               <>
                 <p className="pf-wiz-sub">{CHECKLIST_COPY.hardwareIntro}</p>
-                <div className="pf-wiz-build-files">
+                <div className="pf-wiz-build-files pf-paper">
                   <BuildChecklist items={hardwareChecklist()} label="Build files" />
                 </div>
               </>
@@ -629,7 +629,7 @@ export function NewProjectWizard({
               </div>
             </div>
             {/* The connection panel is hidden for hardware. The step body is keyed by step, so it remounts on every step change. */}
-            <div className="pf-wiz-hours-panel" hidden={kind === "hardware"}>
+            <div className="pf-wiz-hours-panel pf-paper" hidden={kind === "hardware"}>
               {showsWaitingRow(hackatime) ? <CodingHoursRow notice={hackatimeNotice} /> : <HackatimeProjects data={hackatime} notice={hackatimeNotice} picked={picked} onPick={pickHackatime} />}
             </div>
           </div>
@@ -639,7 +639,7 @@ export function NewProjectWizard({
               <div className="pf-wiz-draft pf-wiz-final">
                 <ProjectPreviewCard title={draft.title} description={draft.description} track={draft.track} />
               </div>
-              <dl className="pf-wiz-summary pf-wiz-addresses">
+              <dl className="pf-wiz-summary pf-wiz-addresses pf-paper">
                 <div><dt>Source address</dt><dd className="pf-wiz-val">{draft.repoUrl.trim() || "Not added"}</dd></div>
                 <div><dt>Demo address</dt><dd className="pf-wiz-val">{draft.demoUrl.trim() || "Not added"}</dd></div>
               </dl>
@@ -648,7 +648,7 @@ export function NewProjectWizard({
 
           {/* Errors without a field, and a request that failed. The wrapper takes focus after a failed request. */}
           <div ref={serverNote} tabIndex={-1} className="pf-wiz-server-note">
-            {serverMessage ? <Callout tone="error" live className="pf-wiz-server pf-wiz-state-notice">{serverMessage}</Callout> : null}
+            {serverMessage ? <Callout tone="error" live className="pf-wiz-server pf-wiz-state-notice pf-paper">{serverMessage}</Callout> : null}
           </div>
         </div>
       </div>

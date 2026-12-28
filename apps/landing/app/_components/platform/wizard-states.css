@@ -6,9 +6,8 @@
 .pf .pf-wiz-state-notice {
   margin: 0;
   padding: var(--pf-space-4) var(--pf-space-5);
-  border: var(--pf-bw-1) solid var(--wz-edge);
-  border-radius: var(--wz-radius);
-  background: var(--wz-box);
+  border: 0;
+  background: transparent;
   font-size: var(--pf-text-body);
   line-height: 1.6;
   overflow-wrap: anywhere;

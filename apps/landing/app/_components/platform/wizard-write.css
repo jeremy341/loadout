@@ -1,6 +1,5 @@
 .pf .pf-wiz-body:is([data-step="idea"], [data-step="name"]) .pf-field { min-width: 0; gap: var(--pf-space-2); margin: 0; }
-.pf .pf-wiz-body .pf-wiz-idea { min-width: 0; min-height: calc(var(--pf-space-8) * 2 + var(--pf-space-3)); padding: var(--pf-space-4); border: var(--pf-bw-1) solid var(--wz-edge); border-radius: var(--wz-radius); background: var(--wz-box); font-size: var(--pf-text-18); line-height: 1.5; }
-.pf .pf-wiz-body .pf-wiz-idea:focus { border-color: var(--wz-edge-strong); }
+.pf .pf-wiz-body .pf-wiz-idea { min-width: 0; min-height: calc(var(--pf-space-8) * 2 + var(--pf-space-3)); padding: var(--pf-space-4); border: var(--pf-bw-2) solid var(--pf-field-bd); border-radius: var(--pf-radius-0); background: var(--pf-field); box-shadow: 3px 3px 0 var(--pf-edge); font-size: var(--pf-text-18); line-height: 1.5; }
 .pf .pf-wiz-body .pf-wiz-idea[aria-invalid="true"] { border-color: var(--pf-err); }
 .pf .pf-wiz-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--pf-space-2) var(--pf-space-3); }
 .pf .pf-wiz-meta > .pf-hint { min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -10,9 +9,9 @@
 .pf .pf-wiz-sparks-head h2 { margin: 0; font: 400 var(--pf-text-16)/1.4 var(--pf-font-display); color: var(--pf-mut); }
 .pf .pf-wiz-sparks ul { display: flex; flex-direction: column; gap: var(--pf-space-2); margin: 0; padding: 0; list-style: none; }
 .pf .pf-wiz-sparks li { min-width: 0; max-width: 100%; }
-/* A suggestion has no fill until it is pointed at: a dashed edge that turns solid and leans towards the answer. */
-.pf .pf-wiz-spark { width: 100%; max-width: 100%; min-height: var(--pf-control); padding: var(--pf-space-3) var(--pf-space-4); border: var(--pf-bw-2) dashed var(--wz-edge); border-radius: var(--wz-radius); background: transparent; color: var(--pf-mut); font: 400 var(--pf-text-body)/1.4 var(--pf-font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.pf .pf-wiz-spark:hover, .pf .pf-wiz-spark:focus-visible { border-style: solid; border-color: var(--wz-edge-strong); background: var(--wz-box); color: var(--pf-fg); translate: var(--pf-space-1) 0; }
+/* A suggestion is an empty slot: a dashed square that turns solid and leans towards the answer. */
+.pf .pf-wiz-spark { width: 100%; max-width: 100%; min-height: var(--pf-control); padding: var(--pf-space-3) var(--pf-space-4); border: var(--pf-bw-2) dashed var(--pf-rule); background: transparent; color: var(--pf-mut); font: 400 var(--pf-text-body)/1.4 var(--pf-font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pf .pf-wiz-spark:hover, .pf .pf-wiz-spark:focus-visible { border-style: solid; border-color: var(--pf-mut); background: var(--pf-paper); color: var(--pf-fg); translate: var(--pf-space-1) 0; }
 .pf .pf-wiz-sparks .pf-wiz-more, .pf .pf-wiz-sparks .pf-wiz-undo { padding-inline: 0; }
 .pf .pf-wiz-undo-slot { display: flex; justify-content: flex-start; min-height: var(--pf-control); }
 

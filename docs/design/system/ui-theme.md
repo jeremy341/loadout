@@ -11,11 +11,11 @@
 | `styles/platform/base.css` | The page layer, focus ring, pixel face roles |
 | `styles/platform/zine.css` | Type and ornament classes (`pf-z-*`) |
 | `app/_components/platform/platform.css` | The base `--pf-*` colours |
-| `components/ui/`, `components/shell/` | Page header, panel, empty state, tabs, sidebar |
-| `app/_components/platform/shell.css` | Sidebar, top bar, where the page starts |
+| `components/ui/`, `components/shell/` | Page header, panel, empty state, tabs, the rail and phone bars |
+| `app/_components/platform/shell.css` | Rail, phone top and bottom bars, More sheet, where the page starts |
 | `app/_components/platform/CoverArt.tsx`, `cover-art.css`, `TrackIcon.tsx` | Project placeholder cover and the track drawings |
 
-**Where it applies:** the shell (`.pf-workbench`), the focus frame (`.pf-focus`) and sign-in (`.pf-signin`). Docs opened inside the shell use the same page layer, with the Docs' own sidebar sheet (the dashboard's wavy edge; `app/docs/docs-embedded.css`) and one paper sheet per article section. The Docs text is IBM Plex Mono, with the pixel face for headings, as on the rest of the platform.
+**Where it applies:** the shell (`.pf-workbench`), the focus frame (`.pf-focus`) and sign-in (`.pf-signin`). Docs opened inside the shell use the same page layer, with the same rail holding the guide list (`app/docs/docs-embedded.css`) and one paper sheet per article section. The Docs text is IBM Plex Mono, with the pixel face for headings, as on the rest of the platform.
 
 ## Principles
 
@@ -131,16 +131,17 @@ Keep fills on sheets. The track name is always written out; colour is never the 
 
 Start every page with the title block, then pick what the content needs. Keep one filled button per screen.
 
-**Where the page starts.** No empty band above the page (owner, 3 December 2026). The page starts on the same line as the account chips (Ore, bell, account) wherever there is room for both.
+**The rail** (from 900px, `--pf-side-w` 232px): flat `--pf-paper`, one 1px right edge, no torn sheet, filter or shadow. Three labelled groups, a 16px sprite per link, and an ink fill (`--pf-fg` with `--pf-paper` text) on the current one. Below 900px the same ink fill marks the current place in the bottom bar.
+
+**Where the page starts.** No empty band above the page (owner, 3 December 2026). Nothing floats over the page, so titles reserve no room.
 
 | Width | Start of the page |
 | --- | --- |
-| From 1100px | Beside the chips, 12px from the top. `.pf-main` spans both grid rows; the top bar takes no clicks except on the chips; the title row (`.ui-page-header-row`) keeps 340px free on the right |
-| 900 to 1099px | 8px under the chips: the column is too narrow to share |
-| Below 900px | 16px under the top bar |
+| From 900px | 32px from the top, beside the rail |
+| Below 900px | 16px under the top bar; the bottom bar's height (`--pf-tabbar-h`) stays free at the end |
 
-- **Do not open a page with a full-width block.** A title or a back link comes first. Only the title row reserves room for the chips, so a stat row, sheet, banner or tab strip in first place would run underneath them.
-- A page that builds its own header uses `PageHeader`'s classes, or keeps the same clearance.
+- **Do not open a page with a full-width block.** A title or a back link comes first.
+- A bar that sticks to the bottom of a shell page on a phone sits at `bottom: var(--pf-tabbar-h)`, above the bottom bar.
 
 **Projects.** No search, filters or tabs (owner decision, 3 December 2026): the page is the title, the stat row and the grid of projects. No "Now" status line (owner decision, 3 December 2026).
 

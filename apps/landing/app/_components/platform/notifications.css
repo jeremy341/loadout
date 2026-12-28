@@ -70,7 +70,7 @@ html .pf div.pf-nt { max-width: none; }
 .pf .pf-nt-prefs > li { display: flex; align-items: center; min-height: calc(var(--pf-control) + var(--pf-space-2)); }
 .pf .pf-nt-prefs .ui-choice { width: 100%; margin: 0; }
 
-/* ---- The bell in the top bar and its unread count ---- */
+/* ---- The bell (rail and phone top bar) and its unread count ---- */
 .pf .pf-bell { position: relative; }
 .pf .pf-bell[aria-current="page"] { border: 2px solid var(--pf-link); }
 .pf .pf-bell .pf-unread { position: absolute; top: -8px; right: -8px; padding: 0 4px; border: 1px solid var(--pf-bg); background: var(--pf-link); color: var(--pf-bg); font: 600 var(--pf-text-12)/18px var(--pf-font-ui); min-width: 20px; text-align: center; }

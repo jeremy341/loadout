@@ -11,7 +11,7 @@ export function CoreBox({ core }: Readonly<{ core: Core }>) {
   const empty = layers.length === 0 && waitingHours === 0;
   const rows = layers.length + (waitingHours > 0 || empty ? 1 : 0);
   return (
-    <Link className="pf-corebox pf-paper" href="/dashboard/profile" aria-label={coreLabel(core)}>
+    <Link className="pf-corebox" href="/dashboard/profile" aria-label={coreLabel(core)}>
       <span className="pf-corebox-body" aria-hidden="true" data-rows={rows}>
         <span className="pf-corebox-head">
           <span className="pf-corebox-label">Depth</span>

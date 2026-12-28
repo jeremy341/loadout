@@ -317,9 +317,9 @@ test("the profile has no Pin control; a pinned project shows a pin glyph, and Pi
 });
 
 test("the account control opens, lists Profile and Settings, and closes on Escape and outside press", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto("/dashboard/projects");
-  // The account control is in the top bar at the top right, so the drawer stays closed.
+  // The account control is at the foot of the rail. On a phone its links are in the More sheet (redesign-shell.spec.ts).
   const button = page.getByRole("button", { name: "Account" });
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await button.click();
@@ -328,7 +328,7 @@ test("the account control opens, lists Profile and Settings, and closes on Escap
   await expect(panel.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/dashboard/profile");
   await expect(panel.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings");
   const box = await panel.boundingBox();
-  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+  expect(box && box.x >= 0 && box.y >= 0 && box.y + box.height <= 800).toBe(true);
   await page.keyboard.press("Tab");
   await expect(panel.getByRole("link", { name: "Profile" })).toBeFocused();
   await page.keyboard.press("Escape");

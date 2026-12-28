@@ -7,11 +7,10 @@ import { unreadCountAction } from "@/app/(platform)/dashboard/(shell)/notificati
 import { NOTIFICATIONS_HREF } from "@/lib/platform/nav";
 import "@/app/_components/platform/notifications.css";
 
-// The notifications bell in the top bar: a link to the Notifications page, with the unread count beside it when there is one. The count
-// is read on the server once per page you land on (no polling). Opening the Notifications page marks nothing by itself, so the number
-// updates on the next page; the page says when it changed the count (Mark all read), so the number does not wait. A failed read keeps
-// the old number.
-export function PlatformBell() {
+// How many notifications are unread. Read on the server once per page you land on (no polling). Opening the Notifications page marks
+// nothing by itself, so the number updates on the next page; the page says when it changed the count (Mark all read), so the number does
+// not wait. A failed read keeps the old number. The sidebar reads it once for both bells (the rail's and the phone bar's).
+export function useUnread(): number {
   const pathname = usePathname();
   const [unread, setUnread] = useState(0);
 
@@ -22,6 +21,13 @@ export function PlatformBell() {
     window.addEventListener("pf-unread-changed", read);
     return () => { live = false; window.removeEventListener("pf-unread-changed", read); };
   }, [pathname]);
+
+  return unread;
+}
+
+// The notifications bell: a link to the Notifications page, with the unread count on it when there is one.
+export function PlatformBell({ unread }: Readonly<{ unread: number }>) {
+  const pathname = usePathname();
 
   return (
     <Link

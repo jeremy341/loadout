@@ -58,26 +58,11 @@ html .pf .pf-section > .pf-lead { color: var(--pf-mut); }
 html .pf .pf-section + .pf-section { margin-top: 48px; }
 
 /* ---- Sidebar fixes ---- */
-/* The edge tab no longer sits over the open drawer. */
+/* The edge tab no longer sits over the open sheet. */
 body:has(.pf-side[data-open="true"]) .a11y-shortcut { visibility: hidden; }
-/* The drawer overlays the page; the document behind it must not scroll with a drag on the scrim. */
+/* The sheet overlays the page; the document behind it must not scroll with a drag on the scrim. */
 body:has(.pf-side[data-open="true"]) { overflow: hidden; }
-/* Short windows: tighter rows so the theme switch stays on screen, and a thin scrollbar if it still overflows. */
-html .pf .pf-side { scrollbar-width: thin; scrollbar-color: var(--pf-rule) transparent; }
-@media (min-width: 900px) and (max-height: 760px) {
-  html .pf .pf-tabs a { min-height: 44px; }
-  html .pf .pf-tabs ul { gap: 2px; }
-  html .pf .pf-side-head { min-height: 44px; padding-bottom: 4px; }
-  html .pf .pf-side-foot { padding-top: 8px; }
-}
-@media (min-width: 900px) and (max-height: 560px) {
-  html .pf .pf-tabs a { min-height: 44px; }
-}
-
-
-
-
-
+html .pf .pf-side-scroll { scrollbar-width: thin; scrollbar-color: var(--pf-rule) transparent; }
 
 /* The rest of the pages that still had boxed sections (order, referrals, track, shop item, public project): the same plain section as the project page, a small grey title over a rule. The shop price box stays a box because it is the one thing to act on. */
 html .pf :is(.pf-flat .pf-box, .pf-spp-box) { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }

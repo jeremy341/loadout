@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { isBarePath } from "@/lib/platform/nav";
 import { isDocsPath } from "@/lib/platform/docs-layout";
 
-// The frame around every participant page. Most pages get the sidebar, the top bar and the page beside them. The creation wizard
+// The frame around every participant page. Most pages get the rail beside them (on a phone, the top and bottom bars). The creation wizard
 // is a focus task, so it opens bare: no sidebar, no top bar, no Ore chip, only the page with its own Close control back to Projects.
 // The sidebar arrives as a slot so the server still renders it.
 export function PlatformFrame({ side, children }: Readonly<{ side: ReactNode; children: ReactNode }>) {

@@ -49,7 +49,9 @@
 .pf .pf-co-history > li { display: grid; gap: var(--pf-space-1); padding: var(--pf-space-3) 0; }
 .pf .pf-rec-plate > .pf-co-history > li:first-child { padding-top: 0; }
 .pf .pf-co-history > li:last-child { padding-bottom: 0; }
-.pf .pf-co-response { display: grid; gap: var(--pf-space-3); margin-top: var(--pf-space-4); padding-top: var(--pf-space-4); border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .pf-co-response-form { display: grid; gap: var(--pf-space-3); }
+/* Accept and Decline end on one line; with no room for both, Decline takes the line below. */
+.pf .pf-co-response { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-3); margin-top: var(--pf-space-4); padding-top: var(--pf-space-4); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-co-response-form { display: grid; flex: 1 1 auto; gap: var(--pf-space-3); min-width: 0; }
+.pf .pf-co-response-form:first-child { flex: 999 1 18em; }
 .pf .pf-co-response-form :is(p, .ui-callout, .ui-choice) { margin: 0; }
 .pf .pf-co-response-form .ui-action-bar { padding: 0; }

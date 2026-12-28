@@ -1,11 +1,54 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pgEnvironment, staleDumps } from "./backup-database.mjs";
 
 const deployScript = readFileSync(join(import.meta.dir, "deploy-nest.sh"), "utf8");
 const cronRunner = readFileSync(join(import.meta.dir, "run-cron-job.sh"), "utf8");
 const workflow = readFileSync(resolve(import.meta.dir, "../../../.github/workflows/deploy-nest.yml"), "utf8");
+
+const releaseSha = "a".repeat(40);
+
+// The shell of the workflow's "Deploy and verify" step, as the runner gets it.
+function deployStep(): string {
+  const step = workflow.slice(workflow.indexOf("- name: Deploy and verify"));
+  return step.slice(step.indexOf("run: |\n") + "run: |\n".length).replace(/^ {10}/gm, "");
+}
+
+// Runs that step with a stand-in ssh. The first call is the deploy, which reports success and exits 255. Each later call is a
+// confirmation and does what `answers` says for it: "drop" (exit 255, nothing printed), "lost-status" (the line arrives, then
+// exit 255) or "ok".
+function runDeployStep(answers: string[]) {
+  const dir = mkdtempSync(join(tmpdir(), "deploy-step-"));
+  const stubs = {
+    ssh: `#!/usr/bin/env bash
+cat >/dev/null
+n=$(cat "${dir}/calls" 2>/dev/null || echo 0); echo $((n + 1)) > "${dir}/calls"
+if [ "$n" -eq 0 ]; then echo "Deployed ${releaseSha} from /srv/loadout"; exit 255; fi
+answers=(${answers.join(" ")})
+case "\${answers[$((n - 1))]:-drop}" in
+  ok) echo "Confirmed ${releaseSha}" ;;
+  lost-status) echo "Confirmed ${releaseSha}"; exit 255 ;;
+  *) exit 255 ;;
+esac
+`,
+    sleep: "#!/usr/bin/env bash\n",
+  };
+  try {
+    for (const [name, body] of Object.entries(stubs)) {
+      writeFileSync(join(dir, name), body);
+      chmodSync(join(dir, name), 0o755);
+    }
+    const result = Bun.spawnSync(["bash", "-c", deployStep()], {
+      cwd: resolve(import.meta.dir, "../../.."),
+      env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, RUNNER_TEMP: dir, RELEASE_SHA: releaseSha, NEST_HOST: "host", NEST_USER: "user" },
+    });
+    return { code: result.exitCode, output: result.stdout.toString(), confirmations: Number(readFileSync(join(dir, "calls"), "utf8")) - 1 };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 describe("Nest release deployment contract", () => {
   // The target host is Linux; this exercises the streamed deploy with a disposable fixture.
@@ -97,6 +140,19 @@ describe("Nest release deployment contract", () => {
     expect(workflow).toContain('grep -q "^Deployed $RELEASE_SHA from "');
     expect(workflow).toContain("readlink -f /srv/loadout/current");
     expect(workflow).toContain("/api/health/ready");
+  });
+
+  // Bash and the stand-in ssh need a Unix shell.
+  const shellTest = process.platform === "linux" ? test : test.skip;
+  shellTest("asks again when the confirming connection drops, and believes the host's line over the exit status", () => {
+    const retried = runDeployStep(["drop", "drop", "ok"]);
+    expect(retried.code).toBe(0);
+    expect(retried.confirmations).toBe(3);
+    expect(runDeployStep(["lost-status"]).code).toBe(0);
+    const never = runDeployStep([]);
+    expect(never.code).toBe(1);
+    expect(never.confirmations).toBe(5);
+    expect(never.output).toContain("could not be confirmed");
   });
 
   test("ships the runtime Docs corpus and checks the built artifact", () => {

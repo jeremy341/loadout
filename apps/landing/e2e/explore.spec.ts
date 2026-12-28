@@ -42,8 +42,8 @@ test("one title, one paragraph, one search and one grid with no rails", async ({
   await page.goto("/dashboard/explore");
   await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("searchbox")).toHaveCount(1);
-  // No rails: a rail would bring a section heading, and the page has only the one grid of cards.
-  await expect(page.locator("#platform-main").getByRole("heading", { level: 2 })).toHaveCount(0);
+  // No rails: a rail would bring its own section heading, and the page has only the one that names its one grid of cards.
+  await expect(page.locator("#platform-main").getByRole("heading", { level: 2 })).toHaveText(["All projects"]);
   await expect(grid(page)).toHaveCount(1);
   await expect(cards(page)).toHaveCount(21);
   const savedLink = page.getByRole("link", { name: /^Saved \d+$/ });

@@ -1,45 +1,69 @@
+import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Status } from "@/components/ui/Status";
 import { availabilityOf, hoursOfWork, lockFor, priceFor, type ShopItem, type TrackHours } from "@/lib/platform/shop";
-import { formatDiscount } from "@/lib/platform/progress";
 import { trackSlug } from "@/lib/platform/tracks";
 import { WishlistButton } from "./ShopWishlist";
 import "./shop.css";
 
-// The product photo, or a pixel sprite for items that have none; the large photo on an item page is the zine's cut-out sticker. The name sits beside it, so it is decoration.
+// Product photos come in every shape. Each is drawn at the width that gives it the same area on a 4 by 3 tile, so a soldering iron, a
+// phone and a printer read as one set; very wide or tall ones stop short of the tile's edges.
+const TILE = 4 / 3;
+function photoWidth({ width, height }: ShopItem): number {
+  const ratio = width / height;
+  return Math.round(100 * Math.min(0.86, Math.sqrt((0.42 * ratio) / TILE), (0.84 * ratio) / TILE));
+}
+
+// The product photo, or a pixel sprite for items that have none. The name sits beside it, so it is decoration.
 export function ShopPhoto({ item, large = false }: Readonly<{ item: ShopItem; large?: boolean }>) {
   return (
-    <div className={["pf-shop-photo", large ? "pf-shop-photo-lg" : "", item.logo ? `pf-shop-logo pf-shop-logo-${item.logo}` : ""].filter(Boolean).join(" ")}>
+    <div
+      className={["pf-shop-photo", item.logo ? `pf-shop-logo pf-shop-logo-${item.logo}` : ""].filter(Boolean).join(" ")}
+      style={{ "--shop-photo-w": `${photoWidth(item)}%`, "--shop-photo-max": `${item.width}px` } as CSSProperties}
+    >
       <Image
-        className={item.icon ? "pf-shop-sprite" : large && !item.logo ? "pf-z-sticker" : undefined}
+        className={item.icon ? "pf-shop-sprite" : undefined}
         src={item.photo}
         alt=""
         width={item.width}
         height={item.height}
-        sizes={large ? "(min-width: 900px) 480px, 100vw" : "(min-width: 900px) 320px, (min-width: 560px) 50vw, 100vw"}
+        sizes={large ? "(min-width: 1024px) 600px, 90vw" : "(min-width: 700px) 260px, 50vw"}
         unoptimized={item.icon}
       />
     </div>
   );
 }
 
-// An item's tags: the tracks it relates to, each written in its track's ink, or General for everyone. Plain text, not badges.
-export function ShopTags({ item, max }: Readonly<{ item: ShopItem; max?: number }>) {
-  const shown = max ? item.tracks.slice(0, max) : item.tracks;
-  const more = item.tracks.length - shown.length;
+// The photo on the one tile ground every item shares. Anything passed in sits over the photo.
+export function ShopTile({ item, large = false, children }: Readonly<{ item: ShopItem; large?: boolean; children?: ReactNode }>) {
   return (
-    <ul className={max ? "pf-shop-tags pf-shop-tags-one" : "pf-shop-tags"} aria-label="Tags">
+    <div className="pf-shop-cover" data-large={large || undefined}>
+      <ShopPhoto item={item} large={large} />
+      {children}
+    </div>
+  );
+}
+
+// What an item is, with a word in front when it is not for everyone.
+export function kindLabel(item: ShopItem): string {
+  if (item.personal) return `Only for you · ${item.kind}`;
+  return item.reviewerGrant ? `Reviewers only · ${item.kind}` : item.kind;
+}
+
+// An item's tags: the tracks it relates to, each written in its track's ink, or General for everyone. Plain text, not badges.
+export function ShopTags({ item }: Readonly<{ item: ShopItem }>) {
+  return (
+    <ul className="pf-shop-tags" aria-label="Tags">
       {item.tracks.length === 0 ? (
         <li className="pf-shop-tag">General</li>
       ) : (
-        shown.map((track) => (
+        item.tracks.map((track) => (
           <li key={track} className="pf-shop-tag" data-track={trackSlug(track)}>
             {track}
           </li>
         ))
       )}
-      {more > 0 ? <li className="pf-shop-tag pf-shop-tag-more">+{more}</li> : null}
     </ul>
   );
 }
@@ -68,48 +92,38 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
   );
 }
 
-const CARD_BLOCKS = 10;
-
-// The card is one link to the item, with the wishlist control beside it (never inside the link) as clickable text, not a box. The
-// control shows on every card, whether or not ordering is on.
+// The card is one link to the item, with the save star beside it (never inside the link). It answers one question: enough Ore, or how
+// many hours to go. The thin bar along the photo shows only while there is something left to earn.
 export function ShopCard({ item, approved, saved, ore, sale = 0 }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean; ore: number; sale?: number }>) {
   const price = priceFor(item, approved, sale);
   const lock = lockFor(item, approved);
   const { soldOut, left } = availabilityOf(item);
+  const enough = ore >= price.final;
+  const short = !enough && !soldOut;
   return (
-    <div className="pf-shop-card pf-paper" data-locked={lock || soldOut ? "true" : undefined}>
+    <div className="pf-shop-card pf-plate pf-plate-open" data-locked={lock || soldOut ? "true" : undefined}>
       <Link className="pf-shop-link" href={`/dashboard/shop/${item.id}`}>
-        <div className="pf-shop-cover">
-          <ShopPhoto item={item} />
-          {item.limited || lock || soldOut ? (
+        <ShopTile item={item}>
+          {lock || (item.limited && !soldOut) || left !== null ? (
             <span className="pf-shop-badges">
-              {soldOut ? <Status status="sold-out" /> : item.limited ? <Status status="limited" /> : null}
-              {lock ? <Status status="locked" /> : null}
+              {lock ? <span className="pf-shop-need">Needs {lock.track} LV.{lock.level}</span> : null}
+              {item.limited && !soldOut ? <Status status="limited" /> : null}
+              {left !== null ? <span className="pf-shop-need">{left} left</span> : null}
             </span>
           ) : null}
-        </div>
+          {short ? (
+            <span className="pf-shop-bar" aria-hidden="true">
+              <i style={{ width: `${Math.floor((Math.max(0, ore) / price.final) * 100)}%` }} />
+            </span>
+          ) : null}
+        </ShopTile>
         <div className="pf-shop-body">
-          <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.reviewerGrant ? `Reviewers only · ${item.kind}` : item.kind}</span>
           <h3 className="pf-shop-name">{item.name}</h3>
-          {lock ? (
-            <span className="pf-shop-need">
-              Needs {lock.track} LV.{lock.level}
-            </span>
-          ) : null}
-          <ShopTags item={item} />
-          <span className="pf-shop-price-row">
-            <OrePrice base={price.base} final={price.final} />
-            {price.final < price.base ? <span className="pf-shop-off">−{formatDiscount(price.percent)}</span> : null}
-          </span>
-          <span className="pf-shop-meter" data-enough={ore >= price.final ? "true" : undefined} aria-hidden="true">
-            {Array.from({ length: CARD_BLOCKS }, (_, index) => (
-              <i key={index} data-on={index < Math.floor((ore / Math.max(1, price.final)) * CARD_BLOCKS) ? "true" : undefined} />
-            ))}
-          </span>
+          <span className="pf-shop-kind">{kindLabel(item)}</span>
           <span className="pf-shop-foot">
-            <span className="pf-shop-hours">{left !== null ? `${left} left · ` : null}{ore >= price.final ? "Enough Ore" : `${hoursOfWork(price.final - ore)} H to go`}</span>
-            <span className="pf-shop-go" aria-hidden="true">
-              &rarr;
+            <OrePrice base={price.base} final={price.final} />{" "}
+            <span className="pf-shop-hours" data-enough={enough && !soldOut ? "true" : undefined}>
+              {soldOut ? "Sold out" : enough ? "Enough Ore" : `${hoursOfWork(price.final - ore)} h to go`}
             </span>
           </span>
         </div>

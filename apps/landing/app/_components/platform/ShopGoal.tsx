@@ -1,34 +1,50 @@
-import type { CSSProperties } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/Button";
 import type { savedGoal } from "@/lib/platform/shop-goal";
 import { hoursOfWork } from "@/lib/platform/shop";
-import { OrePrice, ShopPhoto } from "./ShopCard";
+import { ShopTile } from "./ShopCard";
+import { Star } from "./ShopWishlist";
+import "./shop.css";
 
-const BLOCKS = 20;
+export type ShopGoalData = Awaited<ReturnType<typeof savedGoal>>;
 
-// The first saved item and how far the builder's spendable Ore gets, above the Shop's filters. With nothing saved, one line.
-export function ShopGoal({ goal, pending }: Readonly<{ goal: Awaited<ReturnType<typeof savedGoal>>; pending: number }>) {
-  if (!goal) return <p className="pf-shop-goal-none">Save an item to your wishlist and it becomes your goal here.</p>;
+const ore = (value: number) => value.toLocaleString("en-GB");
+
+// The first saved item and how far the builder's Ore gets, as one strip: the only torn sheet on the Shop page. The bar is solid for
+// Ore that can be spent and striped for Ore still in review; the line under it says the same in words. With nothing saved, a slot.
+export function ShopGoal({ goal, available, pending }: Readonly<{ goal: ShopGoalData; available: number; pending: number }>) {
+  if (!goal) {
+    return (
+      <p className="pf-slot pf-shop-slot">
+        <Star filled={false} />
+        <span>No goal pinned. Press the star on an item to pin it here and see the hours left.</span>
+      </p>
+    );
+  }
   const { item, price, percent, left, lock } = goal;
-  const filled = (percent / 100) * BLOCKS;
+  const waiting = left > 0 ? Math.min(100 - percent, Math.max(0, (pending / Math.max(1, price.final)) * 100)) : 0;
   return (
     <section className="pf-shop-goal pf-paper" aria-labelledby="pf-shop-goal-title">
-      <ShopPhoto item={item} />
+      <ShopTile item={item} />
       <div className="pf-shop-goal-text">
-        <h2 id="pf-shop-goal-title" className="pf-z-heading">Your goal</h2>
+        <h2 id="pf-shop-goal-title" className="pf-shop-goal-label">Pinned goal</h2>
         <Link className="pf-shop-goal-name" href={`/dashboard/shop/${item.id}`}>{item.name}</Link>
-        <p>
-          {left === 0 ? "You have enough Ore." : `${left.toLocaleString("en-GB")} Ore to go, about ${hoursOfWork(left)} approved hours.`}
-          {left > 0 && pending > 0 ? ` ${pending.toLocaleString("en-GB")} Ore is pending review.` : null}
-          {lock ? ` Needs ${lock.track} LV.${lock.level}.` : null}
-        </p>
-        <span className="pf-shop-goal-meter" aria-hidden="true">
-          {Array.from({ length: BLOCKS }, (_, index) => (
-            <i key={index} style={{ "--fill": `${Math.round(Math.min(1, Math.max(0, filled - index)) * 100)}%` } as CSSProperties} />
-          ))}
-        </span>
       </div>
-      <OrePrice base={price.base} final={price.final} large />
+      <p className="pf-shop-goal-left">
+        {left > 0 ? <><b>{hoursOfWork(left)} h</b> to go</> : <b>Enough Ore</b>}
+      </p>
+      <div className="pf-shop-goal-progress">
+        <span className="pf-shop-bar" aria-hidden="true">
+          <i style={{ width: `${percent}%` }} />
+          {waiting > 0 ? <i data-waiting="true" style={{ width: `${waiting}%` }} /> : null}
+        </span>
+        <p>
+          {ore(Math.min(available, price.final))} of {ore(price.final)} Ore
+          {waiting > 0 ? `, ${ore(pending)} more in review` : null}
+          {lock ? `. Needs ${lock.track} LV.${lock.level}` : null}
+        </p>
+      </div>
+      {left > 0 ? <Button variant="primary" href="/dashboard/projects">Earn more Ore</Button> : <Button variant="primary" href={`/dashboard/shop/${item.id}`}>Open item</Button>}
     </section>
   );
 }

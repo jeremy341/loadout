@@ -40,3 +40,15 @@ This replaces the "Project page" section above.
 - **Hours.** The head counts journal hours plus Hackatime time on the projects chosen for this one. Figures that did not come from a live connection say "sample data".
 - **Edit.** Its own view at `?tab=settings`: details, Hackatime projects (search and tick), cover, collaborators, visibility, delete, in one column.
 - **Lock.** Hackatime projects cannot change while the project is submitted or approved, and none can be removed once it has approved hours.
+
+## 28 Dec 2026: plates on the project and journal screens
+
+Follows [platform-plates.md](platform-plates.md). What each part holds is unchanged; this is where it sits.
+
+- **Project page.** The page header has the title, the track and status, and the three actions (New journal entry, Ship, Edit). Under it, from 1024px, the cover stands beside the description, the hours (a plate with two figures) and the loadout. Then the journal cards.
+- **Edit.** The same page header, then one ruled row per part.
+- **Public project.** Laid out like the owner's page: kudos and Save in the header, the facts, links and Toolbelt beside the cover, and the comments beside the box that adds one.
+- **Journal entry.** The title is the page title, with the writer, hours and date under it. The entry is the one torn sheet. With photos the page is full width and they stand beside the text; without, it is a centred reading column.
+- **Journal writer.** Laid out like Ship: the fields on one plate, and from 1024px the guidelines and the Save button beside them. On a phone the guidelines come first and Save last.
+
+At the 150% and 200% reading sizes every one of these is a single column.

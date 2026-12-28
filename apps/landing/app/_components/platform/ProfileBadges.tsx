@@ -1,9 +1,10 @@
 import { trackLevelCards } from "@/lib/platform/profile-view";
+import { HatchLine } from "./HatchLine";
 import { TrackIcon } from "./TrackIcon";
 import { hoursForLevel, LEVEL_CAP, LEVEL_HOURS, type TrackProgress } from "@/lib/platform/progress";
 import "./profile.css";
 
-// Track levels: one stat sheet per track with its icon, name, level out of 20, approved hours, XP and a thin bar for how far the builder
+// Track levels: one plate split into four, one part per track, with its icon, name, level out of 20, approved hours, XP and a thin bar for how far the builder
 // is from the next level. These values are public, so a visitor sees the same list. The top level is a full bar.
 function levelFill(level: number, approved: number): number {
   if (level >= LEVEL_CAP) return 100;
@@ -16,13 +17,13 @@ export function ProfileBadges({ progress }: Readonly<{ progress: readonly TrackP
   const cards = trackLevelCards((track) => progress.find((row) => row.track === track) ?? { approved: 0, xp: 0 });
   return (
     <section className="pf-pr-section" aria-labelledby="track-levels-heading">
-      <h2 id="track-levels-heading" className="pf-z-heading">Track levels</h2>
-      <ul className="pf-sp-levels">
+      <HatchLine id="track-levels-heading" title="Track levels" />
+      <ul className="pf-sp-levels pf-plate">
         {cards.map((card) => (
-          <li key={card.track} className="pf-sp-level pf-paper" data-track={card.track.toLowerCase()}>
+          <li key={card.track} className="pf-sp-level" data-track={card.track.toLowerCase()}>
             <TrackIcon track={card.track} />
             <span className="pf-sp-level-name">{card.track}</span>
-            <span className="pf-sp-level-lv pf-z-figure" data-size="md">{card.label}</span>
+            <span className="pf-sp-level-lv pf-z-figure">{card.label}</span>
             <span className="pf-sp-level-hours pf-z-label">{card.approved} h approved · {card.xp} XP</span>
             <span className="pf-sp-level-bar" aria-hidden="true">
               <span style={{ width: `${levelFill(card.level, card.approved)}%` }} />

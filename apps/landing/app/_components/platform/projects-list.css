@@ -64,7 +64,7 @@ html[data-hide-markings="true"] .pf .pf-sg-hatch { background: none; }
   .pf .pf-sg-head .pf-lead, .pf .pf-sg-hatch, .pf .pf-sg-grid > li.pf-sg-new { display: none; }
   /* "+ New": the rest of the name stays for screen readers. */
   .pf .pf-sg-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .pf .pf-sg-line { justify-content: space-between; }
+  .pf .pf-sg-line { flex-wrap: wrap; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-4); }
   .pf .pf-sg-grid { container: pf-sg / inline-size; }
   .pf .pf-sg-card.pf-paper {
     display: grid;

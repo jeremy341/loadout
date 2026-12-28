@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { InlineError } from "@/components/ui/InlineError";
 import { SegmentedControl } from "@/components/ui/Tabs";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { HatchLine } from "./HatchLine";
+import { SectionLine } from "./SectionLine";
 import "./settings-api.css";
 
 export type KeyRowView = {
@@ -165,7 +165,7 @@ export function ApiKeysSection({ keys, scopes, activeCount, max }: Readonly<{ ke
   return (
     <div className="sa-api">
       <section aria-labelledby="keys-heading">
-        <HatchLine id="keys-heading" title="API keys" end={<>{activeCount} of {max} active</>} />
+        <SectionLine id="keys-heading" title="API keys" count={<>{activeCount} of {max} active</>} />
         {revealed ? (
           <Callout tone="warning" title="Your new key">
             <Reveal plaintext={revealed} onDone={() => setRevealed(null)} />
@@ -204,7 +204,7 @@ export function ApiKeysSection({ keys, scopes, activeCount, max }: Readonly<{ ke
       </section>
 
       <section aria-labelledby="sa-create-heading">
-        <HatchLine id="sa-create-heading" title="Create a key" />
+        <SectionLine id="sa-create-heading" title="Create a key" />
         <CreateForm scopes={scopes} full={activeCount >= max} onCreated={setRevealed} />
       </section>
     </div>

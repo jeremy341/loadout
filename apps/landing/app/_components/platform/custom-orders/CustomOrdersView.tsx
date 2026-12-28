@@ -3,7 +3,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Callout } from "@/components/ui/Callout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CUSTOM_ORDERS_CLOSED_NOTICE } from "@/lib/platform/custom-orders";
-import { CountLine } from "../CountLine";
+import { SectionLine } from "../SectionLine";
 import { PageNote } from "../PageNote";
 import { OrePrice } from "../ShopCard";
 import "../records.css";
@@ -31,7 +31,7 @@ type Props = {
 function Requests({ requests }: Readonly<Pick<Props, "requests">>) {
   return (
     <section aria-labelledby="my-custom-orders">
-      <CountLine id="my-custom-orders" count={requests.length}>Your requests</CountLine>
+      <SectionLine id="my-custom-orders" title="Your requests" count={<>{requests.length}<span className="pf-sr"> in all</span></>} />
       {requests.length === 0 ? (
         <EmptyState className="pf-rec-empty">No Custom Orders yet.</EmptyState>
       ) : (

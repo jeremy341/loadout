@@ -25,7 +25,7 @@ export function ExpeditionsView({ progress, active }: Readonly<{ progress: Progr
 
   return (
     <>
-      <PageHeader title="Expeditions" lead="Equip one on a project. Its approved hours move you through the steps." />
+      <PageHeader title="Expeditions" lead="Equip one on a project. Approved hours complete its steps." />
       <PageNote label="Sample preview">Mission details, rewards, and progress are examples, not live data.</PageNote>
 
       {underWay.length > 0 ? (

@@ -35,7 +35,10 @@ html:not([data-display-theme="light"]) .pf .ex-item > .pf-px { filter: hue-rotat
 .pf .ex-equip { display: grid; justify-items: start; gap: var(--pf-space-2); margin: 0; }
 /* Five rows and a part of the next: the cut row says there is more. */
 .pf .ex-picker { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pf-field-bd) transparent; border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .ex-picker > .ex-item { padding-inline-end: var(--pf-space-2); }
+/* The name and its button share a line in the narrow column too. The end padding keeps the button's shadow inside the scroller. */
+.pf .ex-picker > .ex-item { padding-inline-end: var(--pf-space-1); }
+.pf .ex-picker > .ex-item:last-child { padding-bottom: var(--pf-space-1); border-bottom: 0; }
+.pf .ex-picker .ex-item-main { flex-basis: 8em; }
 .pf .ex-picker .ui-btn:focus-visible { outline-offset: -2px; }
 
 /* ---- The list: a row of cards for each track, in the order they open ---- */
@@ -77,7 +80,7 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .ex-trail { gr
 }
 
 /* ---- One expedition: the next move, on the one torn sheet ---- */
-.pf .pf-note + .pf-rec-page { margin-top: var(--pf-space-5); }
+.pf .pf-note + .pf-rec-page[data-track] { margin-top: var(--pf-space-5); }
 .pf .ex-move { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); }
 .pf .ex-move > p { margin: 0; }
 .pf .ex-move .ex-art { aspect-ratio: auto; height: 160px; }

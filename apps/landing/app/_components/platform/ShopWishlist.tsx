@@ -6,7 +6,8 @@ import { STAR_PATH_FILLED, STAR_PATH_OUTLINE } from "./SaveButton";
 import { STATUS_EVENT, WISHLIST_UNDO_MS, wishlistEntry, type Local, type WishlistEntry } from "./shop-wishlist-state";
 import "./shop.css";
 
-// The wishlist control for a shop item: a real button with words that say what it does, on every card and on the item page.
+// The wishlist control for a shop item: a real button, a star on a card and a star with words on the item page. Its accessible name
+// always says what it does and to which item.
 // It shows whether ordering is on or off, because a save reserves no stock and locks no price. The shared state, the undo time and the
 // save and remove requests live in shop-wishlist-state.ts. Results are spoken by one polite region per page (WishlistStatus). Errors
 // are shown under the button with role="alert".
@@ -39,7 +40,8 @@ function useWishlistLocal(entry: WishlistEntry, serverSaved: boolean): Local | u
   return local;
 }
 
-function Star({ filled }: Readonly<{ filled: boolean }>) {
+// The pixel star. Exported for the Shop page, whose server components cannot read the drawing from a client file.
+export function Star({ filled }: Readonly<{ filled: boolean }>) {
   return (
     <svg className="pf-wish-star" viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
       <path d={filled ? STAR_PATH_FILLED : STAR_PATH_OUTLINE} fill="currentColor" />
@@ -47,7 +49,7 @@ function Star({ filled }: Readonly<{ filled: boolean }>) {
   );
 }
 
-// `quiet` draws it as clickable text (star and words, no box) for the shop cards, where a box on every card crowds the grid.
+// `quiet` draws the star alone for the shop cards. While a removal can be undone, the word Undo shows there too.
 export function WishlistButton({ itemId, name, saved: serverSaved, className, quiet = false }: Readonly<{ itemId: string; name: string; saved: boolean; className?: string; quiet?: boolean }>) {
   const entry = wishlistEntry(itemId);
   const local = useWishlistLocal(entry, serverSaved);
@@ -61,8 +63,8 @@ export function WishlistButton({ itemId, name, saved: serverSaved, className, qu
       <div className="pf-wish-row">
         {mode === "removed" ? <span className="pf-wish-note">Removed.</span> : null}
         <Button
-          variant={quiet ? "text" : "secondary"}
-          className="pf-wish-button"
+          variant={quiet ? "ghost" : "secondary"}
+          className={quiet && mode !== "removed" ? "pf-wish-button pf-wish-icon" : "pf-wish-button"}
           aria-label={NAMES[mode](name)}
           aria-disabled={busy || undefined}
           aria-describedby={error ? errorId : undefined}
@@ -70,8 +72,8 @@ export function WishlistButton({ itemId, name, saved: serverSaved, className, qu
             if (!busy) PRESS[mode](entry);
           }}
         >
-          <Star filled={mode === "saved"} />
-          {WORDS[mode]}
+          {quiet && mode === "removed" ? null : <Star filled={mode === "saved"} />}
+          {quiet && mode !== "removed" ? null : WORDS[mode]}
         </Button>
       </div>
       {error ? (

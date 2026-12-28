@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { OrePrice, ShopPhoto, ShopTags } from "@/app/_components/platform/ShopCard";
+import { kindLabel, OrePrice, ShopTags, ShopTile } from "@/app/_components/platform/ShopCard";
+import { ShopNote } from "@/app/_components/platform/ShopNote";
 import { RequisitionChoice } from "@/app/_components/platform/RequisitionChoice";
 import { ShopOrderForm } from "@/app/_components/platform/expeditions/ShopOrderForm";
 import { WishlistButton, WishlistStatus } from "@/app/_components/platform/ShopWishlist";
@@ -28,8 +29,8 @@ export const metadata: Metadata = { title: "Item - LOADOUT" };
 
 const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 
-// One proposed item. The photo as a cut-out sticker on the page and the About sheet on the left; on the right a price column that stays in view (
-// base price, level discount, final price, and what a Field Requisition would add), on one sheet with alternating rows.
+// One proposed item. The photo and About plates on the left; on the right the one torn sheet, a price column that stays in view (base
+// price, level discount, final price, and what a Field Requisition would add).
 // There is no Related rail: it was removed on purpose. Availability is a Status only where the data has it (Limited, Locked). While the
 // shop-ordering flag is off there is nothing to buy, so the one primary button says so and why. With it on, the one primary button is
 // Order (quantity 1 to 10, the chosen requisition). Under it, in both states, the wishlist control: a save reserves nothing, so it
@@ -80,14 +81,14 @@ export default async function ShopItemPage({
         </Link>
       </div>
 
-      <Callout tone="warning" title="Provisional">
-        <p>Catalog details, price, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
-      </Callout>
+      <p className="pf-shop-provisional">
+        <ShopNote tag="Provisional">Details, price and level gates are drafts. Stock and fulfilment are not confirmed.</ShopNote>
+      </p>
 
       <div className="pf-shop-item">
         <div className="pf-shop-item-photo">
-          <div className="pf-shop-frame">
-            <ShopPhoto item={item} large />
+          <div className="pf-shop-frame pf-plate">
+            <ShopTile item={item} large />
           </div>
           {item.credit ? (
             <p className="pf-shop-credit">
@@ -101,8 +102,8 @@ export default async function ShopItemPage({
 
         <div className="pf-shop-item-side">
           <section className="pf-shop-buy pf-paper" aria-labelledby="price-heading">
-            <span className="pf-shop-kind">{item.personal ? `Only for you · ${item.kind}` : item.reviewerGrant ? `Reviewers only · ${item.kind}` : item.kind}</span>
-            <h1 className="pf-z-title" data-long="">{item.name}</h1>
+            <span className="pf-shop-kind">{kindLabel(item)}</span>
+            <h1 className="pf-shop-title">{item.name}</h1>
             {item.limited || lock || soldOut ? (
               <span className="pf-shop-states">
                 {soldOut ? <Status status="sold-out" /> : item.limited ? <Status status="limited" /> : null}
@@ -185,7 +186,7 @@ export default async function ShopItemPage({
         </div>
 
         <div className="pf-shop-item-more">
-          <section className="pf-shop-about pf-paper" aria-labelledby="about-heading">
+          <section className="pf-shop-about pf-plate" aria-labelledby="about-heading">
             <h2 id="about-heading" className="pf-z-heading">About</h2>
             <p className="pf-project-lead">{item.blurb}</p>
             <DataList className="pf-shop-facts">

@@ -3,6 +3,7 @@ import { previewEntry } from "@/lib/platform/journal-writer";
 import type { JournalRow } from "@/lib/platform/journal-data";
 import { mediaUrl } from "@/lib/platform/media-url";
 import type { MediaPhoto } from "@/lib/platform/media-data";
+import "./journal-cards.css";
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -16,10 +17,10 @@ export function JournalCard({ entry, href, photos = [] }: Readonly<{ entry: Jour
   const photo = shown.photos[0];
   return (
     <li data-testid="journal-entry">
-      <Link className="pf-jc pf-paper" href={href}>
+      <Link className="pf-jc pf-plate pf-plate-open" href={href}>
         <span className="pf-jc-photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {photo ? <img src={mediaUrl(photo.id)} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span>No photo</span>}
+          {photo ? <img src={mediaUrl(photo.id)} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="pf-jc-none">No photo</span>}
         </span>
         <span className="pf-jc-meta">
           <time dateTime={shown.dateIso}>{dayFormat.format(new Date(shown.dateIso))}</time>

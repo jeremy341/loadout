@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import "./journal-cards.css";
 
 const Arrow = ({ flip = false }: Readonly<{ flip?: boolean }>) => (
   <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false" style={flip ? { transform: "scaleX(-1)" } : undefined}>

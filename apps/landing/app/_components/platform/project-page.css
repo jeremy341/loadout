@@ -130,7 +130,7 @@
 .pf .pf-op-invite { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-2) var(--pf-space-3); max-width: 640px; }
 .pf .pf-op-invite .ui-field { flex: 1 1 200px; min-width: 0; margin: 0; }
 .pf .pf-op-dialog-form { display: contents; }
-.pf .pf-op-delete { color: var(--pf-err); }
+.pf .ui-btn.pf-op-delete { color: var(--pf-err); }
 .pf .pf-wb .pf-project-danger-content > .ui-btn { justify-self: start; }
 
 @media (forced-colors: active) {

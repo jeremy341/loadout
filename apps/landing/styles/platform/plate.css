@@ -1,0 +1,15 @@
+/* Plates, slots and the one selection mark (brief .ulpi/design/platform-plates.md). A plate is the default box: flat fill, 1px edge,
+   square, no mask and no filter. Only a box that opens something carries the hard shadow. The torn sheet (paper.css) stays for the
+   project cards and for the one thing a screen is about. Existing --pf-* tokens only. */
+.pf .pf-plate { background: var(--pf-paper); border: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-plate .pf-plate { background: var(--pf-paper-sunk); }
+.pf .pf-plate-open { box-shadow: 4px 4px 0 var(--pf-edge); }
+.pf .pf-slot { border: var(--pf-bw-2) dashed var(--pf-mut); background: transparent; }
+.pf .pf-slot[data-filled="true"] { border-style: solid; background: var(--pf-paper-sunk); }
+/* Ink fill marks what is selected: the current page, tab, filter or step. */
+.pf .pf-ink { background: var(--pf-fg); color: var(--pf-paper); }
+@media (forced-colors: active) {
+  .pf .pf-plate { border-color: CanvasText; }
+  .pf .pf-plate-open { box-shadow: none; }
+  .pf .pf-ink { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}

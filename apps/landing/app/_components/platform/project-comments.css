@@ -1,8 +1,14 @@
-/* Public comments: a heading over ruled rows, then the reply box. They sit on the page; they are not sheets. */
+/* Public comments: a heading over ruled rows, with the box that adds one beside them on a wide screen. */
+.pf .pf-project-talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5) var(--pf-space-6); padding-top: var(--pf-space-5); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+@media (min-width: 1024px) {
+  .pf .pf-project-talk { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-project-talk { grid-template-columns: minmax(0, 1fr); }
+}
 .pf .pf-project-comments,
 .pf .pf-comment-composer { display: grid; gap: var(--pf-space-3); min-width: 0; }
 .pf .pf-project-comments > h2.pf-z-heading,
-.pf .pf-comment-composer > h2.pf-z-heading { margin: 0; }
+.pf .pf-comment-composer > h2.pf-z-heading { margin: 0; color: var(--pf-fg); }
+.pf .pf-comment-composer .pf-textarea { width: 100%; box-sizing: border-box; }
 .pf .pf-project-comments-list { display: grid; margin: 0; padding: 0; list-style: none; min-width: 0; }
 .pf .pf-project-comment { min-width: 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-project-comment-head { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-3); min-height: var(--pf-control); padding-block: var(--pf-space-2) 0; }

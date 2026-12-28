@@ -199,9 +199,7 @@ html[data-reading-size="200"] .pf .pf-shop-goal { grid-template-columns: minmax(
 html[data-reading-size="200"] .pf .pf-shop-goal .pf-shop-cover { display: none; }
 
 /* ---- Item page ---- */
-.pf .pf-shop-provisional { margin: 0 0 var(--pf-space-4); }
 .pf .pf-shop-frame { min-width: 0; padding: var(--pf-space-2); }
-html body .pf.pf .pf-shop-buy h1.pf-shop-title { margin: 0; color: var(--pf-fg); font: 700 min(var(--pf-text-28), max(28px, 9vw))/1.2 var(--pf-font-mono); letter-spacing: normal; overflow-wrap: anywhere; }
 .pf .pf-shop-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-items: start; }
 .pf .pf-shop-item-photo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); align-self: start; min-width: 0; }
 .pf .pf-shop-credit { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
@@ -209,7 +207,7 @@ html body .pf.pf .pf-shop-buy h1.pf-shop-title { margin: 0; color: var(--pf-fg);
 .pf .pf-shop-about h2 { margin: 0 0 var(--pf-space-3); }
 .pf .pf-shop-about .ui-data-list { margin: var(--pf-space-4) 0 0; }
 .pf .pf-shop-buy { display: grid; gap: var(--pf-space-3); margin: 0; min-width: 0; }
-.pf .pf-shop-buy h2 { margin: var(--pf-space-3) 0 calc(var(--pf-space-1) * -1); }
+.pf .pf-shop-buy h2 { margin: 0 0 calc(var(--pf-space-2) * -1); }
 .pf .pf-shop-buy .pf-shop-chip-lg .pf-shop-amount { color: var(--pf-paper-title); font: 700 min(var(--pf-text-36), max(36px, 12vw))/1 var(--pf-font-mono); }
 .pf .pf-shop-buy .pf-shop-chip-lg { flex-wrap: wrap; }
 .pf .pf-shop-buy :is(.pf-hint, .pf-shop-closed, .ui-callout) { margin: 0; }
@@ -237,8 +235,8 @@ html body .pf.pf .pf-shop-buy h1.pf-shop-title { margin: 0; color: var(--pf-fg);
 }
 
 .pf :is(.pf-shop-buy, .pf-shop-about) { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
-.pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row { border: 0; padding: var(--pf-space-2); }
-.pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row { padding: var(--pf-space-2) 0; }
+.pf .pf-shop-lines .pf-shop-total { padding-top: var(--pf-space-3); }
 
 @media (forced-colors: active) {
   .pf .pf-shop-cover { border: var(--pf-bw-1) solid CanvasText; }

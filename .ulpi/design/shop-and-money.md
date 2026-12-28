@@ -1,6 +1,7 @@
 # Shop and money
 
 **Status:** Area brief, 15 Dec 2026. Written from the code on this base. Where a dated brief disagreed with the code, the code won. Replaces nine dated briefs (removed; see git history). The [design system](../../docs/design/system/design-system.md) section "Shop, Expeditions and Orders" and the [Field Zine theme](../../docs/design/system/ui-theme.md) remain the visual authority.
+**28 Dec 2026:** the look of the item page, Expeditions, Orders, Custom Orders and the Ledger follows [orders-money-plates.md](orders-money-plates.md).
 **Binds to:** [DESIGN.md](DESIGN.md), [prize-record.md](prize-record.md) (working prices), [community.md](community.md) (Events and Show & Tell), and the [Custom Orders docs](../../content/docs/custom-orders.md).
 **Code:** pages under `apps/landing/app/(platform)/dashboard/(shell)/`, shared parts in `apps/landing/app/_components/platform/`, rules in `apps/landing/lib/platform/`.
 

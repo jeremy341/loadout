@@ -299,11 +299,11 @@ async function cardsInFirstRow(page: Page) {
   return tops.filter((top) => Math.abs(top - tops[0]) <= 2).length;
 }
 
-test("the grid shows four cards in a row at 1440, three at 900, two on a phone, all the same height", async ({ page }) => {
+test("the grid shows three cards in a row from 700 up, two on a phone, all the same height", async ({ page }) => {
   test.setTimeout(180000);
   for (const [width, columns] of [
-    [1440, 4],
-    [1280, 4],
+    [1440, 3],
+    [1280, 3],
     [1100, 3],
     [900, 3],
     [700, 3],

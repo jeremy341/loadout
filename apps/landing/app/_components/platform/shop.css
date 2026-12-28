@@ -168,14 +168,17 @@ html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1)
 .pf .pf-shop-buy .pf-wish-button { width: 100%; justify-content: center; }
 
 /* ---- The grid ---- */
-.pf .pf-shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
+.pf .pf-shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-5) var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
 .pf .pf-shop-grid > li { min-width: 0; }
 @media (min-width: 700px) {
-  .pf .pf-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pf-space-4); }
+  .pf .pf-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pf-space-6) var(--pf-space-5); }
 }
-@media (min-width: 1280px) {
-  .pf .pf-shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Three across at most, so each photo has room: about 340px a card on a wide screen. */
+@media (min-width: 1100px) {
+  html body .pf.pf .pf-shop-card h3.pf-shop-name { font-size: var(--pf-text-18); }
+  .pf .pf-shop-card .pf-shop-amount { font-size: var(--pf-text-22); }
   .pf .pf-shop-hours { font-size: var(--pf-text-14); }
+  .pf .pf-shop-link { padding: var(--pf-space-3); }
 }
 .pf .pf-shop-more { display: flex; flex-direction: column; align-items: center; gap: var(--pf-space-3); margin: var(--pf-space-6) 0 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 

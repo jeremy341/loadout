@@ -117,14 +117,14 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
             <h2 id="pf-op-desc-title" className="pf-sr">Description</h2>
             <p className={project.description ? "pf-op-desc" : "pf-op-desc pf-op-muted"}>{project.description ?? "No description yet."}</p>
           </section>
-          <dl className="pf-show-facts pf-plate" aria-label="Hours">
+          <dl className="pf-show-facts pf-plate">
             <div>
-              <dt>Logged{hours.sample ? " (sample data)" : ""}</dt>
+              <dt>Hours logged{hours.sample ? " (sample data)" : ""}</dt>
               {/* One total: tracked Hackatime time plus what the journal adds on top of it. */}
               <dd className="pf-z-figure" data-size="md" data-testid="project-hours">{Math.round(hours.logged * 100) / 100} H</dd>
             </div>
             <div>
-              <dt>Approved</dt>
+              <dt>Hours approved</dt>
               <dd className="pf-z-figure" data-size="md">{hours.approved} H</dd>
             </div>
           </dl>

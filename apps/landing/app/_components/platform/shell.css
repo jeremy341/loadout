@@ -145,8 +145,8 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
   .pf .pf-side .pf-ore-value { overflow: hidden; font-size: var(--pf-text-16); line-height: 1.2; text-overflow: ellipsis; }
   .pf .pf-side .pf-side-theme { flex: none; width: auto; }
   .pf .pf-side-theme .pf-theme-label { display: none; }
-  /* The account menu opens upward over the rail, never past the top of the window. */
-  .pf .pf-side .pf-account-menu { inset: auto var(--pf-space-2) calc(100% + var(--pf-space-2)); width: auto; max-height: calc(100dvh - 140px); overflow-y: auto; background: var(--pf-paper); }
+  /* The account menu opens beside the rail, so it never leaves half a link showing above it, and never past the top of the window. */
+  .pf .pf-side .pf-account-menu { inset: auto auto var(--pf-space-2) calc(100% + var(--pf-space-2)); width: max-content; min-width: 220px; max-width: min(360px, 60vw); max-height: calc(100dvh - var(--pf-space-4)); overflow-y: auto; background: var(--pf-paper); }
   .pf .pf-side .pf-account-menu .pf-signout button { font-family: var(--pf-font-display); }
 }
 /* Short windows: the labels give up their air so the depth box still fits. */

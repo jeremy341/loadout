@@ -237,7 +237,7 @@ The owner's four zine drawings are `public/loadout/sprites/track-{tools,systems,
 
 ## Page background
 
-One fixed layer behind the shell: the shade, and over it stepped rock layers with a few ore specks (`public/loadout/platform/strata-*.svg`, one 1440 by 900 drawing per theme, repeated sideways and held to the bottom edge), with the shared film grain above everything. The layers start below the page title, so headings sit on a calm area. The shade is the one allowed gradient on the platform; sheets, buttons and text stay flat. Do not add a second background to a page.
+One fixed layer behind the shell: the shade, and over it stepped rock layers with a few ore specks (`public/loadout/platform/strata-*.svg`, one 1440 by 900 drawing per theme, repeated sideways and held to the bottom edge), with the shared film grain above everything. The layers start below the page title, so headings sit on a calm area. Focus pages (new project, ship, the journal writer) have the shade only, so no layer edge runs through a form. The shade is the one allowed gradient on the platform; sheets, buttons and text stay flat. Do not add a second background to a page.
 
 ## Motion
 

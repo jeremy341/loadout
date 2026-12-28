@@ -132,6 +132,8 @@ html:is([data-color-vision="protanopia"], [data-color-vision="deuteranopia"], [d
 }
 html[data-hide-grid="true"] .pf { --pf-page-line: transparent; }
 html[data-hide-grid="true"] .pf, html[data-hide-grid="true"][data-display-theme="light"] .pf { --pf-page-strata: none; }
+/* Focus pages are one form in the middle of the screen: a layer edge would run through it as one more rule. Shade only. */
+html .pf.pf.pf-focus { --pf-page-strata: none; }
 /* Light zine surfaces: the flat ground under the page layer, controls in a second paper tone, and status and track inks
    deep enough for 4.5:1 on the darkest corner of the page. */
 html[data-display-theme="light"] .pf:is(.pf-workbench, .pf-focus, .pf-signin) {

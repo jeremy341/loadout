@@ -37,13 +37,9 @@
 .pf .pf-shop-can[aria-current="true"]::before { border-color: var(--pf-fg); background: linear-gradient(var(--pf-fg), var(--pf-fg)) center / 8px 8px no-repeat var(--pf-paper); }
 .pf .pf-shop-can:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
 
-/* The chosen category is filled with ink. The sliding tab carries the fill once it has measured; before that the tab has its own. */
+/* The shop categories sit with no rail and no gap. */
 .pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"]::before { content: none; }
 .pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tabs-list { gap: 0; }
-.pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tab { padding-inline: var(--pf-space-3); border-top: 0; }
-.pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tab-slide { border-top: 0; background: var(--pf-fg); }
-.pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tab[aria-current="page"],
-.pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tab[aria-current="page"]:hover { background: var(--pf-fg); color: var(--pf-paper); }
 
 /* ---- The pinned goal: one strip ---- */
 .pf .pf-shop-goal { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; grid-template-areas: "photo text action" "photo left action" "photo progress progress"; align-items: center; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; margin: 0 0 var(--pf-space-4); padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-4) var(--pf-space-4); }
@@ -250,5 +246,4 @@ html body .pf.pf .pf-shop-buy h1.pf-shop-title { margin: 0; color: var(--pf-fg);
   .pf .pf-shop-bar i[data-waiting="true"] { background: repeating-linear-gradient(135deg, CanvasText 0 3px, Canvas 3px 6px); }
   .pf .pf-shop-find .ui-find-submit::before { background: ButtonText; forced-color-adjust: none; }
   .pf .pf-shop-can[aria-current="true"]::before { background: Highlight; forced-color-adjust: none; }
-  .pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tab[aria-current="page"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
 }

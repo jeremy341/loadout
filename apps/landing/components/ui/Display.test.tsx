@@ -48,15 +48,15 @@ describe("Callout", () => {
 describe("EmptyState", () => {
   test("says what is missing, with an optional title and one action, and keeps its class", () => {
     const out = html(<EmptyState title="No projects yet" action={<button type="button">Start a project</button>}>Your first project will show here.</EmptyState>);
-    expect(out).toContain('class="pf-empty pf-paper"');
+    expect(out).toContain('class="pf-empty pf-slot"');
     expect(out).toContain("<h3>No projects yet</h3>");
     expect(out).toContain("Your first project will show here.");
     expect(out).toContain('class="pf-empty-action"');
   });
 
   test("is one paper sheet even when a page asks for the class again, and the sprite is decoration", () => {
-    const out = html(<EmptyState className="pf-paper wide" icon="wrench">Nothing here.</EmptyState>);
-    expect(out).toContain('class="pf-empty pf-paper wide"');
+    const out = html(<EmptyState className="pf-slot wide" icon="wrench">Nothing here.</EmptyState>);
+    expect(out).toContain('class="pf-empty pf-slot wide"');
     expect(out).toContain("/loadout/sprites/wrench.png");
     expect(out).toContain('alt=""');
   });

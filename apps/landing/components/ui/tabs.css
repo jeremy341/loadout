@@ -70,7 +70,6 @@
   margin: 0;
   padding: 0 var(--pf-space-4);
   border: 0;
-  border-top: 3px solid transparent;
   color: var(--pf-mut);
   white-space: nowrap;
   scroll-snap-align: start;
@@ -81,16 +80,15 @@
   .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab { padding-inline: var(--pf-space-2); }
 }
 .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) {
-  background: var(--pf-paper);
-  border-top-color: var(--pf-paper-title);
-  color: var(--pf-fg);
+  background: var(--pf-fg);
+  color: var(--pf-paper);
   font-weight: 600;
 }
-.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]):hover { background: var(--pf-paper); }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]):hover { background: var(--pf-fg); }
+.pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) .ui-tab-count { color: inherit; }
 @media (forced-colors: active) {
   .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"]::before { background: CanvasText; forced-color-adjust: none; }
-  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab { border-top-color: Canvas; }
-  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) { border-top-color: Highlight; color: Highlight; }
+  .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab:is([aria-selected="true"], [aria-current="page"]) { background: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
 
 .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="segmented"]:not(.ui-choice) { border: 0; }
@@ -164,8 +162,7 @@
 }
 .pf:is(.pf-workbench, .pf-focus) .ui-tabs[data-kind="tabs"] .ui-tab-slide {
   border: 0;
-  border-top: 3px solid var(--pf-paper-title);
-  background: var(--pf-paper);
+  background: var(--pf-fg);
 }
 .pf .ui-tab-slide[data-ready="true"] { transition: transform var(--pf-dur-slide) var(--pf-ease), width var(--pf-dur-slide) var(--pf-ease); }
 @media not (forced-colors: active) {

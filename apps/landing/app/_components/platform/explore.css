@@ -42,8 +42,8 @@
 .pf .pf-explore-media { position: relative; }
 /* The box the notebook cover fills. */
 .pf .pf-explore-cover { position: relative; display: block; height: 132px; }
-/* On a phone a lower cover keeps the feed readable: the sticker and letter still fit (the letter only drops under 80px). */
-@media (max-width: 560px) { .pf .pf-explore-cover { height: 96px; } }
+/* On a phone a lower cover keeps the feed readable, with room between the kudos and Save targets at its right edge. */
+@media (max-width: 560px) { .pf .pf-explore-cover { height: 108px; } }
 /* top left: the track name (the cover's letter sits bottom left); top right: the kudos heart and count; bottom right: the Save star */
 .pf .pf-explore-kudos, .pf .pf-explore-star { position: absolute; z-index: var(--pf-z-base); display: inline-flex; background: color-mix(in srgb, var(--pf-bg) 82%, transparent); }
 .pf .pf-explore-kudos { right: var(--pf-space-1); top: var(--pf-space-1); }

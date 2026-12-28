@@ -587,5 +587,5 @@ These copied files had been edited here but were not in `ADJUSTED.txt`, so a re-
 
 ## Ideas removed (owner decision, 28 Dec 2026)
 
-- The Ideas board is gone, and with it the staff Ideas page, its Moderation tab, its actions and its sample posts. The database tables stay,
-  so saved posts are still exported and erased with their author's account.
+- The Ideas board is gone, and with it the staff Ideas page, its Moderation tab, its actions and its sample posts. A migration drops the three tables and the
+  old idea notifications.

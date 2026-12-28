@@ -1102,7 +1102,7 @@ export async function recordViolation(input: {
 
 // ---- Writes: blocks (between people) ----
 
-// A block stops follows, collaborator invites and idea applications between the two (those features enforce it).
+// A block stops follows and collaborator invites between the two (those features enforce it).
 export async function blockPerson(input: { blockerId: string; blockedId: string }): Promise<Result> {
   const gate: Gate = gateBlock(input.blockerId, input.blockedId);
   if (!gate.ok) return fail(gate.message);

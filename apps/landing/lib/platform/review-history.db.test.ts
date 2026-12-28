@@ -73,7 +73,6 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     const people = Object.values(ids);
     const projects = (await db().project.findMany({ where: { ownerId: { in: people } }, select: { id: true } })).map((project) => project.id);
     await db().referral.deleteMany({ where: { referrerId: { in: people } } });
-    await db().idea.deleteMany({ where: { authorId: { in: people } } });
     await db().reviewPayout.deleteMany({ where: { reviewerId: { in: people } } });
     await db().ledgerEntry.deleteMany({ where: { personId: { in: people } } });
     await db().auditEvent.deleteMany({ where: { OR: [{ targetId: { in: [...projects, ...people] } }, { actorId: { in: people } }] } });

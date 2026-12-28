@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test, afterEach } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as realGuard from "@/reviewer-dash/lib/guard";
 import * as realDataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
@@ -49,6 +49,11 @@ const sampleOnlyPages = [
 ] as const;
 
 describe("sample-only reviewer pages", () => {
+  // With a database the pay page reads real records, so the unavailable state is checked without one.
+  const url = process.env.DATABASE_URL;
+  beforeEach(() => { delete process.env.DATABASE_URL; });
+  afterEach(() => { if (url !== undefined) process.env.DATABASE_URL = url; });
+
   test("production default shows an unavailable state without fixture records", async () => {
     for (const [name, render] of sampleOnlyPages) {
       const html = renderToStaticMarkup(await render());

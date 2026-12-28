@@ -71,9 +71,6 @@ model Person {
   notificationPrefs     NotificationPref[]
   following             Follow[]                @relation("Follower")
   followers             Follow[]                @relation("Followee")
-  ideas                 Idea[]
-  ideaVotes             IdeaVote[]
-  ideaApplications      IdeaCollabApplication[]
   collaborations        ProjectCollaborator[]
   referralsMade         Referral[]              @relation("Referrer")
   referredBy            Referral?               @relation("Referred")
@@ -836,7 +833,7 @@ model ModAction {
   @@index([createdAt])
 }
 
-// A person blocking another: follows, collaborator invites and idea applications between them are refused.
+// A person blocking another: follows and collaborator invites between them are refused.
 model Block {
   blockerId String
   blocker   Person   @relation("BlockMaker", fields: [blockerId], references: [id], onDelete: Cascade)
@@ -982,50 +979,6 @@ model Follow {
 
   @@id([followerId, followeeId])
   @@index([followeeId])
-}
-
-model Idea {
-  id           String                  @id @default(cuid())
-  authorId     String
-  author       Person                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  title        String
-  body         String
-  // open | taken | closed
-  status       String                  @default("open")
-  createdAt    DateTime                @default(now())
-  // Set while staff have removed it: hidden from every builder page, with the staff-only remover.
-  removedAt    DateTime?
-  removedBy    String?
-  removeReason String?
-  votes        IdeaVote[]
-  applications IdeaCollabApplication[]
-}
-
-model IdeaVote {
-  ideaId   String
-  idea     Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  personId String
-  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
-  // 1 or -1
-  value    Int
-  votedAt  DateTime @default(now())
-
-  @@id([ideaId, personId])
-}
-
-model IdeaCollabApplication {
-  id        String   @id @default(cuid())
-  ideaId    String
-  idea      Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  personId  String
-  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
-  message   String
-  // pending | accepted | declined
-  status    String   @default("pending")
-  createdAt DateTime @default(now())
-
-  @@unique([ideaId, personId])
-  @@index([personId, status])
 }
 
 model ProjectCollaborator {

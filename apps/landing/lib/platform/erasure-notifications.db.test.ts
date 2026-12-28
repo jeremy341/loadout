@@ -35,9 +35,7 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
       await inviteCollaborator(friend, friendProject, HANDLE),
       await respondToInvite(leaving, friendProject, "accept"),
     ]) expect(result).toEqual({ ok: true });
-    // A row left from the removed Ideas board: erasure still has to take the handle out of it.
-    await db().notification.create({ data: { personId: friend, kind: "idea-application", title: `${HANDLE} wants to help with "Friend idea"` } });
-    expect((await titles()).filter((title) => title.startsWith(HANDLE))).toHaveLength(4);
+    expect((await titles()).filter((title) => title.startsWith(HANDLE))).toHaveLength(3);
 
     const request = await db().erasureRequest.create({ data: { personId: leaving, status: "requested", requestedAt: PAST, scheduledFor: PAST } });
     expect(await completeErasureRequest({ requestId: request.id, now: new Date() })).toBe(true);
@@ -57,7 +55,6 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
         "A deleted builder followed you",
         "A deleted builder invited you to Leaving project",
         "A deleted builder joined Friend project",
-        'A deleted builder wants to help with "Friend idea"',
         `${LOOKALIKE} followed you`,
       ].sort(),
     );

@@ -53,14 +53,14 @@ async function setTheme(page: Page, width: number, height: number, scheme: (type
 
 const LIST = "/dashboard/shop/expeditions";
 
-test("Expeditions is four trails, one per track, in the order they open", async ({ page }) => {
+test("Expeditions is four rows of cards, one per track, in the order they open", async ({ page }) => {
   await page.goto(LIST);
   await expect(page.getByRole("heading", { level: 1, name: "Expeditions" })).toBeAttached({ timeout: 30000 });
   // Ten missions need no search, filter or pages.
   await expect(page.locator("main").getByRole("search")).toHaveCount(0);
   await expect(page.locator("main").getByRole("combobox")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Expedition pages" })).toHaveCount(0);
-  await expect(page.locator(".ex-track > h2")).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
+  await expect(page.locator(".ex-track[data-track] h2")).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
   await expect(page.locator(".ex-card")).toHaveCount(10);
   await expect(page.getByRole("region", { name: "Tools" }).getByRole("heading", { level: 3 })).toHaveText(["Build your first tool", "Profile before you optimise", "Ship a tool someone else uses"]);
   const card = page.locator(".ex-card").filter({ hasText: "Profile before you optimise" });

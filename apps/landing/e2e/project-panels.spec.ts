@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const PROJECT = "/dashboard/projects/seed-cable-tidy";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-test("the owner project shows its ship controls and links, and fits the checked widths", async ({ page }) => {
+test("the owner project shows its ship controls and loadout, and fits the checked widths", async ({ page }) => {
   for (const width of [320, 390, 700, 900, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(PROJECT);
@@ -13,9 +13,13 @@ test("the owner project shows its ship controls and links, and fits the checked 
     for (const title of ["Description", "Journal"]) {
       await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeAttached();
     }
-    // The picture and the title lead, the links row comes next, then the tabs.
+    // The Toolbelt always has two slots, filled or free.
+    const belt = page.getByTestId("project-loadout").getByRole("link", { name: /^Toolbelt/ });
+    await expect(belt).toHaveAttribute("href", /\?tab=toolbelt$/);
+    await expect(belt.locator(".pf-slot")).toHaveCount(2);
+    // The picture and the title lead, the loadout comes next, then the tabs.
     const [row, tabs] = await Promise.all([page.locator(".pf-show-row").boundingBox(), page.getByRole("tablist", { name: "Project sections" }).boundingBox()]);
-    expect(row!.y + row!.height, `links above the tabs at ${width}px`).toBeLessThanOrEqual(tabs!.y);
+    expect(row!.y + row!.height, `loadout above the tabs at ${width}px`).toBeLessThanOrEqual(tabs!.y);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(0);
   }

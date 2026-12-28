@@ -8,10 +8,10 @@ import type { MediaPhoto } from "@/lib/platform/media-data";
 import { normalizeStatus } from "@/lib/platform/profile";
 import { projectTabHref, type ProjectTabKey } from "@/lib/platform/project-tabs";
 import { projectStatusLabel } from "@/lib/platform/projects";
-import { TOOLBELT_MAX_PER_PROJECT } from "@/lib/platform/toolbelt";
 import { ProjectCover } from "./ProjectCover";
 import { ProjectJournal } from "./ProjectJournal";
-import { ProjectTabLink, ProjectTabs, type ProjectTabItem } from "./ProjectTabs";
+import { ProjectLoadout } from "./ProjectLoadout";
+import { ProjectTabs, type ProjectTabItem } from "./ProjectTabs";
 import "./project-page.css";
 import "./project-stasis.css";
 import "./page-tops.css";
@@ -37,8 +37,8 @@ export type ProjectShowProps = Readonly<{
   justCreated?: boolean;
 }>;
 
-// The owner's project page as plain props (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, one row of
-// links, then the journal. The page checks access and loads the data; this only draws it.
+// The owner's project page as plain props (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, what it
+// carries as a row of slots (ProjectLoadout), then the journal. The page checks access and loads the data; this only draws it.
 export function ProjectShow({ project, cover, hours, ship, open, entries, photos, equipped, slotsClosed, collaborators, tab, panels, justCreated = false }: ProjectShowProps) {
   const base = `/dashboard/projects/${project.id}`;
   const status = normalizeStatus(project.status);
@@ -46,7 +46,6 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
   const statusLabel = project.rejectedAt && status !== "banned" ? "Rejected" : projectStatusLabel(project.status);
   const track = project.track?.toLowerCase();
   const hardware = panels.hardware !== null;
-  const freeSlots = Math.max(0, TOOLBELT_MAX_PER_PROJECT - equipped.length);
 
   const items: ProjectTabItem<ProjectTabKey>[] = [
     {
@@ -116,29 +115,7 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
           </div>
         </header>
 
-        <div className="pf-show-row">
-          <p className="pf-show-links">
-            {project.repoUrl ? <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">Source</a> : null}
-            {project.demoUrl ? <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">Demo</a> : null}
-            {!project.repoUrl && !project.demoUrl ? <span className="pf-op-muted">No links yet</span> : null}
-            {hardware ? <ProjectTabLink tab="hardware" href={projectTabHref(base, "hardware")}>Hardware</ProjectTabLink> : null}
-          </p>
-          <p>
-            <ProjectTabLink tab="toolbelt" href={projectTabHref(base, "toolbelt")}>Toolbelt</ProjectTabLink>:{" "}
-            {equipped.length === 0 ? <span className="pf-op-muted">nothing equipped</span> : equipped.map((use, index) => (
-              <span key={use.id}>
-                {index > 0 ? ", " : null}
-                {use.title}
-                {use.status === "confirmed" ? null : <span className="pf-op-muted"> {use.status}</span>}
-              </span>
-            ))}
-            {slotsClosed ? null : `, ${freeSlots === 1 ? "1 free slot" : `${freeSlots} free slots`}`}
-          </p>
-          <p className="pf-show-links">
-            {collaborators.length > 0 ? <span>With {collaborators.map((person) => (person.status === "invited" ? `${person.handle} (invited)` : person.handle)).join(", ")}</span> : null}
-            <Link href={projectTabHref(base, "settings")}>{collaborators.length === 0 ? "Invite a collaborator" : "Manage collaborators"}</Link>
-          </p>
-        </div>
+        <ProjectLoadout base={base} repoUrl={project.repoUrl} demoUrl={project.demoUrl} equipped={equipped} slotsClosed={slotsClosed} collaborators={collaborators} hardware={hardware} open={open} />
 
         <div className="pf-show-main">
           <ProjectTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" />

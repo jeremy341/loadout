@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { groupRows, repoHost, resultCountText, trackSlugOf } from "./search-view";
+import { groupRows, linkName, repoHost, resultCountText, trackSlugOf } from "./search-view";
+
+describe("linkName", () => {
+  test("names the repository and says where it is", () => {
+    expect(linkName("https://github.com/acme/tool.git")).toEqual({ name: "tool", where: "github.com/acme" });
+    expect(linkName("https://github.com/acme/tool/tree/main/src")).toEqual({ name: "tool", where: "github.com/acme" });
+    expect(linkName("https://gitlab.com/group/sub/tool")).toEqual({ name: "tool", where: "gitlab.com/group/sub" });
+    expect(linkName("https://tool.example/")).toEqual({ name: "tool.example", where: null });
+    expect(linkName("not an address")).toEqual({ name: "not an address", where: null });
+  });
+});
 
 describe("repoHost", () => {
   test("host and path only", () => {

@@ -20,8 +20,8 @@
 
 ## Shell
 - From 900px: a flush rail, 232px, one right edge. Groups Build (Projects, Expeditions, Docs), Crew (Explore, Community),
-  Kit (Shop, Orders, Custom Orders), each link with a pixel sprite. The depth box, then Ore, notifications, account and theme at the
-  foot. No floating top bar.
+  Kit (Shop, Orders, Custom Orders), each link with a pixel sprite. The depth box, then one row at the foot: picture,
+  handle over Ore, notifications and theme. No floating top bar.
 - Below 900px: a slim top bar (wordmark, Ore, notifications) and a bottom bar: Projects, Explore, Shop, Community, More. More opens
   the drawer with the rest.
 

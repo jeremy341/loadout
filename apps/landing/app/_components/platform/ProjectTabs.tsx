@@ -72,11 +72,11 @@ export function ProjectTabs<K extends string>({
 
 // A link that opens another tab on the same page. With no script it is a plain link to ?tab=, which the server renders open.
 // variant="primary" draws it as the shared filled button when it is the page's one next step.
-export function ProjectTabLink({ tab, href, variant, children }: Readonly<{ tab: string; href: string; variant?: "primary"; children: ReactNode }>) {
+export function ProjectTabLink({ tab, href, variant, className, children }: Readonly<{ tab: string; href: string; variant?: "primary"; className?: string; children: ReactNode }>) {
   return (
     <a
       href={href}
-      className={variant ? "ui-btn" : undefined}
+      className={variant ? "ui-btn" : className}
       data-variant={variant}
       data-size={variant ? "md" : undefined}
       onClick={(event) => {

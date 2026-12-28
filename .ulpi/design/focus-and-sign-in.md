@@ -35,17 +35,17 @@ Every old address still resolves. The Ship tab on the project page is an entry t
 
 One flow for every builder. The wizard has five steps: Track, Idea, Name, Links (Build for Hardware) and Check (`lib/platform/wizard.ts`). Kind is not a step; it follows from the track picked on the first one. The compact first-run and repeat-run paths of the autumn briefs are gone (`NewProjectCompact` is not in the code).
 
-- **Layout.** One centred frame. The five steps sit in a strip along its top (`WizardRail.tsx`): done steps are ticked, the current one is filled with ink, later ones have a dashed number. Under it the current question is a left-aligned form, with the step's question as the page's `h1`, and Back (absent on step 1) and the one filled Next directly below. On the last step Next reads "Create project". From 1024px the live project card (`ProjectPreviewCard`) stands beside every step; below that it shows on Name and Check. Close stays in the focus page's header. The page scrolls normally and error lines keep their space, so the buttons do not move.
-- **Track.** Four plates, each with its track drawing, the track name and one line of build text. The chosen one is filled with ink.
+- **Room layout.** The wizard is a full-screen room. The focus card takes the viewport and the Display row is hidden for this route. The top row, in a 760px column, has a Close control and the mine rail (`WizardRail.tsx`): an ore cart rides one rail over the five step names, and the rail is gold as far as the builder has come. Each step's question is the page's `h1`, centred in the pixel face. A lede sits under it, then the answer in one 640px column. The footer has Back (ghost; absent on step 1) and Next (the one yellow primary). On the last step Next reads "Create project".
+- **Track.** Four paper cards in a 2 by 2 grid (one column under 700px). Each card has its track drawing, the track name and one line of build text. Only the chosen card carries the word "Selected".
 - **Idea.** One textarea of 10 to 500 characters (provisional). "Need a spark?" offers three suggestions as plain rows, and "More ideas" is a text link. Undo is available.
-- **Name.** One large underlined field, 1 to 80 characters (provisional). The live card beside or under it follows what is typed. There is no public-project notice.
+- **Name.** One large underlined field, 1 to 80 characters (provisional), and the live project card (`ProjectPreviewCard`) under it. There is no public-project notice.
 - **Links.** Two address fields side by side (one column on phones), then the coding-hours row, or the Hackatime list when it is connected (see [projects.md](projects.md)). For Hardware this step is Build: a build-file checklist.
-- **Check.** All five answers as a list, with the project card. No build check here; the build check runs at ship.
+- **Check.** Centred: the headline, the project card, and the two addresses under it. No build check here; the build check runs at ship.
 - **Remembered track.** A returning builder's last track is applied once after mount, labelled "Your last track", only when no draft is being restored. It is not a draft: it does not make Close ask, and it is replaced the moment the builder picks.
 - **Keyboard and screen readers.** Arrow keys move between the parts of a choice, Space selects, and Enter advances without submitting (Enter in the idea box is a new line). Focus moves to the step heading on each change, and to the first field or part on error. Escape on a changed form opens the leave sheet, where Stay is the filled button and Leave is text.
 - **States.** Empty, partial, field error, server error on Check (a Callout above the action), request failed ("Could not create the project", an alert Callout; the draft stays), saving ("Creating project", busy, with a polite status line), restored draft (a centred notice with its two actions), rate limited, not eligible.
-- **Motion.** None.
-- **Responsive.** 320px and up with no sideways scroll: two columns from 1024px, one below. Targets are 44px.
+- **Motion.** None. The rail redraws on a step change; the old progress fill transition is gone.
+- **Responsive.** 320 to 1440 with no sideways scroll. The question is 32px at 360px wide and below (40px with large reading text). Targets are 44px.
 
 ### Keyboard and focus (wizard)
 

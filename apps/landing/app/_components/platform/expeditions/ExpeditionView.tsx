@@ -128,7 +128,7 @@ export function ExpeditionView(props: Readonly<Props>) {
   const { mission, progress } = props;
   return (
     <>
-      <BackLink href="/dashboard/shop/expeditions">Expeditions</BackLink>
+      <BackLink href="/dashboard/shop/expeditions">Back to Expeditions</BackLink>
       <PageHeader title={mission.name} lead={mission.summary} />
       <PageNote label="Sample preview">Mission details, rewards, and progress are examples, not live data.</PageNote>
       <div className="pf-rec-page" data-track={trackSlug(mission.track)}>

@@ -3,8 +3,8 @@
   "counts": {
     "raw-colour": 61,
     "font-family": 0,
-    "shadow-radius": 11,
-    "breakpoint": 13,
+    "shadow-radius": 10,
+    "breakpoint": 12,
     "z-index": 5,
     "ambient-motion": 4,
     "status-colour": 1,

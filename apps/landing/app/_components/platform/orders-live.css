@@ -142,8 +142,9 @@
 }
 /* A narrow sheet (a small phone, or larger text): three columns leave the item's name a few letters wide, so each line stacks. The
    name takes the full width, and the quantity and the price sit under it. The query is in em, so it follows the reading size. The
-   header row stays for screen readers, and the table keeps its cells, so each value is still read with its column. */
-@container ol-items (max-width: 19em) {
+   header row stays for screen readers, and the table keeps its cells, so each value is still read with its column. The section has no
+   padding of its own since the redesign, so the line is 20em: a 320 px phone at the 15 px body size still stacks. */
+@container ol-items (max-width: 20em) {
   .pf .ol-lines thead {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }

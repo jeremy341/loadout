@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 const Arrow = ({ flip = false }: Readonly<{ flip?: boolean }>) => (
   <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false" style={flip ? { transform: "scaleX(-1)" } : undefined}>
@@ -8,17 +8,51 @@ const Arrow = ({ flip = false }: Readonly<{ flip?: boolean }>) => (
   </svg>
 );
 
+type Edge = { start: boolean; end: boolean };
+
+// Whether the strip is at its first and last card, with two pixels of slack for fractional scrolling.
+function edgesOf(node: HTMLElement): Edge {
+  return { start: node.scrollLeft <= 2, end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 2 };
+}
+
+// A plain Left or Right arrow, with no modifier and not already handled.
+function railDirection(event: globalThis.KeyboardEvent): 1 | -1 | null {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+  if (event.key === "ArrowRight") return 1;
+  return event.key === "ArrowLeft" ? -1 : null;
+}
+
+const KEY_OWNERS = "input, textarea, select, [contenteditable], [role=tablist], dialog, [role=grid]";
+
+// The strip takes the key only when it shows, can scroll, and the key was not pressed where it already means something.
+function stripTakesKey(node: HTMLElement | null, target: EventTarget | null): node is HTMLElement {
+  if (!node?.offsetParent || node.scrollWidth <= node.clientWidth) return false;
+  return !(target as Element | null)?.closest?.(KEY_OWNERS);
+}
+
+// The arrow keys work from anywhere on the page, except where they already mean something: a field, a tab row or a dialog.
+function useArrowKeys(strip: RefObject<HTMLUListElement | null>, move: (direction: 1 | -1) => void) {
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const direction = railDirection(event);
+      if (direction === null || !stripTakesKey(strip.current, event.target)) return;
+      event.preventDefault();
+      move(direction);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [move, strip]);
+}
+
 // The journal cards in one row, left to right. Scrolling is native (scroll snap); the two buttons and the Left and Right arrow
 // keys move it by one card, and a button is off at its end. The cards come in as children from the server.
 export function JournalRail({ head, children }: Readonly<{ head: ReactNode; children: ReactNode }>) {
   const stripId = useId();
   const strip = useRef<HTMLUListElement>(null);
-  const [edge, setEdge] = useState({ start: true, end: true });
+  const [edge, setEdge] = useState<Edge>({ start: true, end: true });
 
   const measure = useCallback(() => {
-    const node = strip.current;
-    if (!node) return;
-    setEdge({ start: node.scrollLeft <= 2, end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 2 });
+    if (strip.current) setEdge(edgesOf(strip.current));
   }, []);
 
   useEffect(() => {
@@ -37,20 +71,7 @@ export function JournalRail({ head, children }: Readonly<{ head: ReactNode; chil
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     node.scrollBy({ left: (card.getBoundingClientRect().width + 16) * direction, behavior: calm ? "auto" : "smooth" });
   }, []);
-
-  useEffect(() => {
-    // The arrow keys work from anywhere on the page, except where they already mean something: a field, a tab row or a dialog.
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      const node = strip.current;
-      if (!node?.offsetParent || node.scrollWidth <= node.clientWidth || (event.target as Element).closest?.("input, textarea, select, [contenteditable], [role=tablist], dialog, [role=grid]")) return;
-      event.preventDefault();
-      move(event.key === "ArrowRight" ? 1 : -1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [move]);
+  useArrowKeys(strip, move);
 
   return (
     <>

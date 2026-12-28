@@ -27,6 +27,11 @@
 .pf .pf-wiz-kinds { min-width: 0; margin: 0; padding: 0; border: 0; }
 .pf .pf-wiz-body[data-step="track"] .pf-wiz-pane { gap: var(--pf-space-3); }
 .pf .pf-wiz-last { min-height: 1.4em; font-weight: 600; }
+/* The state column holds "Selected" and "Your last track" only on the rows that have them, so on a wide screen it keeps its width when
+   both are empty: a remembered or newly picked track then narrows no description, and no row grows. A phone keeps the room for the text. */
+@media (min-width: 640px) {
+  .pf .pf-wiz-tracks .pf-track-state { min-inline-size: 9rem; }
+}
 .pf .pf-wiz-pane > .pf-hint { margin: 0; }
 .pf .pf-wiz-server-note:empty { display: none; }
 

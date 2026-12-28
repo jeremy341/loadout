@@ -74,7 +74,7 @@ test("at 1440 the rail holds three groups of links, and Account, the bell, Ore a
 });
 
 for (const size of ["100", "150", "200"]) {
-  test(`the foot of the rail is one row: the account with Ore under the handle, the bell and the theme on one line, reading size ${size}`, async ({ page }) => {
+  test(`the foot of the rail holds the Ore line, then the account, the bell and the theme on one line, reading size ${size}`, async ({ page }) => {
     await setup(page, 1280, 800);
     await page.addInitScript((value) => localStorage.setItem("loadout-reading-size", value), size);
     await openProjects(page);
@@ -96,9 +96,10 @@ for (const size of ["100", "150", "200"]) {
     expect(account.width).toBeGreaterThanOrEqual(44);
     expect(ore.width).toBeGreaterThanOrEqual(44);
     expect(ore.height).toBeGreaterThanOrEqual(44);
-    expect(ore.y).toBeGreaterThanOrEqual(middle(account) - 1);
-    expect(ore.y + ore.height).toBeLessThanOrEqual(800);
-    expect(ore.x + ore.width).toBeLessThanOrEqual(bell.x + 0.5);
+    // The Ore line stands above the account row and lies over none of it.
+    expect(ore.y + ore.height).toBeLessThanOrEqual(account.y + 0.5);
+    expect(account.y + account.height).toBeLessThanOrEqual(800);
+    expect(account.x + account.width).toBeLessThanOrEqual(bell.x + 0.5);
     expect(await foot.locator(".pf-ore-value").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     // The plate has the same edges as the links.
     const link = await box(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects" }));

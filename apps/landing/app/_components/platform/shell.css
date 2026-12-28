@@ -133,29 +133,26 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
   .pf .lg-text { font-size: 36px; }
   .pf .pf-side-scroll { flex: 1 1 0; padding-bottom: 0; }
 
-  /* The foot is one plate on the links' edges: picture, handle over Ore, then the bell and the theme on the same centre line. The
-     account button is the whole left cell and Ore is its own link over the lower half of the text, so each keeps a 44px target. */
+  /* The foot sits on the links' edges: the Ore balance as its own line, then the account, the bell and the theme on one centre
+     line. Each is its own target and none lies over another. */
   .pf .pf-side-foot {
-    --pf-foot-line: calc(var(--pf-text-14) * 1.4);
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px 44px;
-    grid-template-rows: repeat(2, minmax(calc(var(--pf-foot-line) + var(--pf-space-3)), auto));
+    grid-auto-rows: minmax(44px, auto);
     margin-inline: var(--pf-space-2);
-    padding: var(--pf-space-2) 0 var(--pf-space-3);
+    padding: var(--pf-space-1) 0 var(--pf-space-2);
   }
-  .pf .pf-side .pf-account { position: static; grid-area: 1 / 1 / span 2 / auto; min-width: 0; }
+  .pf .pf-side .pf-ore { grid-area: 1 / 1 / auto / -1; justify-content: flex-start; gap: var(--pf-space-2); width: 100%; min-width: 0; min-height: 44px; padding: 0 var(--pf-space-3); border: 0; border-bottom: 1px solid var(--pf-rule); background: transparent; }
+  .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; }
+  .pf .pf-side .pf-ore-value { min-width: 0; overflow: hidden; font-size: var(--pf-text-16); line-height: 1.4; text-overflow: ellipsis; }
+  .pf .pf-side .pf-ore-value::after { content: " Ore"; color: var(--pf-mut); font-size: var(--pf-text-14); font-weight: 400; }
+  .pf .pf-side a.pf-ore:hover { background: var(--pf-ln); }
+  .pf .pf-side .pf-account { position: static; grid-area: 2 / 1; min-width: 0; }
   .pf .pf-side .pf-account-button { justify-content: flex-start; gap: var(--pf-space-2); width: 100%; height: 100%; min-width: 0; padding: 0 0 0 var(--pf-space-3); border: 0; background: transparent; }
   .pf .pf-side .pf-account-button[data-current="true"] { border: 0; background: var(--pf-fg); }
   .pf .pf-side .pf-account-button:not([data-current="true"]):hover { background: var(--pf-ln); color: var(--pf-fg); }
-  .pf .pf-account-name { align-self: flex-start; min-width: 0; margin-top: var(--pf-space-3); overflow: hidden; font: 500 var(--pf-text-14)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
-  /* The start margin is the account button's padding, picture and gap, so the gem stands under the handle. The target runs on into the
-     foot's own padding (the negative margin), which leaves the row's height alone. */
-  .pf .pf-side .pf-ore { grid-area: 2 / 1; align-items: flex-start; align-self: stretch; justify-self: start; gap: 6px; min-width: 44px; max-width: calc(100% - 52px); min-height: 44px; margin: 0 0 calc(-1 * var(--pf-space-3)) 52px; padding: 0; }
-  .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; margin-top: calc((var(--pf-foot-line) - 16px) / 2); }
-  .pf .pf-side .pf-ore-value { overflow: hidden; font-size: var(--pf-text-14); line-height: 1.4; text-overflow: ellipsis; }
-  .pf .pf-side .pf-account:has(> .pf-account-button[data-current="true"]) + .pf-ore .pf-ore-value { color: var(--pf-paper); }
-  .pf .pf-side a.pf-ore:hover .pf-ore-value { text-decoration: underline; text-underline-offset: 3px; }
-  .pf .pf-side :is(.pf-bell, .pf-bell[aria-current="page"], .pf-side-theme) { grid-row: 1 / span 2; align-self: center; justify-content: center; width: 44px; padding: 0; border: 0; }
+  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 var(--pf-text-14)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
+  .pf .pf-side :is(.pf-bell, .pf-bell[aria-current="page"], .pf-side-theme) { grid-row: 2; align-self: center; justify-content: center; width: 44px; padding: 0; border: 0; }
   .pf .pf-side :is(.pf-bell:not([aria-current="page"]), .pf-side-theme):hover { background: var(--pf-ln); color: var(--pf-fg); }
   /* One picture for the theme here, the one that is on. The sheet keeps both, with the words. */
   .pf .pf-side .pf-side-theme :is(.pf-theme-label, .mo) { display: none; }

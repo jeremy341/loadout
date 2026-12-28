@@ -126,8 +126,8 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
           <PlatformAccountLinks links={accountLinks} onNavigate={() => close(false)} />
         </div>
         <div className="pf-side-foot">
-          <PlatformAccountMenu handle={handle} avatar={avatar} />
           <OreLink ore={ore} title={oreTitle} />
+          <PlatformAccountMenu handle={handle} avatar={avatar} />
           <PlatformBell unread={unread} />
           <PlatformThemeToggle className="pf-side-theme" showLabel />
         </div>

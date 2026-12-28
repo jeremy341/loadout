@@ -80,6 +80,7 @@ export function JournalRail({ head, children }: Readonly<{ head: ReactNode; chil
     <>
       <div className="pf-jc-head">
         {head}
+        <span className="pf-jc-hatch" aria-hidden="true" />
         <div className="pf-jc-arrows">
           <button type="button" className="pf-jc-arrow" aria-label="Newer entries" aria-controls={stripId} aria-keyshortcuts="ArrowLeft" disabled={edge.start} onClick={() => move(-1)}>
             <Arrow />

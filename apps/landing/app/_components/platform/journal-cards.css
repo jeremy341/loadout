@@ -1,7 +1,12 @@
 /* The journal as cards in a row (JournalRail, JournalCard; .ulpi/design/platform-layout-home-project-shop.md). Newest first on the
    left, after the "Log a session" slot. A card is a plate that opens its entry. Scrolling is native, with snap points. */
 .pf .pf-jc-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-4); min-height: var(--pf-control); }
-.pf .pf-jc-head .pf-z-heading { margin: 0; font-size: var(--pf-text-22); }
+.pf .pf-jc-head .pf-z-heading { margin: 0; color: var(--pf-fg); font-size: var(--pf-text-22); }
+.pf .pf-journal-total { margin: 0; color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-mono); }
+/* The hatched rule of the Projects list, between the heading and the arrows. */
+.pf .pf-jc-hatch { flex: 1 1 24px; height: 14px; background: repeating-linear-gradient(135deg, var(--pf-rule) 0 1px, transparent 1px 6px); }
+html[data-hide-markings="true"] .pf .pf-jc-hatch { background: none; }
+@media (max-width: 639px) { .pf .pf-jc-hatch { display: none; } }
 .pf .pf-jc-arrows { display: flex; gap: var(--pf-space-2); margin-inline-start: auto; }
 /* A row that fits has nowhere to go. The space stays, so nothing jumps once the row is measured. */
 .pf .pf-jc-arrows:not(:has(button:enabled)) { visibility: hidden; }

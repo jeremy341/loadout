@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { SubmissionStamp } from "@/components/effects/stamp/SubmissionStamp";
 import { Button } from "@/components/ui/Button";
-import { Panel } from "@/components/ui/Panel";
+import { Callout } from "@/components/ui/Callout";
+import { PageHeader } from "@/components/ui/PageHeader";
 import type { JournalRow } from "@/lib/platform/journal-data";
 import type { MediaPhoto } from "@/lib/platform/media-data";
 import { normalizeStatus } from "@/lib/platform/profile";
@@ -14,7 +15,6 @@ import { ProjectLoadout } from "./ProjectLoadout";
 import { ProjectTabs, type ProjectTabItem } from "./ProjectTabs";
 import "./project-page.css";
 import "./project-stasis.css";
-import "./page-tops.css";
 import "./project-show.css";
 
 export type ProjectShowProps = Readonly<{
@@ -37,8 +37,9 @@ export type ProjectShowProps = Readonly<{
   justCreated?: boolean;
 }>;
 
-// The owner's project page as plain props (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, what it
-// carries as a row of slots (ProjectLoadout), then the journal. The page checks access and loads the data; this only draws it.
+// The owner's project page as plain props (.ulpi/design/platform-layout-home-project-shop.md): the page header with its actions, the
+// cover beside the hours and what the project carries (ProjectLoadout), then the journal. The page checks access and loads the data;
+// this only draws it.
 export function ProjectShow({ project, cover, hours, ship, open, entries, photos, equipped, slotsClosed, collaborators, tab, panels, justCreated = false }: ProjectShowProps) {
   const base = `/dashboard/projects/${project.id}`;
   const status = normalizeStatus(project.status);
@@ -62,35 +63,13 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
   ];
 
   return (
-    <div className="pf-column pf-wb">
-      {justCreated ? (
-        <Panel title="Project created" tone="success" className="pf-op-created">
-          <p role="status">Project created. Write your first journal entry when you start work.</p>
-        </Panel>
-      ) : null}
-
-      {project.rejectedAt ? (
-        <Panel title="Rejected" tone="error" className="pf-op-created">
-          <p>{project.rejectReason ?? "A reviewer rejected this project."}</p>
-          <p>{open ? "You can fix it and ship it again." : "You can fix your code or demo and ship it again from the Ship tab. The journal and project details stay locked."}</p>
-        </Panel>
-      ) : null}
-
-      <div className="pf-show" data-track={track}>
-        <div className="pf-wb-cover pf-paper">
-          <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
-            <ProjectCover status={project.status} track={project.track} hours={{ approved: hours.approved, pending: 0 }} large depth={false} badges={false} cover={cover} title={project.title} />
-          </div>
-        </div>
-
-        <header className="pf-wb-head">
-          <Link className="pf-show-back" href="/dashboard/projects">← Projects</Link>
-          <h1 className="pf-z-title pf-op-title" data-long={project.title.length > 40 ? "true" : undefined}>{project.title}</h1>
-          <section aria-labelledby="pf-op-desc-title">
-            <h2 id="pf-op-desc-title" className="pf-sr">Description</h2>
-            <p className={project.description ? "pf-op-desc" : "pf-op-desc pf-op-muted"}>{project.description ?? "No description yet."}</p>
-          </section>
-          <p className="pf-op-meta">
+    <div className="pf-column pf-wb pf-show" data-track={track}>
+      <Link className="pf-show-back" href="/dashboard/projects">← Projects</Link>
+      <PageHeader
+        className="pf-show-head"
+        title={project.title}
+        lead={
+          <span className="pf-op-meta">
             {project.track ? (
               <Link className="pf-column-tag" href={`/dashboard/tracks/${track}`}>
                 <span className="pf-wb-swatch" aria-hidden="true" />
@@ -101,26 +80,59 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
             )}
             <span aria-hidden="true">·</span>
             <span className="pf-column-pill" data-status={status}>{statusLabel}</span>
-            <span aria-hidden="true">·</span>
-            {/* One total: tracked Hackatime time plus what the journal adds on top of it. */}
-            <span data-testid="project-hours">{Math.round(hours.logged * 100) / 100} H logged{hours.sample ? " (sample data)" : ""}</span>
-            <span aria-hidden="true">·</span>
-            <span>{hours.approved} H approved</span>
-          </p>
+          </span>
+        }
+        action={
           <div className="pf-show-actions" id="ship">
             {open ? <Button variant={ship.next ? undefined : "primary"} href={`${base}/journal/new`}>New journal entry</Button> : null}
             <Button variant={ship.next ? "primary" : undefined} href={`${base}/ship`}>{ship.label}</Button>
             <Button href={projectTabHref(base, "settings")}>Edit</Button>
             {ship.stamp ? <SubmissionStamp arrivalProjectId={project.id} /> : null}
           </div>
-        </header>
+        }
+      />
 
-        <ProjectLoadout base={base} repoUrl={project.repoUrl} demoUrl={project.demoUrl} equipped={equipped} slotsClosed={slotsClosed} collaborators={collaborators} hardware={hardware} open={open} />
+      {justCreated ? (
+        <Callout tone="success" className="pf-show-note">
+          <p role="status">Project created. Write your first journal entry when you start work.</p>
+        </Callout>
+      ) : null}
 
-        <div className="pf-show-main">
-          <ProjectTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" />
+      {project.rejectedAt ? (
+        <Callout tone="error" title="Rejected" className="pf-show-note">
+          <p>{project.rejectReason ?? "A reviewer rejected this project."}</p>
+          <p>{open ? "You can fix it and ship it again." : "You can fix your code or demo and ship it again from the Ship page. The journal and project details stay locked."}</p>
+        </Callout>
+      ) : null}
+
+      <div className="pf-show-top">
+        <div className="pf-wb-cover pf-paper">
+          <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
+            <ProjectCover status={project.status} track={project.track} hours={{ approved: hours.approved, pending: 0 }} large depth={false} badges={false} cover={cover} title={project.title} />
+          </div>
+        </div>
+
+        <div className="pf-show-side">
+          <section aria-labelledby="pf-op-desc-title">
+            <h2 id="pf-op-desc-title" className="pf-sr">Description</h2>
+            <p className={project.description ? "pf-op-desc" : "pf-op-desc pf-op-muted"}>{project.description ?? "No description yet."}</p>
+          </section>
+          <dl className="pf-show-facts pf-plate" aria-label="Hours">
+            <div>
+              <dt>Logged{hours.sample ? " (sample data)" : ""}</dt>
+              {/* One total: tracked Hackatime time plus what the journal adds on top of it. */}
+              <dd className="pf-z-figure" data-size="md" data-testid="project-hours">{Math.round(hours.logged * 100) / 100} H</dd>
+            </div>
+            <div>
+              <dt>Approved</dt>
+              <dd className="pf-z-figure" data-size="md">{hours.approved} H</dd>
+            </div>
+          </dl>
+          <ProjectLoadout base={base} repoUrl={project.repoUrl} demoUrl={project.demoUrl} equipped={equipped} slotsClosed={slotsClosed} collaborators={collaborators} hardware={hardware} open={open} />
         </div>
       </div>
+
+      <ProjectTabs<ProjectTabKey> items={items} initial={tab} base={base} defaultKey="journal" label="Project sections" idPrefix="pf-project" />
     </div>
   );
 }

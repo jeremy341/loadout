@@ -1,18 +1,38 @@
-/* The owner project page (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, its loadout as slots under it,
-   then the tabs with the journal as cards. Only the cover is a sheet of paper; an entry is a plate that opens. */
-.pf .pf-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); min-width: 0; }
-.pf .pf-show > * { min-width: 0; }
-@media (min-width: 900px) {
-  .pf .pf-show { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; }
-  .pf .pf-show-row, .pf .pf-show-main { grid-column: 1 / -1; }
+/* The owner project page (.ulpi/design/platform-plates.md): the header with its actions, the cover beside the hours and the loadout,
+   then the journal as cards. Only the cover is a sheet of paper; the hours are a plate and an entry is a plate that opens. */
+.pf .pf-show { gap: var(--pf-space-5); }
+.pf .pf-show-back { display: inline-flex; align-items: center; align-self: start; justify-self: start; min-height: var(--pf-control); margin-block: calc(-1 * var(--pf-space-3)); color: var(--pf-link); font-size: var(--pf-text-14); text-decoration: none; }
+.pf .pf-show-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pf .pf-column > .pf-head { min-width: 0; margin: 0; }
+.pf .pf-show-head .ui-page-header-action { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.pf .pf-show-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); scroll-margin-top: var(--pf-space-8); }
+.pf .pf-show-note.ui-callout { margin: 0; }
+.pf .pf-show-note p { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .pf .pf-show-head .ui-page-header-action { flex: 1 1 100%; }
+  .pf .pf-show-actions > .ui-btn { flex: 1 1 auto; }
+  .pf .pf-show-actions > .ui-btn[data-variant="primary"] { flex: 1 1 100%; }
 }
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-show { grid-template-columns: minmax(0, 1fr); }
-.pf .pf-show .pf-op-title { font-size: clamp(var(--pf-text-28), 5vw, 72px); line-height: 1.05; overflow-wrap: anywhere; }
-.pf .pf-show-back { display: inline-flex; align-items: center; justify-self: start; min-height: var(--pf-control); margin-block: -10px; color: var(--pf-link); font-size: var(--pf-text-14); }
-.pf .pf-show-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-3); margin-top: var(--pf-space-3); scroll-margin-top: var(--pf-space-8); }
 
-/* ---- The loadout under the cover: a name over its slots, each group as wide as what it holds (ProjectLoadout.tsx) ---- */
-.pf .pf-show-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pf-space-5) var(--pf-space-7); margin: 0; padding: 0; list-style: none; }
+/* The cover beside what the project says, its hours and what it carries. */
+.pf .pf-show-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-show-top > * { min-width: 0; }
+.pf .pf-show-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-5); }
+.pf .pf-show-side p { margin: 0; }
+@media (min-width: 1024px) {
+  .pf .pf-show-top { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--pf-space-6); }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-show-top { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Figures side by side on one plate. The gaps show the plate's rule colour, so the cells stay parted however they wrap. */
+.pf .pf-show-facts { display: flex; flex-wrap: wrap; gap: var(--pf-bw-1); margin: 0; }
+.pf .pf-show-facts.pf-plate { background: var(--pf-rule); }
+.pf .pf-show-facts > div { display: flex; flex: 1 1 8em; flex-direction: column; gap: var(--pf-space-1); min-width: 0; padding: var(--pf-space-3) var(--pf-space-4); background: var(--pf-paper); }
+.pf .pf-show-facts dt { color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; overflow-wrap: anywhere; }
+.pf .pf-show-facts dd { margin: 0; }
+
+/* ---- The loadout: a name over its slots, each group as wide as what it holds (ProjectLoadout.tsx) ---- */
+.pf .pf-show-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pf-space-4) var(--pf-space-6); margin: 0; padding: 0; list-style: none; }
 .pf .pf-show-row > li { min-width: 0; max-width: 100%; }
 .pf .pf-lo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); margin: 0; color: var(--pf-fg); text-decoration: none; }
 .pf .pf-lo-head { max-width: 40ch; color: var(--pf-mut); font: 500 var(--pf-text-14)/1.4 var(--pf-font-ui); overflow-wrap: anywhere; }
@@ -32,18 +52,13 @@ html:not([data-display-theme="light"]) .pf .pf-lo .pf-px { filter: hue-rotate(17
 }
 
 /* ---- Tabs: the journal is the page, so its tab row only shows for Toolbelt, Settings and Hardware, or to the keyboard ---- */
-.pf .pf-show-main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .pf .pf-show .pf-op-tabs:has([role="tab"][id$="-journal"][aria-selected="true"]) .pf-op-tabs-head:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-/* ---- One journal entry on its own page: a reading column ---- */
-.pf .pf-entry-page { max-width: var(--pf-narrow, 760px); }
-.pf .pf-entry-page > .pf-back { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- Edit: its own page. Each part is a name, its controls and a rule, with no paper ---- */
 .pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 960px; }
-.pf .pf-edit-page > header { display: grid; justify-items: start; gap: var(--pf-space-2); padding-bottom: var(--pf-space-6); }
-.pf .pf-edit-page .pf-op-title { margin: 0; }
-.pf .pf-edit-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding-block: var(--pf-space-8); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-edit-page.pf-column { gap: 0; }
+.pf .pf-edit-page > .pf-head { padding-block: var(--pf-space-4) var(--pf-space-6); }
+.pf .pf-edit-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding-block: var(--pf-space-6); border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-edit-part h2 { margin: 0 0 var(--pf-space-2); color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
 .pf .pf-edit-part[data-tone="error"] h2 { color: var(--pf-err); }
 .pf .pf-edit-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); min-width: 0; }

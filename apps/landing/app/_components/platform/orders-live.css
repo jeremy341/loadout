@@ -52,18 +52,20 @@
 
 /* Wishlist: the picture beside the name, then the price and Remove. */
 .pf .ol-saved { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); }
-.pf .ol-saved > .ex-closed { margin: 0; }
 .pf .ex-wish-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: var(--pf-space-3) var(--pf-space-4); padding: var(--pf-space-4); }
 .pf .ex-main { display: grid; justify-items: start; gap: var(--pf-space-1); min-width: 0; }
 .pf .ex-main .ex-label { font-size: var(--pf-text-12); }
-/* The name is the way to the item, so it takes a full-height target. */
+/* The name is written as on the item's Shop card: the display face makes GB look like 00. It is the way to the item, so it takes a
+   full-height target. */
+html body .pf.pf .ex-wish h3.ex-name { font: 600 var(--pf-text-18)/1.3 var(--pf-font-mono); }
 .pf .ex-wish .ex-name a { display: inline-flex; align-items: center; min-height: var(--pf-control); }
 .pf .ex-wish-price { grid-column: 2; display: grid; gap: var(--pf-space-1); margin: 0; }
 .pf .ex-wish-price .pf-shop-chip .pf-shop-amount { color: var(--pf-paper-title); font-size: var(--pf-text-22); font-weight: 700; }
 .pf .ex-wish-price .ex-label { font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .ex-wish-action { grid-column: 2; }
 .pf .ex-wish-action form { display: contents; }
-.pf .ex-wish-lock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); margin: var(--pf-space-2) 0 0; font-size: var(--pf-text-14); }
+.pf .ex-wish-lock { margin: var(--pf-space-1) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.8; }
+.pf .ex-wish-lock .ui-status { margin-inline-end: var(--pf-space-2); }
 @container ol-list (min-width: 48em) {
   .pf .ex-wish-row { grid-template-columns: 72px minmax(0, 1fr) 12em auto; align-items: center; column-gap: var(--pf-space-5); padding-inline: var(--pf-space-5); }
   .pf .ex-wish-row > :is(.ex-wish-price, .ex-wish-action) { grid-column: auto; }
@@ -98,9 +100,11 @@
 .pf .ol-lines { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .pf .ol-lines thead th { padding: 0 0 var(--pf-space-2); color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-ui); text-align: start; }
 .pf .ol-lines :is(tbody th, td) { padding: var(--pf-space-3) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); vertical-align: middle; }
+.pf .ol-lines tbody tr:last-child > * { padding-bottom: 0; }
 .pf .ol-lines tbody th { text-align: start; font: 400 var(--pf-text-16)/1.4 var(--pf-font-ui); }
 .pf .ol-line-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3) var(--pf-space-4); }
-.pf .ol-line-item a { display: inline-flex; align-items: center; min-width: 0; min-height: var(--pf-control); color: var(--pf-link); overflow-wrap: anywhere; }
+/* The name stays beside its photo, on two lines if it must, while it has the room of a long word. */
+.pf .ol-line-item a { display: inline-flex; flex: 1 1 8em; align-items: center; min-width: 0; min-height: var(--pf-control); color: var(--pf-link); overflow-wrap: anywhere; }
 .pf .ol-lines .ol-right { padding-inline-start: var(--pf-space-4); text-align: right; white-space: nowrap; font-family: var(--pf-font-mono); }
 /* A narrow plate (a phone, or larger text): three columns leave the item's name a few letters wide, so each line stacks. The name
    takes the full width, and the quantity and the price sit under it. The query is in em, so it follows the reading size. The header

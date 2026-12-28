@@ -55,10 +55,10 @@ function WishlistTabBody({ wishlist, removeSaved }: Readonly<Pick<Props, "wishli
   return (
     <section className="ol-saved" aria-labelledby="wishlist-heading">
       <h2 id="wishlist-heading" className="pf-sr">Your wishlist</h2>
-      <PageNote label="Provisional">Wishlist prices use the draft catalog. Prices, level gates, availability, stock, and fulfilment are not confirmed.</PageNote>
-      <p className="ex-closed" id="wishlist-note">
-        {removeSaved ? "Save items from their Shop page." : ORDERS_CLOSED_SENTENCE} A wishlist does not reserve stock or lock a price.
-      </p>
+      <PageNote label="Provisional">
+        Wishlist prices use the draft catalog. Prices, level gates, availability, stock, and fulfilment are not confirmed.{" "}
+        <span id="wishlist-note">{removeSaved ? "Save items from their Shop page." : ORDERS_CLOSED_SENTENCE} A wishlist does not reserve stock or lock a price.</span>
+      </PageNote>
       {wishlist.length === 0 ? (
         <EmptyState className="pf-rec-empty" action={shopLink}>Nothing saved yet.</EmptyState>
       ) : (
@@ -77,7 +77,7 @@ export function OrdersView({ tab, orders, wishlist, approved, find, sample = fal
   const counts = { orders: orders.length, wishlist: wishlist.length };
   return (
     <>
-      <PageHeader title="Orders" lead="What you have ordered from the Shop, and the items you are saving." />
+      <PageHeader title="Orders" lead="Your Shop orders, and the items you are saving." />
       <div className="pf-rows">
         <Tabs
           className="pf-section-tabs"

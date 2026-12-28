@@ -1,14 +1,14 @@
 import { GoalBar } from "@/app/_components/platform/community/GoalBar";
 import { utcDay } from "@/app/_components/platform/community/dates";
 import type { GoalRow } from "@/lib/platform/community-data";
-import { GOAL_METRIC_LABELS } from "@/lib/platform/community-goals";
+import { GOAL_METRIC_LABELS } from "@/lib/platform/community";
 
 // The community goals, as they were on the old Goals page: closed goals keep their place with the day they were met, an open goal
 // shows its end day when one is set, and each bar is written out in figures. Reward levels are listed under the bar; their
 // values are provisional until confirmed.
 export function SharedGoals({ goals }: Readonly<{ goals: readonly GoalRow[] }>) {
   return (
-    <section id="goals" className="cm-era-goals" aria-labelledby="cm-goals-title">
+    <section id="goals" className="cm-era-goals cm-plate pf-plate" aria-labelledby="cm-goals-title">
       <h2 id="cm-goals-title" className="pf-z-heading">Shared goals</h2>
       <p className="cm-era-goals-lead pf-z-note">A goal counts the whole community&apos;s work. It does not rank anyone.</p>
 

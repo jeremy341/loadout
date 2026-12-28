@@ -326,6 +326,11 @@ export type CommunityGoalView = {
   closedAt: Date | null;
 };
 
+// What a goal's current figure counts. The counting itself reads the database (community-goals.ts).
+export const GOAL_METRICS = ["manual", "ships", "approved_hours"] as const;
+export type GoalMetric = (typeof GOAL_METRICS)[number];
+export const GOAL_METRIC_LABELS: Record<GoalMetric, string> = { manual: "Manual count", ships: "Ships", approved_hours: "Approved hours" };
+
 // Whole percent, rounded down so a goal never reads 100% before it is met. Clamped to 0..100; a target of zero or less is 0.
 export function goalPercent(value: number, target: number): number {
   if (!(target > 0) || !(value > 0)) return 0;

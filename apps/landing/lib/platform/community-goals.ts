@@ -5,12 +5,10 @@
 //     now, so an unship or a downward correction takes them out again.
 // Both leave out archived, rejected and banned projects and banned builders, and keep to the goal's track when it has one.
 // The window runs from the start day (else the day the goal was created) through the end of the closing or end day.
+import { GOAL_METRICS, type GoalMetric } from "./community";
 import { db } from "./db";
 import { LIVE_PROJECT } from "./project-shelf";
 
-export const GOAL_METRICS = ["manual", "ships", "approved_hours"] as const;
-export type GoalMetric = (typeof GOAL_METRICS)[number];
-export const GOAL_METRIC_LABELS: Record<GoalMetric, string> = { manual: "Manual count", ships: "Ships", approved_hours: "Approved hours" };
 export const goalMetric = (value: string): GoalMetric => GOAL_METRICS.find((metric) => metric === value) ?? "manual";
 
 export const GOAL_REWARD_MAX = 140;

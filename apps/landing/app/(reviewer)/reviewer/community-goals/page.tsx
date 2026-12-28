@@ -1,7 +1,7 @@
 import { eraPreviewFor, eraProgress, type EraSummary } from "@/lib/platform/community";
 import { listGoals, type GoalRow } from "@/lib/platform/community-data";
-import { goalPercent } from "@/lib/platform/community";
-import { GOAL_LEVELS_MAX, GOAL_METRICS, GOAL_METRIC_LABELS, GOAL_REWARD_MAX } from "@/lib/platform/community-goals";
+import { GOAL_METRICS, GOAL_METRIC_LABELS, goalPercent } from "@/lib/platform/community";
+import { GOAL_LEVELS_MAX, GOAL_REWARD_MAX } from "@/lib/platform/community-goals";
 import { TRACKS } from "@/lib/platform/progress";
 import { readCurrentEraPoints } from "@/lib/platform/era-points-data";
 import { requirePage } from "@/reviewer-dash/lib/guard";

@@ -8,7 +8,8 @@
 // stoppedAt and leaves endsAt alone, and created_by is the creator's Person id.
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
-import { checkGoalLevel, GOAL_LEVELS_MAX, GOAL_METRICS, type GoalMetric } from "./community-goals";
+import { GOAL_METRICS, type GoalMetric } from "./community";
+import { checkGoalLevel, GOAL_LEVELS_MAX } from "./community-goals";
 import { TRACKS } from "./progress";
 import { db } from "./db";
 import { formDecided, formKept } from "./notices";

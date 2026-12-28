@@ -155,7 +155,8 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .home .zsh
   html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .home .ztrack:hover .zh3 { text-decoration-color: var(--tk, currentColor); }
 }
 .home .ztrack p { padding-right: 8px; color: var(--fg); }
-.home .ztrack-eg { color: var(--mut); font-family: var(--font-pixel), monospace; }
+.home .ztrack-makes { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.home .ztrack-makes li { padding: 2px 7px; border: 1px solid var(--mut); font-size: calc(12px * var(--reading-scale, 1)); line-height: 1.5; }
 .home .ztrack[data-track="tools"] { --tk: var(--tk-tools); }
 .home .ztrack[data-track="systems"] { --tk: var(--tk-systems); }
 .home .ztrack[data-track="compute"] { --tk: var(--tk-compute); }

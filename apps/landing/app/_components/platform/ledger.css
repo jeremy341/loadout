@@ -1,103 +1,102 @@
-/* The Ore link in the rail and the phone top bar (the shell imports this file for it) and the Ledger page: a balance tally and a roll of dated
-   entries. Tokens only, square, nothing moves. */
+/* The Ore link in the rail and the phone top bar (the shell imports this file for it) and the Ledger page: the balance and the dated
+   entries (brief .ulpi/design/orders-money-plates.md). The balance is the one torn sheet; each month of entries is a plate. Tokens only,
+   nothing moves. */
 
 /* ---- The chip as a link: same look as before, no link colour or underline ---- */
 .pf a.pf-ore { color: var(--pf-fg); text-decoration: none; }
 .pf a.pf-ore:hover .pf-ore-value { color: var(--pf-link); }
 
-/* ---- Balance: the spendable figure, the two totals as receipt lines, and the pending claim stub ---- */
-.pf .pf-ledger-balance { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-5) var(--pf-space-6); margin: 0 0 var(--pf-space-5); padding: var(--pf-space-5); }
+/* ---- Balance: what can be spent, then earned, spent and pending beside it ---- */
+.pf .pf-ledger-balance { container: pf-ledger-balance / inline-size; margin: 0 0 var(--pf-space-6); padding: var(--pf-space-5); font-size: var(--pf-text-body); }
 .pf .pf-ledger-balance :is(p, dl, dd) { margin: 0; }
-.pf .pf-ledger-spend { display: flex; flex: 1 1 min(100%, 260px); flex-wrap: wrap; align-items: center; gap: var(--pf-space-3) var(--pf-space-4); min-width: 0; }
-.pf .pf-ledger-spend .pf-ledger-gem { width: 64px; height: 64px; flex: 0 0 auto; }
-.pf .pf-ledger-spend-text { display: flex; flex-direction: column-reverse; gap: var(--pf-space-1); min-width: 0; }
+.pf .pf-ledger-tally { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--pf-space-4) var(--pf-space-6); }
+.pf .pf-ledger-spend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3) var(--pf-space-4); min-width: 0; }
+.pf .pf-ledger-spend > div { display: grid; gap: var(--pf-space-1); min-width: 0; }
+.pf .pf-ledger-spend .pf-ledger-gem { width: 64px; height: 64px; flex: none; }
 .pf .pf-ledger-hero { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-
-.pf .pf-ledger-totals { display: grid; flex: 3 1 min(100%, 520px); grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2) var(--pf-space-6); min-width: 0; }
-.pf .pf-ledger-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-2); min-width: 0; }
-.pf .pf-ledger-line dt { display: flex; flex: 1 1 auto; align-items: baseline; gap: var(--pf-space-2); color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-ledger-line dt::after { content: ""; flex: 1 1 var(--pf-space-4); border-bottom: var(--pf-bw-2) dotted var(--pf-mut); }
-.pf .pf-ledger-line dd { display: flex; gap: var(--pf-space-2); margin-left: auto; font: 600 var(--pf-text-18)/1.4 var(--pf-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-
-.pf .pf-ledger-claim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-3); min-width: 0; margin-top: var(--pf-space-2); padding: var(--pf-space-3); border: var(--pf-bw-2) dashed var(--pf-warn); }
-.pf .pf-ledger-claim dt { display: flex; align-items: center; gap: var(--pf-space-2); color: var(--pf-warn); font-weight: 600; }
-.pf .pf-ledger-claim .pf-ledger-claim-amount { font: 600 var(--pf-text-22)/1.2 var(--pf-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.pf .pf-ledger-claim .pf-ledger-pending-note { flex-basis: 100%; line-height: 1.55; }
-
-@media (min-width: 700px) {
-  .pf .pf-ledger-totals { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "earned claim" "spent claim"; }
-  .pf .pf-ledger-line[data-line="earned"] { grid-area: earned; align-self: end; }
-  .pf .pf-ledger-line[data-line="spent"] { grid-area: spent; align-self: start; }
-  .pf .pf-ledger-claim { grid-area: claim; margin: 0; }
+.pf .pf-ledger-totals { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; min-width: 0; }
+.pf .pf-ledger-totals > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-4); min-width: 0; padding: var(--pf-space-3) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-ledger-totals > div:last-child { padding-bottom: 0; }
+.pf .pf-ledger-totals dt { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-ledger-totals dd { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); font: 600 var(--pf-text-22)/1.3 var(--pf-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pf .pf-ledger-totals [data-line="pending"] dd:not(.pf-ledger-pending-note) { color: var(--pf-warn); }
+.pf .pf-ledger-totals .pf-ledger-pending-note { flex-basis: 100%; color: var(--pf-mut); font: 400 var(--pf-text-14)/1.5 var(--pf-font-ui); }
+/* In text widths, so enlarged figures keep the stacked form. */
+@container pf-ledger-balance (min-width: 44em) {
+  .pf .pf-ledger-totals { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+  .pf .pf-ledger-totals > div, .pf .pf-ledger-totals > div:last-child { display: grid; align-content: start; justify-content: stretch; padding: 0 var(--pf-space-4) 0 var(--pf-space-5); border-top: 0; border-inline-start: var(--pf-bw-1) solid var(--pf-rule); }
+  .pf .pf-ledger-totals > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+}
+@container pf-ledger-balance (min-width: 60em) {
+  .pf .pf-ledger-tally { grid-template-columns: auto minmax(0, 1fr); }
+  .pf .pf-ledger-totals > div:first-child { padding-inline-start: var(--pf-space-5); border-inline-start: var(--pf-bw-1) solid var(--pf-rule); }
 }
 
-/* ---- Entries: the roll. Torn off by month, then by day ---- */
-.pf .pf-ledger-entries { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+/* ---- Entries: a plate for each month, a ruled group for each day ---- */
 .pf .pf-ledger-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3) var(--pf-space-5); margin: 0 0 var(--pf-space-4); }
-.pf .pf-ledger-bar h2 { margin: 0; }
+.pf .pf-ledger-bar h2 { margin: 0; color: var(--pf-fg); }
 .pf .pf-ledger-filter { display: flex; align-items: center; gap: var(--pf-space-3); margin: 0; }
 .pf .pf-ledger-filter .ui-paper-select .ui-paper-select-input { min-width: 200px; }
-.pf .pf-ledger-note { margin: 0 0 var(--pf-space-3); }
+.pf .pf-ledger-note { margin: 0 0 var(--pf-space-3); color: var(--pf-mut); font-size: var(--pf-text-14); }
 
-.pf .pf-ledger-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); container-type: inline-size; }
-.pf .pf-ledger-month { display: flex; align-items: center; gap: var(--pf-space-3); margin: var(--pf-space-3) 0 0; color: var(--pf-paper-title); font: 700 var(--pf-text-16)/1.4 var(--pf-font-display); }
+.pf .pf-ledger-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); container: pf-ledger-list / inline-size; font-size: var(--pf-text-body); }
+.pf .pf-ledger-month { display: flex; align-items: center; gap: var(--pf-space-4); margin: var(--pf-space-4) 0 0; color: var(--pf-mut); font: 600 var(--pf-text-14)/1.4 var(--pf-font-display); }
 .pf .pf-ledger-month:first-child { margin-top: 0; }
-.pf .pf-ledger-month::before, .pf .pf-ledger-month::after { content: ""; flex: 0 0 var(--pf-space-4); border-top: var(--pf-bw-2) dashed var(--pf-mut); }
-.pf .pf-ledger-month::after { flex: 1 1 var(--pf-space-4); }
-.pf .pf-ledger-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2) var(--pf-space-4); align-items: start; }
-.pf .pf-ledger-day h3 { margin: 0; color: var(--pf-fg); font: 600 var(--pf-text-16)/1.4 var(--pf-font-display); }
-.pf .pf-ledger-day ul { display: grid; gap: var(--pf-space-2); margin: 0; padding: 0; list-style: none; }
+.pf .pf-ledger-month::after { content: ""; flex: 1; height: 14px; background: repeating-linear-gradient(135deg, var(--pf-rule) 0 1px, transparent 1px 6px); }
+html[data-hide-markings="true"] .pf .pf-ledger-month::after { background: none; }
+.pf .pf-ledger-day { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--pf-space-3) var(--pf-space-4); }
+.pf .pf-ledger-day + .pf-ledger-day { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-ledger-day h3 { margin: 0; color: var(--pf-mut); font: 600 var(--pf-text-14)/1.4 var(--pf-font-ui); }
 
-/* A confirmed row is a tinted slip; a pending one is only a dashed outline, because it is not in the balance. */
-.pf .pf-ledger-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--pf-space-2) var(--pf-space-3); padding: var(--pf-space-3); border: var(--pf-bw-2) solid transparent; background: var(--pf-paper-sunk); }
-.pf .pf-ledger-row[data-status="pending"] { border: var(--pf-bw-2) dashed var(--pf-warn); background: transparent; }
+/* Earned, spent and pending are told apart by the word, the sign and the stamp; the colour repeats it. */
+.pf .pf-ledger-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: var(--pf-space-1) var(--pf-space-3); padding: var(--pf-space-3) 0; }
+.pf .pf-ledger-row:last-child { padding-bottom: 0; }
 .pf .pf-ledger-row > .pf-ledger-stamp { grid-column: 1; grid-row: 1 / span 3; }
 .pf .pf-ledger-row > :not(.pf-ledger-stamp) { grid-column: 2; min-width: 0; margin: 0; }
 .pf .pf-ledger-what p { margin: 0; }
-.pf .pf-ledger-kind { color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-ledger-reason { max-width: 60ch; overflow-wrap: anywhere; }
-.pf .pf-ledger-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-4); color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-ledger-meta time { font-variant-numeric: tabular-nums; }
-.pf .pf-ledger-meta a { display: inline-flex; align-items: center; min-width: 0; min-height: var(--pf-control); overflow-wrap: anywhere; }
+.pf .pf-ledger-reason { overflow-wrap: anywhere; }
+.pf .pf-ledger-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-4); color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .pf-ledger-meta time { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-ledger-meta a { display: inline-flex; align-items: center; min-width: 0; min-height: var(--pf-control); color: var(--pf-link); overflow-wrap: anywhere; }
 .pf .pf-ledger-status[data-status="pending"] { color: var(--pf-warn); font-weight: 600; }
 .pf .pf-ledger-sum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--pf-space-3); }
-.pf .pf-ledger-direction { font-size: var(--pf-text-14); font-weight: 600; }
-.pf .pf-ledger-amount { font: 600 var(--pf-text-22)/1.3 var(--pf-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.pf .pf-ledger-amount[data-sign="in"], .pf .pf-ledger-row[data-sign="in"] .pf-ledger-direction { color: var(--pf-ok); }
-.pf .pf-ledger-row[data-status="pending"] :is(.pf-ledger-amount, .pf-ledger-direction) { color: var(--pf-warn); }
+.pf .pf-ledger-direction { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-ledger-amount { font: 600 var(--pf-text-18)/1.4 var(--pf-font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pf .pf-ledger-amount[data-sign="in"] { color: var(--pf-ok); }
+.pf .pf-ledger-row[data-status="pending"] .pf-ledger-amount { color: var(--pf-warn); }
 .pf .pf-ledger-after, .pf .pf-ledger-uncounted { color: var(--pf-mut); font-size: var(--pf-text-14); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-/* Room for columns: what happened, the amount, then the balance after it. */
-/* In text widths (46em is 690px at the default size), so enlarged figures get the stacked row, never "+20" over "Ore". */
-@container (min-width: 46em) {
-  .pf .pf-ledger-row { grid-template-columns: auto minmax(0, 1fr) calc(8.5rem * var(--reading-scale, 1)) calc(8.5rem * var(--reading-scale, 1)); column-gap: var(--pf-space-4); }
+/* Room for columns: what happened, the amount, then the balance after it. In text widths, so enlarged figures get the stacked row. */
+@container pf-ledger-list (min-width: 46em) {
+  .pf .pf-ledger-row { grid-template-columns: 32px minmax(0, 1fr) 9em 9em; align-items: center; column-gap: var(--pf-space-4); }
   .pf .pf-ledger-row > .pf-ledger-stamp { grid-row: 1; }
   .pf .pf-ledger-row > .pf-ledger-what { grid-column: 2; grid-row: 1; }
-  .pf .pf-ledger-row > .pf-ledger-sum { grid-column: 3; grid-row: 1; flex-direction: column; align-items: flex-end; text-align: right; }
-  .pf .pf-ledger-row > :is(.pf-ledger-after, .pf-ledger-uncounted) { display: flex; flex-direction: column; align-items: flex-end; grid-column: 4; grid-row: 1; text-align: right; }
-  .pf .pf-ledger-after span:last-child { color: var(--pf-fg); font-size: var(--pf-text-18); line-height: 1.6; }
+  .pf .pf-ledger-row > :is(.pf-ledger-sum, .pf-ledger-after, .pf-ledger-uncounted) { display: flex; flex-direction: column; align-items: flex-end; grid-row: 1; text-align: right; }
+  .pf .pf-ledger-row > .pf-ledger-sum { grid-column: 3; }
+  .pf .pf-ledger-row > :is(.pf-ledger-after, .pf-ledger-uncounted) { grid-column: 4; }
+  .pf .pf-ledger-after span:last-child { color: var(--pf-fg); font: 400 var(--pf-text-16)/1.6 var(--pf-font-mono); }
+  .pf .pf-ledger-day { padding-inline: var(--pf-space-5); }
 }
-@container (min-width: 60em) {
-  .pf .pf-ledger-day { grid-template-columns: 10rem minmax(0, 1fr); }
+@container pf-ledger-list (min-width: 60em) {
+  .pf .pf-ledger-day { grid-template-columns: 10em minmax(0, 1fr); column-gap: var(--pf-space-5); }
   .pf .pf-ledger-day h3 { padding-top: var(--pf-space-4); }
+  .pf .pf-ledger-row:last-child { padding-bottom: var(--pf-space-3); }
+  .pf .pf-ledger-day { padding-block: 0; }
 }
 
 .pf .pf-ledger-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-4); margin-top: var(--pf-space-5); }
 .pf .pf-ledger-pager .ui-btn, .pf .pf-ledger-pager-off { min-width: 112px; }
 .pf .pf-ledger-pager-pos { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); text-align: center; }
-.pf .pf-ledger-entries .pf-empty { max-width: none; border: 0; background: var(--pf-paper-sunk); }
 
 /* ---- Phones ---- */
 @media (max-width: 700px) {
   .pf .pf-ledger-filter, .pf .pf-ledger-filter .ui-paper-select { width: 100%; }
   .pf .pf-ledger-filter .ui-paper-select-box { flex: 1 1 11em; }
   .pf .pf-ledger-filter .ui-paper-select .ui-paper-select-input { width: 100%; min-width: 0; }
-  .pf .pf-ledger-balance { gap: var(--pf-space-3); padding: var(--pf-space-4) var(--pf-space-5); }
-  .pf .pf-ledger-totals { gap: var(--pf-space-1); }
 }
 @media (max-width: 360px) {
+  .pf .pf-ledger-balance { padding: var(--pf-space-4); }
   .pf .pf-ledger-pager .ui-btn, .pf .pf-ledger-pager-off { min-width: 88px; }
-  .pf .pf-ledger-balance, .pf .pf-ledger-entries { padding-inline: var(--pf-space-4); }
   /* Too narrow for a stamp column: the text takes the whole width under the stamp. */
   .pf .pf-ledger-row > .pf-ledger-stamp { grid-row: auto; }
   .pf .pf-ledger-row > :not(.pf-ledger-stamp) { grid-column: 1 / -1; }

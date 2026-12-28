@@ -118,7 +118,7 @@ html body .pf.pf .pf-shop-card h3.pf-shop-name { display: -webkit-box; margin: 0
   html body .pf.pf .pf-shop-card h3.pf-shop-name { min-height: 2.6em; -webkit-line-clamp: 2; }
 }
 /* An enlarged name is never cut. */
-html:is([data-reading-size="150"], [data-reading-size="200"]) body .pf.pf .pf-shop-card h3.pf-shop-name { display: block; overflow: visible; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) body .pf.pf .pf-shop-card h3.pf-shop-name { display: block; overflow: visible; line-height: 1.5; -webkit-line-clamp: unset; }
 
 .pf .pf-shop-tags { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
 .pf .pf-shop-tag { display: inline-flex; align-items: center; gap: var(--pf-space-2); font: 500 var(--pf-text-12) var(--pf-font-ui); }

@@ -64,7 +64,7 @@ html[data-larger-controls="true"] .pf :is(.pf-account-menu a, .pf-prof-handle, .
 .pf .pf-sp-plate-letter { font: 400 var(--pf-text-36)/1 var(--pf-font-display); color: var(--pf-fg); }
 .pf .pf-sp-who { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); justify-items: start; align-content: start; min-width: 0; }
 .pf .pf-sp-who .pf-sp-name { margin: 0; }
-.pf .pf-sp-bio { max-width: 56ch; margin: 0; color: var(--pf-mut); overflow-wrap: anywhere; }
+.pf .pf-sp-bio { max-width: 65ch; text-wrap: pretty; margin: 0; color: var(--pf-mut); overflow-wrap: anywhere; }
 .pf .pf-sp-counts { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-4); margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .pf-sp-counts span + span::before { content: "\00b7"; margin-right: var(--pf-space-4); }
 .pf .pf-sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); margin-top: var(--pf-space-2); }

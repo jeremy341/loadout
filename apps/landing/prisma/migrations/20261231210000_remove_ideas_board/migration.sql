@@ -26,4 +26,3 @@ DROP TABLE "IdeaVote";
 
 -- DropTable
 DROP TABLE "IdeaCollabApplication";
-

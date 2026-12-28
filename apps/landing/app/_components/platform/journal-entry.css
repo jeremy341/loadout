@@ -2,8 +2,10 @@
    paper. With photos the page takes the full width and the photos stand beside the text; without, it is a centred reading column. */
 .pf .pf-entry-page { max-width: 880px; }
 .pf .pf-entry-page[data-photos="true"] { max-width: var(--pf-content-max); }
-.pf .pf-entry-page > .pf-back { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.pf .pf-entry-page > .pf-crumbs > .pf-back { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .pf .pf-entry { min-width: 0; }
+/* The facts under the title are short items, not a line of reading: they stay on one line where the page has the room. */
+.pf .pf-entry .ui-page-header .pf-lead { max-width: none; }
 
 .pf article.pf-entry-sheet.pf-spp-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); padding: var(--pf-space-6); background: transparent; }
 .pf .pf-entry-sheet > p { margin: 0; }

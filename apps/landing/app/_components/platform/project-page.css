@@ -1,7 +1,7 @@
 /* The owner project page (.ulpi/design/platform-layout-home-project-shop.md): what the tabs and their contents look like. The page's
    own layout is in project-show.css. Everything shared with other pages is restyled only under .pf-wb. */
 .pf .pf-column { display: flex; flex-direction: column; gap: var(--pf-space-4); max-width: var(--pf-content-max, var(--pf-wide)); width: 100%; min-width: 0; margin-inline: auto; }
-.pf .pf-column > .pf-back { align-self: flex-start; margin: 0; }
+.pf .pf-column > .pf-crumbs { margin-bottom: calc(-1 * var(--pf-space-1)); }
 .pf .pf-column .ui-panel-title { font-family: var(--pf-font-display); overflow-wrap: anywhere; }
 .pf .pf-column .pf-z-heading { overflow-wrap: anywhere; }
 .pf .pf-column .pf-swatch { width: 12px; height: 12px; }

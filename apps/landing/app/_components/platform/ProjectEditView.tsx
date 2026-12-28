@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { ProjectCodingTime } from "@/lib/platform/hackatime/data";
 import { MAX_PINNED, normalizeStatus } from "@/lib/platform/profile";
 import type { Hours } from "@/lib/platform/progress";
+import { BackLink } from "./BackLink";
 import { CollaboratorsBlock } from "./CollaboratorsBlock";
 import { CoverUpload } from "./CoverUpload";
 import { DeleteProject } from "./DeleteProject";
@@ -38,7 +38,7 @@ export function ProjectEditView({ project, open, uploadsOn, hours, cover, coding
 
   return (
     <div className="pf-column pf-wb pf-edit-page" data-testid="project-edit">
-      <Link className="pf-show-back" href={`/dashboard/projects/${project.id}`}>← Back to {project.title}</Link>
+      <BackLink href={`/dashboard/projects/${project.id}`}>Back to {project.title}</BackLink>
       <PageHeader title="Edit project" />
       <EditSection title="Project details">
         <ProjectSettingsForm project={project} />

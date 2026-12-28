@@ -238,8 +238,8 @@ test("each part is named by its track and described by its build line", async ({
   await setup(page, 1440, 900);
   await openWizard(page);
   const tools = page.getByRole("radio", { name: "Tools", exact: true });
-  await expect(tools).toHaveAccessibleDescription(/Build a command-line tool that removes a step you keep repeating\./);
-  await expect(page.getByRole("radio", { name: "Hardware", exact: true })).toHaveAccessibleDescription(/Build a custom circuit board or a robot\./);
+  await expect(tools).toHaveAccessibleDescription(/Things developers build with: command-line tools, debuggers/);
+  await expect(page.getByRole("radio", { name: "Hardware", exact: true })).toHaveAccessibleDescription(/Electronics you design and build: circuit boards/);
   await expect(page.getByRole("group", { name: "Track" })).toBeVisible();
 });
 
@@ -837,9 +837,9 @@ for (const width of [1440, 390] as const) {
     await next(page).click();
     await expect(page.locator(".pf-wiz-bar-wrap > .pf-sr")).toHaveText("Step 3 of 5: Name");
     expect(await filledLines(page)).toEqual([true, true, true, false, false]);
-    // The preview starts on the same edge as its question.
-    const left = (target: Locator) => target.evaluate((element) => element.getBoundingClientRect().left);
-    expect(Math.abs((await left(page.locator(".pf-wiz-draft"))) - (await left(page.getByRole("heading", { level: 1 }))))).toBeLessThanOrEqual(12);
+    // The preview sits on the same middle line as its question.
+    const middle = (target: Locator) => target.evaluate((element) => element.getBoundingClientRect().left + element.getBoundingClientRect().width / 2);
+    expect(Math.abs((await middle(page.locator(".pf-wiz-draft"))) - (await middle(page.getByRole("heading", { level: 1 }))))).toBeLessThanOrEqual(1);
     const steps = page.getByRole("list", { name: "Steps" });
     await expect(steps.getByRole("button", { name: "Track, done" })).toBeVisible();
     await expect(steps.getByRole("button", { name: "Name, current step" })).toHaveAttribute("aria-current", "step");

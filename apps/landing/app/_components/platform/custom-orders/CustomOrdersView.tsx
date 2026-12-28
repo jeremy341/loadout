@@ -41,7 +41,7 @@ function Requests({ requests }: Readonly<Pick<Props, "requests">>) {
               <Link className="pf-co-record" href={`/dashboard/custom-orders/${request.id}`}>
                 <span className="pf-co-record-main">
                   <strong className="pf-co-record-title">{request.itemName ?? "Request details removed"}</strong>
-                  <span className="pf-co-muted">Country: {request.country ?? "Removed"}. Updated <DayLabel value={request.updatedAt} /></span>
+                  <span className="pf-co-muted">Country: {request.country ?? "Removed"}. <span className="pf-co-when">Updated <DayLabel value={request.updatedAt} /></span></span>
                 </span>
                 {request.quoteOre !== null ? (
                   <span className="pf-co-record-quote">

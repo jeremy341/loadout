@@ -78,7 +78,7 @@
 /* Each scope is its name on the checkbox's line and what it reads as a hint under the name, so a narrow screen wraps the hint
    instead of the whole row. Two across where the form has the room. */
 .pf .sa-scopes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(200px * var(--reading-scale, 1))), 1fr)); gap: var(--pf-space-2) var(--pf-space-4); }
-.pf .sa-fieldset .ui-choice { gap: 0; min-width: 0; margin: 0; }
+.pf .sa-fieldset .ui-choice { align-content: start; gap: 0; min-width: 0; margin: 0; }
 .pf .sa-fieldset .ui-choice-hint { margin: 0; }
 .pf .sa-expiry { margin: 0 0 var(--pf-space-4); }
 .pf .sa-expiry .ui-field-label { margin: 0 0 var(--pf-space-1); }

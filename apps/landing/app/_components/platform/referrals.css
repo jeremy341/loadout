@@ -32,6 +32,8 @@
 @media (min-width: 1024px) {
   .pf .pf-ref { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pf .pf-ref > .pf-head, .pf .pf-ref > .pf-ref-rule { grid-column: 1 / -1; }
+  /* The empty slot ends level with the invite plate beside it. */
+  .pf .pf-ref > section:has(> .pf-empty) { display: grid; grid-template-rows: auto minmax(0, 1fr); align-self: stretch; }
 }
 @media (max-width: 560px) {
   .pf .pf-ref-invite { padding: var(--pf-space-4); }

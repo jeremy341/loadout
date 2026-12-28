@@ -62,7 +62,7 @@ async function deleteProject(page: Page, name: string) {
   await expect(page).toHaveURL(/\/dashboard\/projects$/, { timeout: 15000 });
 }
 
-// Sideways overflow of the page and of the room's own scroller: the room scrolls inside itself, so the page alone would hide a problem.
+// Sideways overflow of the page and of the form's own column.
 const overflow = (page: Page) =>
   page.evaluate(() => {
     const scroller = document.querySelector(".pf-wiz-scroll");
@@ -86,17 +86,19 @@ for (const [width, height] of [
     // Five steps for everyone, with Track first (decision 1 of the create-flow spec).
     await expect(steps.getByRole("listitem")).toHaveCount(5);
     await expect(steps.getByRole("button", { name: /^Track/ })).toHaveAttribute("aria-current", "step");
-    // The room is the whole screen: it is as wide as the viewport, its footer sits on the bottom edge and says where we are in words.
+    // The screen is as wide as the viewport, and the buttons sit directly under the form, not at the foot of the screen.
     const room = await page.locator(".pf-wiz").boundingBox();
     expect(room && Math.round(room.width)).toBe(width);
+    const form = await page.locator(".pf-wiz-scroll").boundingBox();
     const footer = await page.locator(".pf-wiz-footer").boundingBox();
-    expect(footer && Math.round(footer.y + footer.height)).toBe(height);
+    expect(form && footer && Math.abs(footer.y - (form.y + form.height))).toBeLessThanOrEqual(1);
+    if (width === 1440) expect(footer && footer.y + footer.height).toBeLessThanOrEqual(height);
     await expect(page.locator(".pf-wiz-bar-wrap > .pf-sr")).toHaveText("Step 1 of 5: Track");
     // A new draft starts with nothing chosen, so Next waits for a pick.
     for (const track of ["Tools", "Systems", "Compute", "Hardware"]) await expect(page.getByRole("radio", { name: track, exact: true })).not.toBeChecked();
     await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
-    // The live project card belongs to the name step only.
-    await expect(page.getByTestId("project-preview")).toHaveCount(0);
+    // From 1024px the live project card stands beside every step. On one column it waits for the name step.
+    await expect(page.getByTestId("project-preview")).toBeVisible({ visible: width >= 1024 });
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: join(SHOTS, `redesign-p2-step1-track-${width}.png`) });
 
@@ -117,6 +119,7 @@ for (const [width, height] of [
     await next(page).click();
     await expect(page.getByRole("heading", { level: 1, name: "What's it called?" })).toBeFocused();
     await page.getByLabel("Project name").fill("Mini router");
+    await expect(page.getByTestId("project-preview")).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: join(SHOTS, `redesign-p2-step3-name-${width}.png`) });
     await next(page).click();
@@ -363,7 +366,7 @@ test("the check step shows the track and the build check, Create lands on the ne
   await page.waitForTimeout(1000);
   await expect(page).toHaveURL(/\/dashboard\/projects\/new$/);
   const summary = page.locator(".pf-wiz-summary");
-  // The card says the track, name and idea; the rows under it say the two addresses.
+  // The card says the track, name and idea; the rows beside it say every answer, the two addresses among them.
   const card = page.getByTestId("project-preview");
   await expect(card).toContainText("Systems");
   await expect(card).toContainText(name);
@@ -802,62 +805,52 @@ test("a project made once opens the same steps next time with its track picked, 
   }
 });
 
-// The steps run on a mine rail (brief .ulpi/design/focus-and-sign-in.md): a drawing screen readers skip, the step names in words under it.
-const railParts = (page: Page) =>
-  page.locator(".pf-wiz-rail-art").evaluate((art) => {
-    const box = (selector: string) => art.querySelector(selector)!.getBoundingClientRect();
-    const cart = art.querySelector<HTMLImageElement>('img[data-sprite="ore-cart"]')!;
-    const current = document.querySelector('.pf-wiz-rail-steps [aria-current="step"]')!.getBoundingClientRect();
-    return {
-      hidden: art.getAttribute("aria-hidden"),
-      cart: cart.getBoundingClientRect().toJSON() as DOMRect,
-      natural: cart.naturalWidth,
-      gold: box('[data-part="done"]').right,
-      end: box(".pf-wiz-rail-end").right,
-      railRight: art.getBoundingClientRect().right,
-      currentMiddle: current.left + current.width / 2,
-    };
-  });
-
-for (const [width, height, artPixel] of [
-  [1440, 900, 3],
-  [390, 844, 2],
+// The steps are one strip across the top of the frame: a tick on a finished step, ink fill on the current one, a number on the rest.
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
 ] as const) {
-  test(`the cart stands over the current step at ${width}px, on gold track as far as the builder has come`, async ({ page }) => {
+  test(`the step strip marks done, current and next at ${width}px, and the form starts on the left`, async ({ page }) => {
     test.skip(STAFF_MODE, "participant pages are checked in builder mode");
     await setup(page, width, height, "light");
-    await openWizard(page);
-    await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toHaveCSS("text-align", "center");
-    for (const [step, label] of [
-      [0, "Track"],
-      [1, "Idea"],
-      [2, "Name"],
-    ] as const) {
-      if (step === 1) await pickTrack(page);
-      if (step > 0) {
-        if (step === 2) await page.getByLabel("Your idea").fill(IDEA);
-        await next(page).click();
-        await expect(page.locator(".pf-wiz-bar-wrap > .pf-sr")).toHaveText(`Step ${step + 1} of 5: ${label}`);
-      }
-      const parts = await railParts(page);
-      expect(parts.hidden).toBe("true");
-      // Whole art pixels: the 16-pixel cart (a 32px file) is drawn at a whole multiple, never smoothed in between.
-      expect(parts.natural).toBe(32);
-      expect(parts.cart.width).toBe(16 * artPixel);
-      // The cart stands over the middle of the step it names, and the laid track reaches under both of its wheels.
-      expect(Math.abs(parts.cart.x + parts.cart.width / 2 - parts.currentMiddle)).toBeLessThanOrEqual(1);
-      expect(parts.gold).toBeGreaterThanOrEqual(parts.cart.x + parts.cart.width - 1);
-      expect(parts.gold).toBeLessThan(parts.end);
-      // The line always runs on to the buffer at its end, so the track ahead never reads as cut off.
-      expect(Math.round(parts.end)).toBe(Math.round(parts.railRight));
+    await toStep(page, 2);
+    await expect(page.locator(".pf-wiz-bar-wrap > .pf-sr")).toHaveText("Step 3 of 5: Name");
+    const steps = page.getByRole("list", { name: "Steps" });
+    // Each state is said in words, not only drawn.
+    const done = steps.getByRole("button", { name: "Track, done" });
+    const current = steps.getByRole("button", { name: "Name, current step" });
+    const todo = steps.getByRole("button", { name: "Check, not started" });
+    await expect(done.locator("svg")).toHaveCount(1);
+    await expect(current).toHaveAttribute("aria-current", "step");
+    await expect(current).toHaveClass(/pf-ink/);
+    await expect(steps.locator(".pf-ink")).toHaveCount(1);
+    await expect(current.locator(".pf-wiz-rail-mark")).toHaveText("3");
+    await expect(todo.locator(".pf-wiz-rail-mark")).toHaveText("5");
+    for (const button of await steps.getByRole("button").all()) {
+      const box = await button.boundingBox();
+      expect(box && box.width >= 44 && box.height >= 44).toBe(true);
     }
-    // The name step's project preview sits on the same middle line as its question.
-    const middle = (target: Locator) => target.evaluate((element) => element.getBoundingClientRect().left + element.getBoundingClientRect().width / 2);
-    expect(Math.abs((await middle(page.locator(".pf-wiz-draft"))) - (await middle(page.getByRole("heading", { level: 1 }))))).toBeLessThanOrEqual(1);
-    // A passed step says so in words, not only with its tick.
-    await expect(page.getByRole("list", { name: "Steps" }).getByRole("button", { name: "Track, done" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Steps" }).getByRole("button", { name: "Name, current step" })).toHaveAttribute("aria-current", "step");
+    // The question, the field and the page share one left edge; the card stands beside the form on a wide screen and under it on a phone.
+    const heading = page.getByRole("heading", { level: 1, name: "What's it called?" });
+    await expect(heading).toHaveCSS("text-align", "start");
+    const [question, field, card, footer] = await Promise.all([heading, page.getByLabel("Project name"), page.getByTestId("project-preview"), page.locator(".pf-wiz-footer")].map((target: Locator) => target.boundingBox()));
+    expect(question && field && Math.abs(question.x - field.x)).toBeLessThanOrEqual(1);
+    if (width >= 1024) expect(card && field && card.x).toBeGreaterThan(field!.x + field!.width);
+    else expect(card && footer && card.y).toBeGreaterThanOrEqual(footer!.y + footer!.height);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
   });
 }
+
+test("an error that appears as a field loses focus does not move the buttons", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  await setup(page, 1440, 900);
+  await toStep(page, 3);
+  const footerY = () => page.locator(".pf-wiz-footer").evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  const before = await footerY();
+  await page.getByLabel("Source address").fill("http://github.com/example/router");
+  await page.getByLabel("Source address").blur();
+  await expect(page.getByText("The source link must start with https://.")).toBeVisible();
+  expect(Math.abs((await footerY()) - before)).toBeLessThan(1);
+  await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
+});

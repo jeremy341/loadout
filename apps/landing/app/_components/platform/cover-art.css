@@ -1,3 +1,6 @@
+/* An uploaded cover fills the cover box and is cropped to it. Here, not in a page stylesheet, so every page that draws a cover has it. */
+.pf .pf-project-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+
 /* The picture of a project without one (CoverArt). It lies over the cover box, so the box keeps its size and rules. */
 .pf .pf-cover-art {
   position: absolute;

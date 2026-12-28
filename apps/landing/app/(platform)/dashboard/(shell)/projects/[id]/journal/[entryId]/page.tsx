@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { DeleteJournalEntry } from "@/app/_components/platform/DeleteJournalEntry";
 import { JournalEntryCard } from "@/app/_components/platform/JournalEntryCard";
 import { Button } from "@/components/ui/Button";
+import "@/app/_components/platform/project-page.css";
 import "@/app/_components/platform/project-show.css";
 import { db } from "@/lib/platform/db";
 import { journalOpen } from "@/lib/platform/journal";

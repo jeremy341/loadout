@@ -1,6 +1,6 @@
 /* The project journal and its New journal entry dialog. Existing platform tokens only. Both themes follow the tokens. */
 
-.pf .pf-journal { display: grid; gap: var(--pf-space-4); min-width: 0; }
+.pf .pf-journal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); min-width: 0; }
 .pf .pf-journal > .ui-panel { margin: 0; }
 .pf .pf-spp-entry > .pf-journal-tape { display: none; }
 .pf .pf-journal article.pf-spp-entry { position: relative; }

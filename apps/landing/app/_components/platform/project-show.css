@@ -1,5 +1,5 @@
 /* The owner project page (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, one row of links under it,
-   then the tabs with the journal as cards. Only the cover and the entries are sheets of paper. */
+   then the tabs with the journal as cards. Only the cover is a sheet of paper; an entry is a plate that opens. */
 .pf .pf-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); min-width: 0; }
 .pf .pf-show > * { min-width: 0; }
 @media (min-width: 900px) {
@@ -20,6 +20,10 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-show { gri
 /* ---- Tabs: the journal is the page, so its tab row only shows for Toolbelt, Settings and Hardware, or to the keyboard ---- */
 .pf .pf-show-main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .pf .pf-show .pf-op-tabs:has([role="tab"][id$="-journal"][aria-selected="true"]) .pf-op-tabs-head:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- One journal entry on its own page: a reading column ---- */
+.pf .pf-entry-page { max-width: var(--pf-narrow, 760px); }
+.pf .pf-entry-page > .pf-back { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- Edit: its own page. Each part is a name, its controls and a rule, with no paper ---- */
 .pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 960px; }

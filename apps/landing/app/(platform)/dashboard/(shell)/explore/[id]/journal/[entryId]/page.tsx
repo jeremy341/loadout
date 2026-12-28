@@ -8,6 +8,7 @@ import { listJournal } from "@/lib/platform/journal-data";
 import { previewEntry } from "@/lib/platform/journal-writer";
 import { photosByEntry } from "@/lib/platform/media-data";
 import { requireViewer } from "@/lib/platform/session";
+import "@/app/_components/platform/project-page.css";
 import "@/app/_components/platform/project-show.css";
 
 export const metadata: Metadata = { title: "Journal entry - LOADOUT" };

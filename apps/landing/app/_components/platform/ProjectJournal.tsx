@@ -8,7 +8,7 @@ import { journalLockedText } from "@/lib/platform/project-status";
 import type { MediaPhoto } from "@/lib/platform/media-data";
 
 // The owner's journal on the project page: one card per entry, each leading to the entry's own page, where it is read, edited and
-// deleted. The last tile writes a new one while the journal is open.
+// deleted. The first tile writes a new one while the journal is open.
 export function ProjectJournal({
   projectId,
   entries,
@@ -35,7 +35,7 @@ export function ProjectJournal({
         {/* The tile for a new entry leads the row, then the entries, newest first: the oldest is at the far right. */}
         {open ? (
           <li>
-            <Link className="pf-jc-add" href={`${base}/new`}>+ Log a session</Link>
+            <Link className="pf-jc-add pf-slot" href={`${base}/new`}>+ Log a session</Link>
           </li>
         ) : null}
         {entries.map((entry) => (

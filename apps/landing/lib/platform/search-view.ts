@@ -2,6 +2,8 @@
 // Tests: search-view.test.ts.
 //   repoHost(url)               -> "github.com/owner/repo" (host and path only) for an https address, otherwise null.
 //                                  Drops credentials, port, query, hash, a trailing slash and a ".git" suffix. Lower-cases the host.
+//   linkName(url)               -> { name, where } for a link's label: the repository or last part of the path, and the address before it
+//                                  (null for a bare host). A repository's inner path ("/tree/main") is left off.
 //   resultCountText(n, q, kind) -> status line text: "6 projects." / "1 project." / `No projects match "x".`; with an empty
 //                                  query: "Saved and most used projects." (n > 0) or "No projects yet." kind "tool" says tools.
 //   groupRows(rows)             -> [{ key: "saved" | "popular", label, rows }] for the empty query: the viewer's saved projects
@@ -23,6 +25,16 @@ export function repoHost(url: string | null | undefined): string | null {
   if (parsed.protocol !== "https:" || parsed.hostname === "") return null;
   const path = parsed.pathname.replace(/\/+$/, "").replace(/\.git$/i, "");
   return `${parsed.hostname.toLowerCase()}${path === "/" ? "" : path}`;
+}
+
+export function linkName(url: string): { name: string; where: string | null } {
+  const shown = repoHost(url);
+  if (shown === null) return { name: url, where: null };
+  const [host = shown, ...rest] = shown.split("/").filter(Boolean);
+  const inner = rest.findIndex((part, index) => index >= 2 && ["tree", "blob", "-", "src"].includes(part));
+  const parts = inner === -1 ? rest : rest.slice(0, inner);
+  const name = parts.at(-1);
+  return name === undefined ? { name: host, where: null } : { name, where: [host, ...parts.slice(0, -1)].join("/") };
 }
 
 export function resultCountText(count: number, query: string, kind: "project" | "tool" = "project"): string {

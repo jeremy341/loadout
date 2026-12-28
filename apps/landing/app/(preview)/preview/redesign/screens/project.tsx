@@ -40,7 +40,7 @@ export default function ProjectScreen() {
         photos={PHOTOS}
         equipped={[{ id: "use-1", title: "shaftfs", status: "confirmed" }]}
         slotsClosed={false}
-        collaborators={[]}
+        collaborators={[{ handle: "juniper", status: "accepted" }, { handle: "moss", status: "invited" }]}
         tab="journal"
         // The live panels ask the server for their data when they open, so the preview shows only what needs none.
         panels={{

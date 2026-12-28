@@ -1,4 +1,4 @@
-/* The owner project page (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, one row of links under it,
+/* The owner project page (.ulpi/design/platform-layout-home-project-shop.md): the project shown large, its loadout as slots under it,
    then the tabs with the journal as cards. Only the cover is a sheet of paper; an entry is a plate that opens. */
 .pf .pf-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); min-width: 0; }
 .pf .pf-show > * { min-width: 0; }
@@ -11,11 +11,25 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-show { gri
 .pf .pf-show-back { display: inline-flex; align-items: center; justify-self: start; min-height: var(--pf-control); margin-block: -10px; color: var(--pf-link); font-size: var(--pf-text-14); }
 .pf .pf-show-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-3); margin-top: var(--pf-space-3); scroll-margin-top: var(--pf-space-8); }
 
-/* ---- The row under the cover ---- */
-.pf .pf-show-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-6); padding-block: var(--pf-space-3); border-block: var(--pf-bw-1) solid var(--pf-rule); font-size: var(--pf-text-14); }
-.pf .pf-show-row p { margin: 0; overflow-wrap: anywhere; }
-.pf .pf-show-row a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); text-decoration: underline; text-underline-offset: 3px; }
-.pf .pf-show-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-4); }
+/* ---- The loadout under the cover: a name over its slots, each group as wide as what it holds (ProjectLoadout.tsx) ---- */
+.pf .pf-show-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pf-space-5) var(--pf-space-7); margin: 0; padding: 0; list-style: none; }
+.pf .pf-show-row > li { min-width: 0; max-width: 100%; }
+.pf .pf-lo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); margin: 0; color: var(--pf-fg); text-decoration: none; }
+.pf .pf-lo-head { max-width: 40ch; color: var(--pf-mut); font: 500 var(--pf-text-14)/1.4 var(--pf-font-ui); overflow-wrap: anywhere; }
+.pf .pf-lo-slots { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); min-width: 0; }
+.pf .pf-lo-slot { display: inline-flex; align-items: center; gap: var(--pf-space-3); min-width: 56px; max-width: min(100%, 22em); min-height: 56px; padding: var(--pf-space-1) var(--pf-space-4) var(--pf-space-1) var(--pf-space-3); }
+.pf .pf-lo-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.pf .pf-lo-name { font: 500 var(--pf-text-16)/1.3 var(--pf-font-display); }
+.pf .pf-lo-note { color: var(--pf-mut); font: 400 var(--pf-text-12)/1.4 var(--pf-font-ui); }
+.pf .pf-lo-slot:is(.pf-lo-free, .pf-lo-person) { justify-content: center; padding: var(--pf-space-1); font: 500 var(--pf-text-22)/1 var(--pf-font-display); }
+.pf .pf-lo-free { color: var(--pf-mut); }
+html:not([data-display-theme="light"]) .pf .pf-lo .pf-px { filter: hue-rotate(170deg) saturate(0.95); }
+.pf a.pf-lo:is(:hover, :focus-visible) .pf-lo-head { color: var(--pf-link); text-decoration: underline; text-underline-offset: 3px; }
+.pf a.pf-lo:is(:hover, :focus-visible) .pf-lo-slot { border-color: var(--pf-link); }
+.pf a.pf-lo:is(:hover, :focus-visible) .pf-lo-free { color: var(--pf-link); }
+@media (max-width: 560px) {
+  .pf .pf-show-row { column-gap: var(--pf-space-5); }
+}
 
 /* ---- Tabs: the journal is the page, so its tab row only shows for Toolbelt, Settings and Hardware, or to the keyboard ---- */
 .pf .pf-show-main { display: grid; grid-template-columns: minmax(0, 1fr); }

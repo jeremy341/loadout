@@ -30,4 +30,16 @@ describe("sameOrigin", () => {
     expect(sameOrigin(request, { LOADOUT_TRUST_PROXY: "true" })).toBe(true);
     expect(sameOrigin(request, {})).toBe(false);
   });
+
+  test("accepts the configured https addresses when the proxy reports http", () => {
+    const env = { LOADOUT_TRUST_PROXY: "true", NEXT_PUBLIC_LOADOUT_SITE_URL: "https://loadout.example", LOADOUT_REVIEW_HOST: "review.loadout.example" };
+    const send = (host: string, origin: string) =>
+      new Request("http://127.0.0.1:3001/api/auth/signout", { method: "POST", headers: { host, origin, "x-forwarded-proto": "http" } });
+    expect(sameOrigin(send("loadout.example", "https://loadout.example"), env)).toBe(true);
+    expect(sameOrigin(send("review.loadout.example", "https://review.loadout.example"), env)).toBe(true);
+    // Another configured address, a host that is not configured, and an untrusted proxy are all refused.
+    expect(sameOrigin(send("loadout.example", "https://review.loadout.example"), env)).toBe(false);
+    expect(sameOrigin(send("other.example", "https://other.example"), env)).toBe(false);
+    expect(sameOrigin(send("loadout.example", "https://loadout.example"), { ...env, LOADOUT_TRUST_PROXY: "false" })).toBe(false);
+  });
 });

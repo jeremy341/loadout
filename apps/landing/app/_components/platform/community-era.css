@@ -5,7 +5,7 @@
 /* ---- The next event: one plate with the team event, its time, the count going and the one filled button on the screen ---- */
 .pf .cm-era-next { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); min-width: 0; }
 .pf .cm-era-next > .pf-z-heading { margin: 0; }
-.pf .cm-era-next-title.pf-z-heading { margin: var(--pf-space-2) 0 0; overflow-wrap: anywhere; }
+.pf .cm-era-next-title.pf-z-heading { margin: 0; font-size: var(--pf-text-22); overflow-wrap: anywhere; }
 .pf .cm-era-next-title a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
 .pf .cm-era-next-title a:hover { color: var(--pf-link); text-decoration: underline; }
 .pf .cm-era-next .cm-when { margin: 0; }
@@ -18,7 +18,7 @@
 /* Shared goals. */
 .pf .cm-era-goals { min-width: 0; }
 .pf .cm-era-goals > .pf-z-heading { margin: 0; }
-.pf .cm-era-goals-lead { margin: var(--pf-space-2) 0 var(--pf-space-4); max-width: 60ch; }
+.pf .cm-era-goals-lead { margin: var(--pf-space-2) 0 var(--pf-space-4); }
 
 /* The two columns under the Era. */
 .pf .cm-era-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); margin: var(--pf-space-5) 0; }

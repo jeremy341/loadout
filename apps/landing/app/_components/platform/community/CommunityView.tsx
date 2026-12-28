@@ -24,7 +24,7 @@ type Props = {
 };
 
 // This Era, the front of Community, as plain props. The Era is the one torn sheet, with the viewer's part and the sealed line on a plate
-// beside it. Under them the next team event and the shared goals, with the latest Era Points and the two latest notes at the side.
+// under it. Under them the next team event and the shared goals, with the latest Era Points and the two latest notes at the side.
 export function CommunityView({ era, sample, yours, latest, next, goals, news }: Readonly<Props>) {
   return (
     <>

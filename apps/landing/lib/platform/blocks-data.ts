@@ -1,5 +1,5 @@
 // Block reads and writes. Server only (uses the database).
-// A block removes follows both ways and the pending collaborator invites and idea applications between the two builders. It does
+// A block removes follows both ways and the pending collaborator invites between the two builders. It does
 // not touch accepted collaborations or anything already decided; the owner can still remove those through collaborators-data.ts.
 // Blocking is audited (AuditEvent, action "person.block"). Unblocking is not, because it only restores what the block hid.
 //
@@ -44,7 +44,7 @@ export async function isBlockedEitherWay(a: string, b: string, client: Prisma.Tr
   return found > 0;
 }
 
-// One lock per pair of builders. A block takes it, and so does every write a block removes (a follow, a collaborator invite, an idea
+// One lock per pair of builders. A block takes it, and so does every write a block removes (a follow, a collaborator invite
 // application), as the first statement of its transaction. Such a write then either commits before the block, which removes it, or
 // reads the block here and is refused. It is an advisory lock, so it cannot deadlock with the row locks other writes take.
 export async function lockPairAndCheckBlock(tx: Prisma.TransactionClient, a: string, b: string): Promise<boolean> {
@@ -83,15 +83,6 @@ export async function blockBuilder(blockerId: string, rawHandle: unknown): Promi
         OR: [
           { personId: target.id, project: { ownerId: blockerId } },
           { personId: blockerId, project: { ownerId: target.id } },
-        ],
-      },
-    });
-    await tx.ideaCollabApplication.deleteMany({
-      where: {
-        status: "pending",
-        OR: [
-          { personId: target.id, idea: { authorId: blockerId } },
-          { personId: blockerId, idea: { authorId: target.id } },
         ],
       },
     });

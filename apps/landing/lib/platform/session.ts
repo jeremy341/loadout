@@ -264,7 +264,7 @@ export async function requireViewer(): Promise<Viewer> {
   return viewer;
 }
 
-// For the few writes a sponsor guest may make (own projects and journal, bookmarks, own profile, a shop save, an idea post): everything the
+// For the few writes a sponsor guest may make (own projects and journal, bookmarks, own profile, a shop save): everything the
 // guest writes is deleted with its account after 20 minutes. Any write that reaches other people, real orders, Ore, review or an outside
 // service keeps requireWritableViewer, which refuses a guest.
 export async function requireSandboxViewer(): Promise<Viewer> {

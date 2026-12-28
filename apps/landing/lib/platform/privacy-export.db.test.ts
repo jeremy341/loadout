@@ -13,7 +13,6 @@ let otherPersonId = "";
 let formId = "";
 let pollId = "";
 let eventId = "";
-let ideaId = "";
 let itemId = "";
 
 describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () => {
@@ -70,10 +69,6 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
     await db().referral.create({ data: { referrerId: personId, referredId: otherPersonId, createdAt: NOW } });
     await db().referral.create({ data: { referrerId: otherPersonId, referredId: personId, createdAt: NOW } });
 
-    const idea = await db().idea.create({ data: { authorId: otherPersonId, title: "Collaboration idea", body: "Idea body" } });
-    ideaId = idea.id;
-    await db().ideaVote.create({ data: { ideaId, personId, value: 1, votedAt: NOW } });
-    await db().ideaCollabApplication.create({ data: { ideaId, personId, message: "I can help", createdAt: NOW } });
 
     const ticket = await db().ticket.create({
       data: {
@@ -137,8 +132,6 @@ describe.skipIf(!process.env.DATABASE_URL)("personal data export records", () =>
       pollVotes: [{ pollId, question: "Which track?", options: ["Tools", "Systems"], option: 1, votedAt: NOW.toISOString() }],
       eventRsvps: [{ title: "Builder meetup", startsAt: NOW.toISOString(), createdAt: NOW.toISOString() }],
       projectComments: [{ title: "Commented project", body: "A public comment" }],
-      ideaVotes: [{ ideaTitle: "Collaboration idea", value: 1, votedAt: NOW.toISOString() }],
-      ideaApplications: [{ ideaTitle: "Collaboration idea", message: "I can help", createdAt: NOW.toISOString() }],
       guidelinesAcknowledged: [{ version: "guidelines-v1", ackedAt: NOW.toISOString() }],
       requisitionUses: [{ track: "Tools", usedAt: NOW.toISOString() }],
       referralsReceived: [{ otherHandle: `${RUN}-other`, createdAt: NOW.toISOString() }],

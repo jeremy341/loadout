@@ -34,8 +34,7 @@ Light is the zine. Dark is the same layout in graphite. Pages read tokens only; 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
 | `--pf-page-top`, `-mid`, `-end` | `#E9DFC9`, `#DDD3BF`, `#CFC4AC` | `#262A2B`, `#222627`, `#1C2021` | Page shade, top to bottom (165 degrees, middle at 55%) |
-| `--pf-page-glow` | gold `#E3C26B` at 38% | the same gold at 7% | One soft glow near the middle |
-| `--pf-page-line` | ink at 5.5% | text at 4.5% | The 24px grid |
+| `--pf-page-strata` | `strata-light.svg` | `strata-dark.svg` | The rock layers |
 | `--pf-bg` | `#E9DFC9` | `#222627` | Flat ground under the page layer |
 | `--pf-paper` | `#FBF3E4` | `#303536` | Sheets and the sidebar |
 | `--pf-paper-sunk` | `#EEE5D5` | `#282D2E` | Sheet inside a sheet, zebra rows |
@@ -45,7 +44,7 @@ Light is the zine. Dark is the same layout in graphite. Pages read tokens only; 
 
 ### Text and signals, with measured contrast
 
-Ratios are on a sheet, a sunk sheet and the weakest spot of the page (light: the darkest corner, `#CFC4AC`; dark: the middle of the glow). Text needs 4.5:1, large text and graphics 3:1.
+Ratios are on a sheet, a sunk sheet and the weakest spot of the page (the darkest corner of the page). Text needs 4.5:1, large text and graphics 3:1.
 
 Light:
 
@@ -238,7 +237,7 @@ The owner's four zine drawings are `public/loadout/sprites/track-{tools,systems,
 
 ## Page background
 
-One fixed layer behind the shell: the shade, the glow and the 24px grid, with the shared film grain above everything. This is the one allowed gradient and glow on the platform; sheets, buttons and text stay flat. Do not add a second background to a page.
+One fixed layer behind the shell: the shade, and over it stepped rock layers with a few ore specks (`public/loadout/platform/strata-*.svg`, one 1440 by 900 drawing per theme, repeated sideways and held to the bottom edge), with the shared film grain above everything. The layers start below the page title, so headings sit on a calm area. The shade is the one allowed gradient on the platform; sheets, buttons and text stay flat. Do not add a second background to a page.
 
 ## Motion
 
@@ -249,7 +248,7 @@ One fixed layer behind the shell: the shade, the glow and the 24px grid, with th
 ## Accessibility
 
 - One focus ring: 2px, 3px off the edge. Never removed.
-- Hide background grid: grid off, shade stays. Strong contrast and forced colours: no page layer, plain borders on sheets.
+- Hide background grid: rock layers off, shade stays. Strong contrast and forced colours: no page layer, plain borders on sheets.
 - Colour-vision and strong-contrast choices make sheet headings and figures follow the link colour.
 - Phantom Sans replaces every face, including the text wordmark.
 - Check each page at 320px with 200% reading size: no sideways scroll, no clipped title.

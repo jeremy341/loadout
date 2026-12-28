@@ -121,6 +121,64 @@
   background-color: var(--surface);
 }
 
+/* The message is what a row is about. The date leads its column with the time under it, sizes and coded time line up to the right so
+   they compare down the list, and an open row stays tinted so the diff under it reads as part of it. */
+.rv-commits .hc-table .rv-commit-when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rv-commit-when > span {
+  display: block;
+}
+
+.rv-commit-time {
+  font-size: var(--t-caption);
+}
+
+.rv-commit-time > span + span {
+  margin-left: var(--s-2);
+}
+
+.rv-commit-message {
+  width: 100%;
+  min-width: 14rem;
+  font-weight: var(--w-medium);
+}
+
+.rv-commit-message .hc-commit-toggle {
+  flex: 1 1 auto;
+  min-height: 32px;
+  align-items: center;
+}
+
+.rv-commits .hc-table .rv-commit-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rv-commit-sha .hc-link {
+  color: var(--muted);
+}
+
+.rv-commit-sha .hc-link:hover {
+  color: var(--text);
+}
+
+.rv-coded-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rv-commits .hc-table tbody tr[data-open] > * {
+  background-color: var(--surface-hover);
+}
+
 .rv-commit-bar,
 .rv-commit-search {
   display: flex;
@@ -185,6 +243,25 @@
     height: auto;
     padding: 0;
     background-image: none;
+  }
+
+  /* Stacked, the column heads are gone: the word comes back and the date reads on one line. */
+  .rv-commits .rv-coded-word {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .rv-commits .hc-table tbody tr > td.rv-commit-when {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-2);
+  }
+
+  .rv-commits .hc-table tbody tr[data-open] {
+    background: var(--surface-hover);
   }
 
   .rv-commits .hc-table td .hc-badge {

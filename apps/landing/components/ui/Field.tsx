@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useId, type ComponentPropsWithRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { cx } from "./cx";
+import { optionLines } from "./optionLines";
 import { InlineError } from "./InlineError";
 import "./field.css";
 
@@ -77,7 +78,7 @@ export function Textarea({ className, ...props }: Readonly<ComponentPropsWithRef
 
 export function Select({ className, children, ...props }: Readonly<SelectHTMLAttributes<HTMLSelectElement>>) {
   return (
-    <select {...props} {...useControl(props)} className={cx("ui-input ui-select", className)}>
+    <select {...props} {...useControl(props)} className={cx("ui-input ui-select", className)} data-options={optionLines(children)}>
       {children}
     </select>
   );

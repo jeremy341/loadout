@@ -33,3 +33,12 @@
   .pf .ui-paper-select .ui-paper-select-input { border-color: ButtonText; background: Field; }
   .pf .ui-paper-select-arrow { background: CanvasText; forced-color-adjust: none; }
 }
+
+/* Where the list is drawn (field.css), the box keeps its own cut-paper arrow, which turns over while the list is open. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .pf .ui-paper-select .ui-paper-select-input:not([multiple], [size]) { appearance: base-select; grid-template-columns: minmax(0, 1fr); }
+    .pf .ui-paper-select .ui-paper-select-input::picker-icon { display: none; }
+    .pf .ui-paper-select-box:has(> select:open) .ui-paper-select-arrow { rotate: 180deg; }
+  }
+}

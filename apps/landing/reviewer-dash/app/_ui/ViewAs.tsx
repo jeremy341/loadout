@@ -12,6 +12,7 @@ export default function ViewAs({ options, current }: { options: readonly ViewAsO
       <select
         className="hc-input"
         value={current}
+        data-options={options.map((option) => option.label).join("\n")}
         aria-label="View the reviewer site as a test account (development only)"
         onChange={(event) => {
           document.cookie = `loadout_preview_role=${encodeURIComponent(event.target.value)}; path=/; SameSite=Lax`;

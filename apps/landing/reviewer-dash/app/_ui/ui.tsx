@@ -8,6 +8,7 @@ import SubmitButton from "./SubmitButton";
 import DataScopeNote from "./DataScopeNote";
 import HubTabs from "./HubTabs";
 import { glyphStyle } from "./glyphs";
+import { optionLines } from "@/components/ui/optionLines";
 import { pageWindow } from "@/reviewer-dash/lib/pagination";
 
 // The dashboard's whole UI kit. Every page builds from these, styled by
@@ -541,8 +542,12 @@ export function Textarea({ className = "", ...props }: ComponentProps<"textarea"
 
 // Plain <select> styled like the kit. Use this inside server-rendered forms;
 // ./Select is the fancier client dropdown.
-export function NativeSelect({ className = "", ...props }: ComponentPropsWithoutRef<"select">) {
-  return <select className={`hc-native-select ${className}`} {...props} />;
+export function NativeSelect({ className = "", children, ...props }: ComponentPropsWithoutRef<"select">) {
+  return (
+    <select className={`hc-native-select ${className}`} data-options={optionLines(children)} {...props}>
+      {children}
+    </select>
+  );
 }
 
 export function Checkbox({

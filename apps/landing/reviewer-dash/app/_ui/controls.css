@@ -1,0 +1,134 @@
+/* The desk's dropdowns. They stay native <select>s. Where the browser can draw the open list (appearance: base-select) and the
+   pointer is fine, it is drawn to match the desk; phones and other browsers keep their own list. Brief:
+   .ulpi/design/form-controls-and-commit-table.md. Colours and radii come from tokens.css. */
+
+/* .hc-input switches the native arrow off, so a select wearing it needs one drawn. .hc-native-select already draws its own. */
+.admin-shell select.hc-input {
+  padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .admin-shell select:where(.hc-input, .hc-native-select):not([multiple], [size]),
+    .admin-shell select:where(.hc-input, .hc-native-select):not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select):not([multiple], [size]) {
+      display: inline-grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto 0;
+      align-content: center;
+      align-items: center;
+      /* The browser's own gap would push the text off centre: none between the rows. */
+      gap: 0 var(--s-2);
+      min-inline-size: 0;
+      padding-right: 8px;
+      background-image: none;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    /* A drawn select is only as wide as what it shows. data-options holds every label (components/ui/optionLines.ts); set unseen
+       in a row of no height, they keep the box as wide as the longest, as the browser's own select is. */
+    .admin-shell select:where(.hc-input, .hc-native-select)[data-options]::after {
+      content: attr(data-options);
+      grid-column: 1;
+      grid-row: 2;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      white-space: pre;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select):disabled {
+      cursor: not-allowed;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select)::picker-icon {
+      content: "";
+      grid-column: 2;
+      grid-row: 1;
+      width: 14px;
+      height: 14px;
+      background: var(--muted);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select):open::picker-icon {
+      rotate: 180deg;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select)::picker(select) {
+      min-inline-size: max(anchor-size(width), 10rem);
+      max-block-size: min(22rem, 60vh);
+      margin-block: var(--s-1);
+      padding: var(--s-1);
+      overflow-y: auto;
+      background: var(--surface);
+      color: var(--text);
+      /* The shadow draws the edge; a clear border is what forced colours paint. */
+      border: var(--hair) solid transparent;
+      border-radius: var(--r-control);
+      box-shadow: var(--shadow-floating);
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select) option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-4);
+      min-height: 32px;
+      padding: var(--s-1) 10px;
+      border-radius: var(--r-tile);
+      color: var(--text);
+      font-weight: var(--w-regular);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select) option::checkmark {
+      order: 1;
+      content: "";
+      flex: none;
+      width: 14px;
+      height: 14px;
+      background: var(--accent);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select) option:checked {
+      font-weight: var(--w-strong);
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select) option:is(:hover, :focus) {
+      background: color-mix(in srgb, var(--surface) 88%, var(--fg));
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select) option:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .admin-shell select:where(.hc-input, .hc-native-select) option:disabled {
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    @media (forced-colors: active) {
+      .admin-shell select:where(.hc-input, .hc-native-select)::picker(select) {
+        border-color: CanvasText;
+      }
+      .admin-shell select:where(.hc-input, .hc-native-select)::picker-icon,
+      .admin-shell select:where(.hc-input, .hc-native-select) option::checkmark {
+        background: CanvasText;
+        forced-color-adjust: none;
+      }
+    }
+  }
+}

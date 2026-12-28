@@ -100,10 +100,10 @@
 }
 .rv-viewas select.hc-input {
   width: auto;
-  max-width: 140px;
+  max-width: 16rem;
   height: auto;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 26px 0 8px;
   font-size: calc(13px * var(--reviewer-reading-scale, 1));
 }
 /* On a phone the bar is one row of 44px controls: the site name after LOADOUT goes, search, theme and sign out show as icons, and

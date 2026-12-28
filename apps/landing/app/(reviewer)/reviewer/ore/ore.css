@@ -11,8 +11,8 @@
 .ore-table .ore-undo .fd-form { margin: 0; }
 .ore-charts {
   /* The Program stats series colours for given and spent. */
-  --ore-given: light-dark(#008f73, #00a888);
-  --ore-spent: light-dark(#a87200, #d28e05);
+  --ore-given: var(--series-green);
+  --ore-spent: var(--series-gold);
 }
 .ore-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
 .ore-charts > * { min-width: 0; }

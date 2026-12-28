@@ -63,7 +63,7 @@ export function LevelCells({ cells, start }: Readonly<{ cells: LevelCell[]; star
               buttons.current[index] = node;
             }}
             tabIndex={index === stop ? 0 : -1}
-            aria-label={`Level ${cell.level}, ${cell.hours} hours, ${stateLabel[cell.state]}`}
+            aria-label={`Level ${cell.level}, ${cell.hours} ${cell.hours === 1 ? "hour" : "hours"}, ${stateLabel[cell.state]}`}
             onPointerDown={(event) => {
               pointer.current = event.pointerType;
             }}

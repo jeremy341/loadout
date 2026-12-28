@@ -23,7 +23,7 @@ describe("participant copy and Hack Club Auth scopes", () => {
   });
 
   test("the Settings page names verification, not a birthday", () => {
-    const text = readFileSync(join(root, "app", "(platform)", "dashboard", "(shell)", "settings", "page.tsx"), "utf8");
+    const text = readFileSync(join(root, "app", "_components", "platform", "SettingsView.tsx"), "utf8");
     expect(text).toContain("to refresh your verification status.");
   });
 

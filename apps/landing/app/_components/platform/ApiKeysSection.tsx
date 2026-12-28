@@ -7,9 +7,11 @@ import { keyErrorField, type KeyErrorField } from "@/lib/platform/api-key-form";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Checkbox, Field, Input } from "@/components/ui/Field";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { InlineError } from "@/components/ui/InlineError";
 import { SegmentedControl } from "@/components/ui/Tabs";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { HatchLine } from "./HatchLine";
 import "./settings-api.css";
 
 export type KeyRowView = {
@@ -121,22 +123,23 @@ function CreateForm({ scopes, full, onCreated }: { scopes: ScopeInfo[]; full: bo
   const at = (field: KeyErrorField) => (error?.field === field ? error.message : undefined);
 
   return (
-    <form className="sa-form pf-paper" onSubmit={submit} noValidate>
-      <h3 className="sa-sub">Create a key</h3>
+    <form className="sa-form pf-plate" onSubmit={submit} noValidate>
       <Field label="Name" hint="For example Laptop script." error={at("name")}>
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="off" />
       </Field>
       <fieldset className="sa-fieldset" aria-describedby={at("scopes") ? scopesErrorId : undefined}>
         <legend>What it can read</legend>
-        {scopes.map((s) => (
-          <Checkbox
-            key={s.scope}
-            checked={picked.includes(s.scope)}
-            onChange={(event) => setPicked((now) => (event.target.checked ? [...now, s.scope] : now.filter((x) => x !== s.scope)))}
-            label={<strong>{s.label}</strong>}
-            hint={s.meaning}
-          />
-        ))}
+        <div className="sa-scopes">
+          {scopes.map((s) => (
+            <Checkbox
+              key={s.scope}
+              checked={picked.includes(s.scope)}
+              onChange={(event) => setPicked((now) => (event.target.checked ? [...now, s.scope] : now.filter((x) => x !== s.scope)))}
+              label={<strong>{s.label}</strong>}
+              hint={s.meaning}
+            />
+          ))}
+        </div>
         <InlineError id={scopesErrorId}>{at("scopes")}</InlineError>
       </fieldset>
       <div className="sa-expiry">
@@ -155,17 +158,14 @@ function CreateForm({ scopes, full, onCreated }: { scopes: ScopeInfo[]; full: bo
   );
 }
 
+// The API tab: the keys you have, then (beside them on a wide page) the form that makes one.
 export function ApiKeysSection({ keys, scopes, activeCount, max }: Readonly<{ keys: KeyRowView[]; scopes: ScopeInfo[]; activeCount: number; max: number }>) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const label = useCallback((scope: string) => scopes.find((s) => s.scope === scope)?.label ?? scope, [scopes]);
   return (
-    <>
-      <div className="sa-sheet pf-paper">
-        <p className="sa-lead">Keys can only read. They can never change anything.</p>
-        <p className="sa-limits">
-          Up to {max} active keys. Each key gets 60 requests a minute and 5,000 a day. <a href="/api/v1/docs">Read the API docs</a>.
-        </p>
-
+    <div className="sa-api">
+      <section aria-labelledby="keys-heading">
+        <HatchLine id="keys-heading" title="API keys" end={<>{activeCount} of {max} active</>} />
         {revealed ? (
           <Callout tone="warning" title="Your new key">
             <Reveal plaintext={revealed} onDone={() => setRevealed(null)} />
@@ -173,9 +173,9 @@ export function ApiKeysSection({ keys, scopes, activeCount, max }: Readonly<{ ke
         ) : null}
 
         {keys.length === 0 ? (
-          <p className="sa-empty">You have no keys yet.</p>
+          <EmptyState>You have no keys yet.</EmptyState>
         ) : (
-          <ul className="sa-keys" aria-label="Your API keys">
+          <ul className="sa-keys pf-plate" aria-label="Your API keys">
             {keys.map((k) => (
               <li key={k.id} className="sa-key" data-state={k.state}>
                 <div className="sa-key-head">
@@ -194,9 +194,19 @@ export function ApiKeysSection({ keys, scopes, activeCount, max }: Readonly<{ ke
             ))}
           </ul>
         )}
-      </div>
 
-      <CreateForm scopes={scopes} full={activeCount >= max} onCreated={setRevealed} />
-    </>
+        <div className="sa-limits">
+          <p>Keys can only read. They can never change anything.</p>
+          <p>
+            Up to {max} active keys. Each key gets 60 requests a minute and 5,000 a day. <a href="/api/v1/docs">Read the API docs</a>.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="sa-create-heading">
+        <HatchLine id="sa-create-heading" title="Create a key" />
+        <CreateForm scopes={scopes} full={activeCount >= max} onCreated={setRevealed} />
+      </section>
+    </div>
   );
 }

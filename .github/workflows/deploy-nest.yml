@@ -130,18 +130,25 @@ jobs:
             "RELEASE_SHA=$RELEASE_SHA RELEASE_ARCHIVE=/tmp/loadout-$RELEASE_SHA.tgz APP_ROOT=/srv/loadout bash -s" \
             < apps/landing/scripts/deploy-nest.sh | tee "$log" || status=$?
           if [ "$status" -eq 0 ]; then exit 0; fi
-          # SSH sometimes exits 255 after the script has finished. Accept that only when the script reported
+          # SSH often exits 255 after the script has finished. Accept that only when the script reported
           # success and a new connection shows this release is current and ready.
           if [ "$status" -ne 255 ] || ! grep -q "^Deployed $RELEASE_SHA from " "$log"; then
             exit "$status"
           fi
           # Single quotes on purpose: this command substitution runs on the host.
           # shellcheck disable=SC2016
-          printf -v verify_command '[ "$(readlink -f /srv/loadout/current)" = %q ] && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/health/ready >/dev/null' \
-            "/srv/loadout/releases/$RELEASE_SHA"
-          if printf '%s\n' "$verify_command" | ssh "${options[@]}" "$NEST_USER@$NEST_HOST" 'bash -s'; then
-            echo "::warning::SSH exited 255 after the deploy finished; the release is current and ready."
-            exit 0
-          fi
+          printf -v verify_command '[ "$(readlink -f /srv/loadout/current)" = %q ] && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/health/ready >/dev/null && echo %q' \
+            "/srv/loadout/releases/$RELEASE_SHA" "Confirmed $RELEASE_SHA"
+          # The new connection can be dropped the same way, before or after it answers. So go by the line the host
+          # prints, not by how SSH exited, and ask again when there is none.
+          for attempt in 1 2 3 4 5; do
+            answer=$(printf '%s\n' "$verify_command" | ssh "${options[@]}" "$NEST_USER@$NEST_HOST" 'bash -s') || true
+            if grep -qx "Confirmed $RELEASE_SHA" <<< "$answer"; then
+              echo "::warning::SSH exited 255 after the deploy finished; the release is current and ready."
+              exit 0
+            fi
+            echo "::warning::Could not confirm the release on attempt $attempt of 5."
+            if [ "$attempt" -lt 5 ]; then sleep 10; fi
+          done
           echo "::error::SSH exited 255 and the new release could not be confirmed."
           exit 1

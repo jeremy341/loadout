@@ -2,9 +2,10 @@
 // Staff palette check: `bun run staff-palette`.
 //
 // The staff area (/reviewer) wears LOADOUT's own colours on Orchard UI's layout (.ulpi/design/reviewer-orchard-layout.md). Every colour
-// with a hue in its stylesheets must come from LOADOUT's palette, and only tokens.css may write one out: every other stylesheet reads
-// the tokens. Grays (black or white at any alpha, for shadows) are always fine. Named colours are not. The stylesheets must stay clean
-// (exit 1). Screens may still carry literal colours in TSX; those are listed as leaks to fix, and fail the run only with --strict.
+// with a hue in its stylesheets must come from LOADOUT's palette (chart series colours excepted, see SERIES), and only tokens.css may
+// write one out: every other stylesheet reads the tokens. Grays (black or white at any alpha, for shadows) are always fine. Named
+// colours are not. The stylesheets must stay clean (exit 1). Screens may still carry literal colours in TSX; those are listed as leaks
+// to fix, and fail the run only with --strict.
 // Dependency-free on purpose.
 //
 //   bun run staff-palette                check the stylesheets, list TSX leaks
@@ -38,6 +39,10 @@ const PALETTE = new Set([
   // Derived for contrast (reviewer-orchard-layout.md, Tokens): the dark control edge and the light faint text
   "#868e8b", "#5c5446",
 ]);
+// Chart series colours. LOADOUT's palette has no five hues that stay apart in a chart, for full colour vision or without it, so
+// these are allowed on their own --series-* tokens in tokens.css and nowhere else.
+const SERIES = new Set(["#1f6fd0", "#338ced", "#d35a17", "#e76624", "#008f73", "#00a888", "#a87200", "#d28e05", "#6a4ce2", "#9887ef"]);
+const SERIES_TOKEN = /^\s*--series-[a-z]+\s*:/;
 const TOKEN_FILE = /(^|\/)tokens\.css$/;
 
 const NAMED = /(?<![\w-])(red|orange|yellow|green|cyan|blue|purple|pink|magenta|violet|indigo|teal|lime|aqua|navy|maroon|olive|crimson|gold|coral|salmon|tomato|turquoise|fuchsia)(?![\w-])/gi;
@@ -162,11 +167,12 @@ const NOT_PAINT = /placeholder="[^"]*"|[=!]==\s*"[^"]*"|\berror #\d+/gi;
 function scan(file, isCss) {
   const text = strip(readFileSync(file, "utf8"), isCss);
   const tokens = isCss && TOKEN_FILE.test(file.split(path.sep).join("/")); // Windows paths use backslashes
-  // In tokens.css a hued colour must be in the palette; anywhere else it must not be written out at all.
-  const allowed = (hex) => tokens && hex !== null && PALETTE.has(hex);
+  // In tokens.css a hued colour must be in the palette, or a series colour on a --series-* token; anywhere else it must not be
+  // written out at all.
+  const allowedOn = (line) => (hex) => tokens && hex !== null && (PALETTE.has(hex) || (SERIES_TOKEN.test(line) && SERIES.has(hex)));
   const named = isCss ? namedInCss : namedInTsx;
   const painted = isCss ? text : text.replace(NOT_PAINT, "");
-  return painted.split("\n").flatMap((line, index) => [...literalHits(line, allowed), ...named(line)].map((value) => ({ line: index + 1, value })));
+  return painted.split("\n").flatMap((line, index) => [...literalHits(line, allowedOn(line)), ...named(line)].map((value) => ({ line: index + 1, value })));
 }
 
 /** Print every hit under the roots and return how many there were. */

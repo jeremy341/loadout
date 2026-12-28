@@ -4,7 +4,7 @@ import { db } from "./db";
 import { HACKATIME_CONSENT_VERSION, hackatimeLinkEnabled, hackatimeOAuthConfig } from "./hackatime/oauth";
 import { hcaAddressOn } from "./hca";
 import { countLapseRecordings } from "./lapse-server";
-import { fetchGithubReadme, fetchGithubRepoFiles } from "./readme-source";
+import { fetchGithubReadme, fetchGithubRepoFiles, type ReadOptions } from "./readme-source";
 import { uploadsEnabled } from "./uploads";
 
 export type ShipSources = {
@@ -42,12 +42,12 @@ async function hasMailingAddress(ownerId: string): Promise<boolean | null> {
   return person?.hcaHasAddress ?? null;
 }
 
-async function repositorySources(project: SourceProject): Promise<ShipSources> {
-  if (project.track !== "Hardware") return { readmeText: await fetchGithubReadme(project.repoUrl) };
+async function repositorySources(project: SourceProject, options: ReadOptions): Promise<ShipSources> {
+  if (project.track !== "Hardware") return { readmeText: await fetchGithubReadme(project.repoUrl, undefined, options) };
 
   const [readmeText, repoFiles, lapseRecordings] = await Promise.all([
-    fetchGithubReadme(project.repoUrl),
-    fetchGithubRepoFiles(project.repoUrl),
+    fetchGithubReadme(project.repoUrl, undefined, options),
+    fetchGithubRepoFiles(project.repoUrl, undefined, options),
     countLapseRecordings(project).catch(() => undefined),
   ]);
   // An empty README means "missing" only when the repository tree was read and holds no root README.
@@ -56,9 +56,10 @@ async function repositorySources(project: SourceProject): Promise<ShipSources> {
   return { readmeText: unread ? null : readmeText, repoFiles, lapseRecordings };
 }
 
-export async function shipSources(project: SourceProject): Promise<ShipSources> {
+// A page view passes rememberFailure; the submit action does not, so a submit always asks GitHub again after a failure.
+export async function shipSources(project: SourceProject, options: ReadOptions = {}): Promise<ShipSources> {
   const [repository, cover, seconds, address] = await Promise.all([
-    repositorySources(project),
+    repositorySources(project, options),
     hasCover(project.id),
     hackatimeSeconds(project),
     hasMailingAddress(project.ownerId),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { fetchGithubReadme, fetchGithubRepoFiles, parseGithubRepo } from "./readme-source";
+import { fetchGithubReadme, fetchGithubRepoFiles, forgetGithubReadme, parseGithubRepo } from "./readme-source";
 
 describe("parseGithubRepo (Pixl: only GitHub addresses are read)", () => {
   it("reads owner and repo from a GitHub address, with or without .git", () => {
@@ -15,8 +15,34 @@ describe("parseGithubRepo (Pixl: only GitHub addresses are read)", () => {
   });
 });
 
+// Runs with the site's GitHub token set to `token`, and puts the old value back.
+async function withToken(token: string | undefined, run: () => Promise<void>) {
+  const previous = process.env.LOADOUT_GITHUB_TOKEN;
+  if (token === undefined) delete process.env.LOADOUT_GITHUB_TOKEN;
+  else process.env.LOADOUT_GITHUB_TOKEN = token;
+  try {
+    await run();
+  } finally {
+    if (previous === undefined) delete process.env.LOADOUT_GITHUB_TOKEN;
+    else process.env.LOADOUT_GITHUB_TOKEN = previous;
+  }
+}
+
 describe("fetchGithubRepoFiles", () => {
-  it("returns only repository file paths from a complete GitHub tree without sending credentials", async () => {
+  it("sends the site's token to GitHub, and reads as a visitor when GitHub rejects it", async () => {
+    await withToken("expired", async () => {
+      const sent: (string | null)[] = [];
+      const fake = (async (_url: string, init?: RequestInit) => {
+        const token = new Headers(init?.headers).get("authorization");
+        sent.push(token);
+        return token ? new Response("", { status: 401 }) : Response.json({ truncated: false, tree: [{ path: "README.md", type: "blob" }] });
+      }) as unknown as typeof fetch;
+      expect(await fetchGithubRepoFiles("https://github.com/acme/widget", fake)).toEqual(["README.md"]);
+      expect(sent).toEqual(["Bearer expired", null]);
+    });
+  });
+
+  it("returns only repository file paths from a complete GitHub tree, with no credentials when none are set", async () => {
     const requests: { url: string; init?: RequestInit }[] = [];
     const fake = (async (url: string, init?: RequestInit) => {
       requests.push({ url, init });
@@ -96,5 +122,51 @@ describe("fetchGithubReadme", () => {
     const fake = (async () => { called = true; return new Response("x"); }) as unknown as typeof fetch;
     expect(await fetchGithubReadme("https://gitlab.com/acme/widget", fake)).toBe("");
     expect(called).toBe(false);
+  });
+});
+
+// Only the default fetch is cached, so these swap the global one.
+describe("a failed read, remembered for page views only", () => {
+  const url = "https://github.com/acme/failure-memory";
+  const view = { rememberFailure: true };
+  const withFetch = async (run: (state: { calls: number; up: boolean }) => Promise<void>) => {
+    const real = globalThis.fetch;
+    const state = { calls: 0, up: false };
+    globalThis.fetch = (async (address: string) => {
+      state.calls += 1;
+      if (!state.up) return new Response("", { status: 503 });
+      return address.endsWith("/readme") ? new Response("# Up", { status: 200 }) : Response.json({ truncated: false, tree: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await run(state);
+    } finally {
+      globalThis.fetch = real;
+      forgetGithubReadme(url);
+    }
+  };
+
+  it("does not ask GitHub for the README again on the next view, but does for a submit, and a success clears it", async () => {
+    await withFetch(async (state) => {
+      expect(await fetchGithubReadme(url, undefined, view)).toBeNull();
+      expect(await fetchGithubReadme(url, undefined, view)).toBeNull();
+      expect(state.calls).toBe(1);
+      state.up = true;
+      expect(await fetchGithubReadme(url)).toBe("# Up");
+      expect(state.calls).toBe(2);
+      expect(await fetchGithubReadme(url, undefined, view)).toBe("# Up");
+      expect(state.calls).toBe(2);
+    });
+  });
+
+  it("does the same for the file list", async () => {
+    await withFetch(async (state) => {
+      expect(await fetchGithubRepoFiles(url, undefined, view)).toBeNull();
+      expect(await fetchGithubRepoFiles(url, undefined, view)).toBeNull();
+      expect(state.calls).toBe(1);
+      state.up = true;
+      expect(await fetchGithubRepoFiles(url)).toEqual([]);
+      expect(await fetchGithubRepoFiles(url, undefined, view)).toEqual([]);
+      expect(state.calls).toBe(2);
+    });
   });
 });

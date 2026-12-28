@@ -1,0 +1,5 @@
+/* The shape of a page while it loads (PageSkeleton). The first line is as tall as a page title, so little moves when the page arrives. */
+.pf .pf-page-skel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); }
+.pf .pf-page-skel .pf-skel-line { max-width: 420px; margin: 0; }
+.pf .pf-page-skel .pf-skel-line:first-of-type { max-width: 240px; height: 44px; }
+.pf .pf-page-skel .pf-skel-block { min-height: 120px; }

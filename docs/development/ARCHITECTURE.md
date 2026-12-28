@@ -16,7 +16,7 @@ Frontmatter supplies title/description/group/order/status; filenames supply URL 
 
 The search index contains reviewed public headings/text only. Internal docs, plans, design history and source repositories are not scanned or published.
 
-The Docs layout owns bounded sidebar, article and contents panes. Native scrolling stays inside them; scrollbar chrome is hidden. SmoothScroll detects /docs and disables Lenis. Homepage motion/assets and the Docs tab remain separate.
+The Docs layout owns bounded sidebar, article and contents panes. Native scrolling stays inside them; scrollbar chrome is hidden. SmoothScroll detects /docs and /dashboard and disables Lenis there. Homepage motion/assets and the Docs tab remain separate.
 
 ## Content ownership
 

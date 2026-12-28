@@ -32,6 +32,11 @@ html[data-hide-markings="true"] .pf .pf-jc-hatch { background: none; }
 }
 .pf .pf-jc-strip > li { display: flex; min-width: 0; scroll-snap-align: start; }
 
+/* On a phone the slot in front is a narrow one, so the newest entry shows beside it. */
+@media (max-width: 639px) {
+  .pf .pf-jc-strip:has(> li > .pf-jc-add):has(> li + li) { grid-template-columns: min(40%, calc(120px * var(--reading-scale, 1))); }
+}
+
 .pf .pf-jc { display: flex; flex-direction: column; width: 100%; min-width: 0; color: var(--pf-fg); text-decoration: none; }
 .pf .pf-jc-photo { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-paper-sunk); }
 .pf .pf-jc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }

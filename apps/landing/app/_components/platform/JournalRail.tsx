@@ -69,7 +69,8 @@ export function JournalRail({ head, children }: Readonly<{ head: ReactNode; chil
 
   const move = useCallback((direction: 1 | -1) => {
     const node = strip.current;
-    const card = node?.querySelector("li");
+    // The last one: on a phone the "Log a session" slot in front is narrower than a card.
+    const card = node?.querySelector("li:last-child");
     if (!node || !card) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     node.scrollBy({ left: (card.getBoundingClientRect().width + 16) * direction, behavior: calm ? "auto" : "smooth" });

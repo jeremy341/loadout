@@ -31,6 +31,7 @@
 .pf .pf-op-panel:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-content: start; min-width: 0; }
 .pf .pf-op-panel .ui-panel { min-width: 0; margin: 0; }
 .pf .pf-wb-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--pf-space-5); align-items: start; min-width: 0; }
+.pf .pf-wb-pair > .ui-panel { margin: 0; }
 
 /* ---- Journal: the page's main matter, a head line over a row of cards ---- */
 .pf .pf-wb-journal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; }

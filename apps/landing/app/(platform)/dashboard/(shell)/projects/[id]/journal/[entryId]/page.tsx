@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteJournalEntry } from "@/app/_components/platform/DeleteJournalEntry";
-import { JournalEntryCard } from "@/app/_components/platform/JournalEntryCard";
+import { JournalEntryView } from "@/app/_components/platform/JournalEntryView";
 import { Button } from "@/components/ui/Button";
-import "@/app/_components/platform/project-page.css";
-import "@/app/_components/platform/project-show.css";
 import { db } from "@/lib/platform/db";
 import { journalOpen } from "@/lib/platform/journal";
 import { listJournal } from "@/lib/platform/journal-data";
@@ -32,32 +29,22 @@ export default async function JournalEntryPage({ params }: Readonly<{ params: Pr
   const base = `/dashboard/projects/${project.id}`;
 
   return (
-    <div className="pf-column pf-entry-page">
-      <Link className="pf-back" href={base}>
-        <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-          <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
-        </svg>
-        Back to {project.title}
-      </Link>
-      <h1 className="pf-sr">{entry.title}</h1>
-      <div data-testid="journal-entry-full">
-        <JournalEntryCard
-          entry={previewEntry({ title: entry.title, body: entry.body, hours: entry.hours, date: entry.createdAt, photos: photos[entry.id] ?? [] })}
-          handle={project.owner.handle}
-          titleId={`entry-${entry.id}`}
-          edited={entry.editedAt !== null}
-          arrivalEntryId={entry.id}
-        >
-          {open ? (
-            <div className="pf-spp-entry-actions">
-              <Button variant="ghost" href={`${base}/journal/${entry.id}/edit`} aria-label={`Edit entry ${entry.title}`}>
-                Edit
-              </Button>
-              {entry.status === "approved" ? null : <DeleteJournalEntry id={entry.id} title={entry.title} after={base} />}
-            </div>
-          ) : null}
-        </JournalEntryCard>
-      </div>
-    </div>
+    <JournalEntryView
+      back={{ href: base, title: project.title }}
+      entry={previewEntry({ title: entry.title, body: entry.body, hours: entry.hours, date: entry.createdAt, photos: photos[entry.id] ?? [] })}
+      handle={project.owner.handle}
+      edited={entry.editedAt !== null}
+      arrivalEntryId={entry.id}
+      actions={
+        open ? (
+          <div className="pf-spp-entry-actions">
+            <Button href={`${base}/journal/${entry.id}/edit`} aria-label={`Edit entry ${entry.title}`}>
+              Edit
+            </Button>
+            {entry.status === "approved" ? null : <DeleteJournalEntry id={entry.id} title={entry.title} after={base} />}
+          </div>
+        ) : null
+      }
+    />
   );
 }

@@ -14,9 +14,10 @@ html body .pf.pf :is(h1, h2, h3, h4, .ui-btn, .ui-tab, .pf-btn, .pf-side a, .pf-
 .pf:is(.pf-workbench, .pf-focus, .pf-signin) { font-size: var(--pf-text-body); }
 
 /* ---- Field Zine page layer ----
-   One fixed, static sheet of engineering paper behind the shell: grid, one soft gold glow, a top-to-bottom shade. It sits
-   under the koi (same layer, later in the page) and every sheet. Hide background grid empties --pf-page-line; strong contrast and forced colours
-   remove the layer and leave the flat --pf-bg. Colours are in tokens.css. */
+   One fixed, static layer behind the shell: stepped rock layers with a few ore specks, over a top-to-bottom shade. The layers
+   start below the page title, so headings sit on a calm area. It sits under the koi (same layer, later in the page) and every
+   sheet. Hide background grid empties --pf-page-strata; strong contrast and forced colours remove the layer and leave the flat
+   --pf-bg. Colours are in tokens.css and in the two drawings. */
 .pf:is(.pf-workbench, .pf-focus, .pf-signin) { isolation: isolate; background-image: none; }
 .pf:is(.pf-workbench, .pf-focus, .pf-signin)::before {
   content: "";
@@ -25,11 +26,11 @@ html body .pf.pf :is(h1, h2, h3, h4, .ui-btn, .ui-tab, .pf-btn, .pf-side a, .pf-
   z-index: -1;
   pointer-events: none;
   background-image:
-    linear-gradient(var(--pf-page-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--pf-page-line) 1px, transparent 1px),
-    radial-gradient(60% 48% at 55% 46%, var(--pf-page-glow), transparent 72%),
+    var(--pf-page-strata),
     linear-gradient(165deg, var(--pf-page-top), var(--pf-page-mid) 55%, var(--pf-page-end));
-  background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
+  background-position: left bottom, left top;
+  background-repeat: repeat-x, no-repeat;
+  background-size: 1440px 900px, 100% 100%;
 }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf:is(.pf-workbench, .pf-focus, .pf-signin)::before { content: none; }
 @media (forced-colors: active), (prefers-contrast: more), print {

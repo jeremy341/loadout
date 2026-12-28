@@ -1,18 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { queueSavedJournalEntry } from "@/components/effects/tape/saved-journal-entry";
-import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { InlineError } from "@/components/ui/InlineError";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Panel } from "@/components/ui/Panel";
 import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, lapseAdvice } from "@/lib/platform/journal";
 import { addJournalEntry, updateJournalEntry, type JournalFormState } from "@/lib/platform/journal-actions";
 import {
@@ -28,6 +25,7 @@ import type { WriterData } from "@/lib/platform/journal-writer-data";
 import { mediaUrl } from "@/lib/platform/media-url";
 import { journalTextLength, journalTextNeeded } from "@/lib/platform/journal";
 import { journalLockedText } from "@/lib/platform/project-status";
+import { BackLink } from "./BackLink";
 import { JournalEntryCard } from "./JournalEntryCard";
 import { PfModal } from "./PfModal";
 import "./journal-writer.css";
@@ -75,10 +73,10 @@ function writeDraft(key: string, draft: Draft | null) {
   }
 }
 
-// The full page journal writer, a focus page: the way back, the title, titled guideline and compose Panels, then Title, Time spent,
-// the writing box with its toolbar, photos, the Lapse link (Hardware only), and the one primary
-// Save with its inline state beside it. Preview is a button that swaps the writing box for
-// how a visitor will read the entry; it is not live. Unsent text is kept in sessionStorage only.
+// The full page journal writer, a focus page: the way back, the title, then one form. The fields are the plate on the left (title, time,
+// the writing box with its toolbar, photos, the Lapse link on Hardware); the guidelines and the one primary Save, with its state, are
+// on the right on a wide screen. Preview is a button that swaps the writing box for how a visitor will read the entry; it is not live.
+// Unsent text is kept in sessionStorage only.
 export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; uploadsOn: boolean }>) {
   const { project, entry } = data;
   const router = useRouter();
@@ -268,34 +266,29 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
   const summaryErrors = summaryTarget && state.status === "error" ? [{ fieldId: summaryTarget, message: state.message }] : [];
 
   return (
-    <div className="pf-jw" data-focus-width="wide">
-      <Link className="pf-back" href={`/dashboard/projects/${project.id}`}>
-        <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-          <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
-        </svg>
-        Back to {project.title}
-      </Link>
+    <div className="pf-jw" data-focus-width="writer">
+      <BackLink href={`/dashboard/projects/${project.id}`}>Back to {project.title}</BackLink>
       <PageHeader title={entry ? "Edit journal entry" : "New journal entry"} lead={`Project: ${project.title}`} />
 
       {!data.open ? (
-        <Panel title="Journal locked" className="pf-jw-state-panel">
-          <p className="pf-journal-locked" role="note">
-            {journalLockedText(data.project.rejected)}
-          </p>
-        </Panel>
+        <section className="pf-jw-plate pf-plate" aria-labelledby={`${ids.body}-locked`}>
+          <h2 id={`${ids.body}-locked`}>Journal locked</h2>
+          <p className="pf-journal-locked" role="note">{journalLockedText(project.rejected)}</p>
+        </section>
       ) : (
         <>
-          <Panel title="Journal entry guidelines" className="pf-jw-guide-panel" action={<Image className="pf-z-icon pf-z-ornament" src="/loadout/sprites/document.png" alt="" width={32} height={32} unoptimized />}>
-            <ul className="pf-jw-guide">
-              <li>Include your thoughts, failures and dead ends, not just the final steps.</li>
-              <li>A journal is optional. Write an entry whenever you want to show your progress.</li>
-              <li>If an entry logs time, write 100 characters for every hour, and at least 100. Images do not count.</li>
-              <li>{uploadsOn ? "Add one photo for every 4 hours, and at least one." : "Photos are not required yet, because uploads are off on this site."}</li>
-            </ul>
-          </Panel>
+          <form ref={form} action={action} onSubmit={onSubmit} className="pf-jw-form" noValidate>
+            <section className="pf-jw-guide" aria-labelledby={`${ids.body}-guide`}>
+              <h2 id={`${ids.body}-guide`}>Journal entry guidelines</h2>
+              <ul>
+                <li>Include your thoughts, failures and dead ends, not just the final steps.</li>
+                <li>A journal is optional. Write an entry whenever you want to show your progress.</li>
+                <li>If an entry logs time, write 100 characters for every hour, and at least 100. Images do not count.</li>
+                <li>{uploadsOn ? "Add one photo for every 4 hours, and at least one." : "Photos are not required yet, because uploads are off on this site."}</li>
+              </ul>
+            </section>
 
-          <Panel title="Entry details" className="pf-jw-compose-panel">
-            <form ref={form} action={action} onSubmit={onSubmit} className="pf-jw-form" noValidate>
+            <div className="pf-jw-main pf-jw-plate pf-plate">
               <FormErrorSummary errors={summaryErrors} focusOnShow={false} />
               <input type="hidden" name="projectId" value={project.id} />
               {entry ? <input type="hidden" name="entryId" value={entry.id} /> : null}
@@ -495,18 +488,18 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                   ) : null}
                 </div>
               ) : null}
+            </div>
 
+            <div className="pf-jw-send pf-jw-plate pf-plate" role="group" aria-label="Save">
               {bannerError ? <Callout tone="error" live className="pf-jw-callout">{bannerError}</Callout> : null}
-              <ActionBar className="pf-jw-actions" label="Save">
-                <p className="pf-jw-saved" role="status" aria-live="polite" data-testid="save-status">
-                  {status}
-                </p>
-                <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving" disabled={uploading}>
-                  {entry ? "Save changes" : "Save journal entry"}
-                </Button>
-              </ActionBar>
-            </form>
-          </Panel>
+              <p className="pf-jw-saved" role="status" aria-live="polite" data-testid="save-status">
+                {status}
+              </p>
+              <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving" disabled={uploading}>
+                {entry ? "Save changes" : "Save journal entry"}
+              </Button>
+            </div>
+          </form>
 
           <PfModal
             open={removeId !== null}

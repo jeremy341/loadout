@@ -144,7 +144,7 @@
 
 .pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tabs-list { gap: var(--pf-space-2); }
 .pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab { border: var(--pf-bw-1) solid var(--pf-field-bd); padding: var(--pf-space-2) var(--pf-space-4); color: var(--pf-fg); font-size: var(--pf-text-16); text-decoration: none; }
-.pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] { border-color: var(--pf-fg); background: var(--pf-cur-bg); color: var(--pf-cur-fg); box-shadow: inset 0 -3px 0 var(--pf-cur-fg); }
+.pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] { border-color: var(--pf-fg); background: var(--pf-fg); color: var(--pf-paper); box-shadow: none; }
 .pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] .ui-tab-count { color: inherit; }
 @media (forced-colors: active) {
   .pf.pf .ui-tabs.ui-choice[data-kind="segmented"] .ui-tab[aria-checked="true"] { border-color: Highlight; color: Highlight; box-shadow: none; text-decoration: underline; }

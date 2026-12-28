@@ -6,6 +6,7 @@ import { isMandatory, NOTIFICATION_KINDS, type NotificationKind } from "@/lib/pl
 import { InlineError } from "@/components/ui/InlineError";
 import { Switch } from "@/components/ui/Field";
 import "./notifications.css";
+import "./records.css";
 
 const LABELS: Record<NotificationKind, string> = {
   kudos: "Someone gives kudos to your project",
@@ -54,10 +55,10 @@ export function NotificationPrefs({ initial }: Readonly<{ initial: Record<Notifi
   }
 
   return (
-    <section className="pf-nt-sec pf-paper" aria-labelledby="pf-nt-prefs">
+    <section className="pf-nt-sec pf-plate" aria-labelledby="pf-nt-prefs">
       <h2 id="pf-nt-prefs" className="pf-nt-h pf-z-heading">Tell me when</h2>
-      <p className="pf-nt-note pf-z-note" id="pf-nt-prefs-note">Each change saves as soon as you switch it.</p>
-      <ul className="pf-nt-prefs" aria-describedby="pf-nt-prefs-note">
+      <p className="pf-nt-note" id="pf-nt-prefs-note">Each change saves as soon as you switch it.</p>
+      <ul className="pf-nt-prefs pf-rec-list" aria-describedby="pf-nt-prefs-note">
         {NOTIFICATION_KINDS.filter((kind) => !isMandatory(kind)).map((kind) => (
           <li key={kind}>
             <Switch label={LABELS[kind]} checked={prefs[kind]} onChange={(event) => void change(kind, event.currentTarget.checked)} />

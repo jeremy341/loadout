@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { loadMoreNotifications, markAllReadAction, markReadAction, type NotificationItem } from "@/app/(platform)/dashboard/(shell)/notifications/actions";
 import { Button } from "@/components/ui/Button";
-import { Panel } from "@/components/ui/Panel";
+import { EmptyState } from "@/components/ui/EmptyState";
 import "./notifications.css";
+import "./records.css";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
@@ -73,18 +74,18 @@ export function NotificationsList({ initialItems, initialCursor }: Readonly<{ in
   }
 
   if (items.length === 0) {
-    return <Panel title="Nothing yet" className="pf-nt-empty"><p>Kudos, follows, invites and ship results show up here.</p></Panel>;
+    return <EmptyState className="pf-rec-empty pf-nt-empty">Nothing yet. Kudos, follows, invites and ship results show up here.</EmptyState>;
   }
 
   return (
-    <section className="pf-nt-sec pf-paper" aria-labelledby="pf-nt-all">
+    <section className="pf-nt-sec pf-plate" aria-labelledby="pf-nt-all">
       <div className="pf-nt-bar">
         <h2 id="pf-nt-all" className="pf-nt-h pf-z-heading">All</h2>
         <Button variant="ghost" onClick={markAll} disabled={unread === 0 || pending}>
           Mark all read
         </Button>
       </div>
-      <ul className="pf-nt-list">
+      <ul className="pf-nt-list pf-rec-list">
         {items.map((item) => {
           const inner = (
             <>

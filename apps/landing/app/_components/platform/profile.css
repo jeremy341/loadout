@@ -1,7 +1,7 @@
 /* The account control (pf-account-*), the shared internal tabs and Toolbelt rows (pf-prof-*, used by the project page and Explore) and the
    profile page itself (pf-pr-*, pf-sp-*: identity, text tabs, Track levels, projects grid, tools). Tokens only; nothing here animates. */
 
-/* ---- Account control in the top bar ---- */
+/* ---- Account control at the foot of the rail (shell.css opens its menu upward) ---- */
 .pf .pf-account { position: relative; flex: none; }
 .pf .pf-account-button { padding: 0; font: inherit; cursor: pointer; }
 .pf .pf-account-button[data-current="true"] { border: 2px solid var(--pf-link); }

@@ -121,10 +121,10 @@ Built in this session against this brief, by the same agent that wrote it. The `
 
 _Merged from `docs-sidebar-paper.md` (removed brief, see git history) (its decisions kept; its dated status removed)._
 
-The Docs are stream S4's area. Coordinate before touching them. The Docs sidebar is the dashboard sidebar with a longer list, not a separate product: one cut-paper sheet with the dashboard's wavy right edge and drop shadow. Its controls are text, not boxes. The current guide is marked the way the dashboard marks its current page: heavier weight and a 2px left indicator, never a filled slab.
+The Docs are stream S4's area. Coordinate before touching them. The Docs sidebar is the dashboard sidebar with a longer list, not a separate product: the same flat rail (28 Dec 2026, [platform-plates.md](platform-plates.md)). Its controls are text, not boxes. The current guide is marked the way the dashboard marks its current page: an ink fill.
 
-- **Sheet.** `.pf .pf-side.pf-paper` (`shell.css`, `paper.css`), with the paper edge copied onto the side, because the shared shell is not edited. The list scrolls inside `.pf-side-docs` (`app/docs/docs-embedded.css`). The sheet edge, the head and the foot stay where they are.
-- **Links.** 44px tall, 16px weight 500, sentence case, no marker. The current link has a 2px left border in the link colour and weight 600, with no background. Hover adds a quiet background only.
+- **Rail.** `.pf .pf-side` (`shell.css`), unchanged for the Docs. The list scrolls inside `.pf-side-scroll`; the head and the foot stay where they are.
+- **Links.** 44px tall, 16px weight 500, sentence case, no marker. The current link is an ink fill. Hover adds a quiet background only.
 - **Back to projects.** A plain 44px text link with a left arrow and the pixel face, no box. Its accessible name is "Back to projects".
 - **Search.** The field keeps its one-line label, "Search documentation" (`app/docs/DocsSearch.tsx`). The idle helper is visually hidden but stays in the DOM. Loading, results and errors still show. Keyboard: arrows, Home and End, Escape, Enter.
 - **Group labels.** 14px pixel face, full ink, 1px letter-spacing.

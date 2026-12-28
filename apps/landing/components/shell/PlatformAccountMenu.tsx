@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { ACCOUNT_MENU } from "@/lib/platform/nav";
+import { ACCOUNT_MENU, type NavItem } from "@/lib/platform/nav";
 import "@/app/_components/platform/account-signout.css";
 import "@/app/_components/platform/profile.css";
 
-
-// The account control at the top right: one square button with the builder's Slack picture (the user icon when there is none, or
-// when it fails to load). The handle is in the button's name, not on screen. It opens, downward, a small panel with Profile, Ledger, Notifications, Orders, Referrals and Settings (the bell beside it carries the unread count). A disclosure, not an ARIA menu:
-// the links are ordinary links in Tab order. Escape closes it and returns focus to the button; so do a press outside and
-// Tab leaving the control; following a link closes it.
+// The account control at the foot of the rail: the builder's Slack picture (the user icon when there is none, or when it fails to load)
+// and handle in one button. It opens, upward, a small panel with Profile, Ledger, Notifications, Orders, Referrals, Settings and Sign out.
+// A disclosure, not an ARIA menu: the links are ordinary links in Tab order. Escape closes it and returns focus to the button; so do a
+// press outside and Tab leaving the control; following a link closes it. On a phone the same links are a list in the More sheet
+// (PlatformAccountLinks), so there is no menu inside a menu.
 export function PlatformAccountMenu({ handle = null, avatar = null, onNavigate }: Readonly<{ handle?: string | null; avatar?: string | null; onNavigate?: () => void }>) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ export function PlatformAccountMenu({ handle = null, avatar = null, onNavigate }
   return (
     <div
       className="pf-account"
-           ref={root}
+      ref={root}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.stopPropagation();
@@ -67,6 +67,7 @@ export function PlatformAccountMenu({ handle = null, avatar = null, onNavigate }
             <rect x="3" y="9" width="10" height="5" />
           </svg>
         )}
+        <span className="pf-account-name">{handle ?? "Account"}</span>
       </button>
       <nav className="pf-account-menu" id={panelId} aria-label="Account" hidden={!open}>
         <ul>
@@ -81,13 +82,37 @@ export function PlatformAccountMenu({ handle = null, avatar = null, onNavigate }
             </li>
           ))}
           <li>
-            {/* A plain form post: it works without script, and the route checks the request came from this site. */}
-            <form className="pf-signout" method="post" action="/api/auth/signout">
-              <button type="submit">Sign out</button>
-            </form>
+            <SignOut />
           </li>
         </ul>
       </nav>
     </div>
+  );
+}
+
+function SignOut() {
+  // A plain form post: it works without script, and the route checks the request came from this site.
+  return (
+    <form className="pf-signout" method="post" action="/api/auth/signout">
+      <button type="submit">Sign out</button>
+    </form>
+  );
+}
+
+// The account links as a plain list, for the More sheet. `links` leaves out what the sheet already shows.
+export function PlatformAccountLinks({ links, onNavigate }: Readonly<{ links: readonly NavItem[]; onNavigate: () => void }>) {
+  const pathname = usePathname();
+  return (
+    <nav className="pf-tabs pf-side-you" aria-label="Account">
+      <p className="pf-tabs-label" aria-hidden="true">You</p>
+      <ul>
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} aria-current={pathname === link.href ? "page" : undefined} onClick={onNavigate}>{link.label}</Link>
+          </li>
+        ))}
+        <li><SignOut /></li>
+      </ul>
+    </nav>
   );
 }

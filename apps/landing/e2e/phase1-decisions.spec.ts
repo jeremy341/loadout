@@ -69,7 +69,7 @@ test("/dashboard opens Projects and there is no Home link", async ({ page }) => 
   await expect(page).toHaveURL(/\/dashboard\/projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
   const nav = page.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Expeditions", "Docs", "Explore", "Community", "Shop", "Orders", "Custom Orders"]);
   await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
 });
 
@@ -168,7 +168,7 @@ test("the wizard opens with no sidebar and no top bar, and a Close control back 
   await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("complementary", { name: "Site" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Participant" })).toHaveCount(0);
-  await expect(page.locator(".pf-strip")).toHaveCount(0);
+  await expect(page.locator(".pf-strip, .pf-tabbar")).toHaveCount(0);
   await expect(page.locator("a.pf-ore")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Account" })).toHaveCount(0);
   const close = page.getByRole("link", { name: /Close/ });

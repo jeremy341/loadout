@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { SHOTS } from "./shots";
 
-// Redesign phase 1 and its follow-up: the six-link sidebar (900px and up), the top bar with Display, Ore, the bell and the account menu at the top right,
-// the drawer (under 900px), the one modal (the Projects filter) and the old addresses. Local development
+// The shell: the grouped rail with Ore, the bell, the account menu and the theme at its foot (900px and up), the slim top bar, the bottom
+// bar of five and the More sheet (under 900px), the one modal (the Projects filter) and the old addresses. Local development
 // opens without sign-in as the builder test account (see platform.spec.ts).
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [320, 390, 471, 700, 900, 1440] as const;
@@ -20,10 +20,10 @@ async function openProjects(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible({ timeout: 30000 });
 }
 
-async function openDrawer(page: Page) {
-  const menu = page.getByRole("button", { name: "Menu" });
+async function openMore(page: Page) {
+  const more = page.getByRole("button", { name: "More", exact: true });
   await expect(async () => {
-    await menu.click();
+    await more.click();
     await expect(page.getByRole("complementary", { name: "Site" })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
 }
@@ -41,47 +41,40 @@ async function openModal(page: Page) {
   return { trigger, dialog };
 }
 
-test("at 1440 the sidebar holds ten links and the theme switch, and the top bar holds Display, Ore, the bell and Account at the top right", async ({ page }) => {
+test("at 1440 the rail holds three groups of links, and Account, the bell, Ore and the theme at its foot, with no top bar", async ({ page }) => {
   await setup(page, 1440, 900);
   await openProjects(page);
   const side = page.getByRole("complementary", { name: "Site" });
   await expect(side).toBeVisible();
   const nav = side.getByRole("navigation", { name: "Participant" });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
-  // Ten plain links: no group headings, no lists named after groups.
-  await expect(nav.getByRole("list", { name: /Build|Discover|Me/ })).toHaveCount(0);
-  await expect(side.locator(".pf-tab-heading")).toHaveCount(0);
-  for (const gone of ["Ideas", "Profile", "Ledger", "Settings"]) await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("list", { name: "Build" }).getByRole("link")).toHaveText(["Projects", "Expeditions", "Docs"]);
+  await expect(nav.getByRole("list", { name: "Crew" }).getByRole("link")).toHaveText(["Explore", "Community"]);
+  await expect(nav.getByRole("list", { name: "Kit" }).getByRole("link")).toHaveText(["Shop", "Orders", "Custom Orders"]);
+  // Eight links, each with one decorative sprite.
+  await expect(nav.getByRole("link")).toHaveCount(8);
+  await expect(nav.locator('a img[alt=""]')).toHaveCount(8);
+  for (const gone of ["Overview", "Ideas", "Profile", "Ledger", "Settings", "Referrals"]) await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "Overview" })).toHaveCount(0);
   await expect(side.getByRole("switch", { name: "Light mode" })).toBeVisible();
-  // Ore and Account are not in the sidebar any more.
-  await expect(side.getByRole("button", { name: "Account" })).toHaveCount(0);
-  await expect(side.locator("a.pf-ore")).toHaveCount(0);
-  const bar = page.locator(".pf-strip");
-  await expect(bar.locator("a.pf-ore")).toHaveAttribute("href", "/dashboard/ledger");
-  await expect(bar.getByRole("link", { name: /^Notifications/ })).toHaveAttribute("href", "/dashboard/notifications");
-  await expect(bar.getByRole("button", { name: "Display" })).toHaveCount(0);
-  const account = bar.getByRole("button", { name: "Account" });
-  await expect(account).toBeVisible();
-  await expect(page.getByRole("button", { name: "Menu" })).toBeHidden();
-  for (const gone of ["Referrals"]) await expect(nav.getByRole("link", { name: gone })).toHaveCount(0);
+  await expect(side.locator("a.pf-ore")).toHaveAttribute("href", "/dashboard/ledger");
+  await expect(side.getByRole("link", { name: /^Notifications/ })).toHaveAttribute("href", "/dashboard/notifications");
+  await expect(side.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
+  // The phone bars are not here.
+  await expect(page.locator(".pf-strip")).toBeHidden();
+  await expect(page.locator(".pf-tabbar")).toBeHidden();
+  // A flush rail, 232px wide, as tall as the window, and nothing reserved beside it.
   const box = await side.boundingBox();
-  // 248px of sidebar and nothing reserved beside it: the fixed accessibility tab is gone from the platform.
-  expect(box?.width).toBe(248);
-  expect(box?.x).toBe(0);
+  expect(box).toEqual({ x: 0, y: 0, width: 232, height: 900 });
   await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
   const mainBox = await page.locator("#platform-main").boundingBox();
-  expect(mainBox && mainBox.x >= 248 && mainBox.x < 248 + 1100).toBe(true);
-  const accountBox = await account.boundingBox();
-  const barBox = await bar.boundingBox();
-  expect(accountBox && barBox && accountBox.x + accountBox.width <= barBox.x + barBox.width + 1 && accountBox.x + accountBox.width >= barBox.x + barBox.width - 40).toBe(true);
-  expect(accountBox && accountBox.x > 248).toBe(true);
+  expect(mainBox && mainBox.x >= 232 && mainBox.y === 0).toBe(true);
+  await expect(page.locator(".ui-page-header-row").first()).toHaveCSS("padding-right", "0px");
   await page.screenshot({ path: join(SHOTS, "shell-fu-1440-dark.png") });
 });
 
-for (const [width, height] of [[1440, 900], [390, 800]] as const) {
-  test(`the account menu opens downward at the top right at ${width} and Escape returns focus to its button`, async ({ page }) => {
+for (const [width, height] of [[1440, 900], [1280, 640]] as const) {
+  test(`the account menu opens upward inside the window at ${width}x${height} and Escape returns focus to its button`, async ({ page }) => {
     await setup(page, width, height);
     await openProjects(page);
     const button = page.getByRole("button", { name: "Account" });
@@ -91,10 +84,11 @@ for (const [width, height] of [[1440, 900], [390, 800]] as const) {
     }).toPass({ timeout: 15000 });
     const panel = page.getByRole("navigation", { name: "Account" });
     await expect(panel.getByRole("link")).toHaveText(["Profile", "Ledger", "Notifications", "Orders", "Referrals", "Settings"]);
+    await expect(panel.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
     const panelBox = await panel.boundingBox();
     const buttonBox = await button.boundingBox();
-    expect(panelBox && buttonBox && panelBox.y >= buttonBox.y + buttonBox.height).toBe(true);
-    expect(panelBox && panelBox.x >= 0 && panelBox.x + panelBox.width <= width).toBe(true);
+    expect(panelBox && buttonBox && panelBox.y >= 0 && panelBox.y + panelBox.height <= buttonBox.y).toBe(true);
+    expect(panelBox && panelBox.x >= 0 && panelBox.x + panelBox.width <= 232).toBe(true);
     await page.screenshot({ path: join(SHOTS, `shell-fu-account-open-${width}-dark.png`) });
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
@@ -102,22 +96,42 @@ for (const [width, height] of [[1440, 900], [390, 800]] as const) {
   });
 }
 
-test("at 390 the top bar holds Menu on the left, Ore, the bell and Account on the right, and the drawer is closed", async ({ page }) => {
+test("at 390 the top bar holds the wordmark, Ore and the bell, the bottom bar holds five places, and the sheet is closed", async ({ page }) => {
   await setup(page, 390, 800);
   await openProjects(page);
   const strip = page.locator(".pf-strip");
-  await expect(strip).toBeVisible();
-  await expect(strip.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(strip.getByRole("link", { name: "LOADOUT" })).toBeVisible();
   await expect(strip.locator("a.pf-ore")).toBeVisible();
   await expect(strip.getByRole("link", { name: /^Notifications/ })).toBeVisible();
-  // There is no Display button in the top bar; the settings live under Account > Settings > Display.
-  await expect(strip.getByRole("button", { name: "Display" })).toHaveCount(0);
-  const menuBox = await strip.getByRole("button", { name: "Menu" }).boundingBox();
-  const accountBox = await strip.getByRole("button", { name: "Account" }).boundingBox();
-  expect(menuBox && accountBox && menuBox.x < 40 && accountBox.x + accountBox.width > 390 - 40).toBe(true);
+  await expect(strip.getByRole("button")).toHaveCount(0);
+  const bar = page.getByRole("navigation", { name: "Main", exact: true });
+  await expect(bar.locator(".pf-tabbar-item")).toHaveText(["Projects", "Explore", "Shop", "Community", "More"]);
+  await expect(bar.locator('[aria-current="page"]')).toHaveText(["Projects"]);
+  const barBox = await bar.boundingBox();
+  expect(barBox && barBox.x === 0 && barBox.width === 390 && Math.round(barBox.y + barBox.height) === 800).toBe(true);
   await expect(page.getByRole("complementary", { name: "Site" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "More", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.screenshot({ path: join(SHOTS, "shell-fu-390-closed-dark.png") });
+});
+
+test("the bottom bar never covers the end of the page or the control in focus", async ({ page }) => {
+  await setup(page, 390, 700);
+  await page.goto("/dashboard/shop");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
+  const top = (await page.locator(".pf-tabbar").boundingBox())!.y;
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const end = await page.locator("#platform-main").evaluate((main) => main.lastElementChild!.getBoundingClientRect().bottom);
+  expect(end).toBeLessThanOrEqual(top);
+  await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById("platform-main")!.focus({ preventScroll: true }); });
+  for (let step = 0; step < 15; step += 1) {
+    await page.keyboard.press("Tab");
+    const bottom = await page.evaluate(() => {
+      const element = document.activeElement;
+      return element?.closest("#platform-main") ? element.getBoundingClientRect() : null;
+    });
+    // A control taller than the room between the bars cannot fit whole; it only has to start above the bar.
+    if (bottom) expect(bottom.height > top - 64 ? bottom.top : bottom.bottom).toBeLessThanOrEqual(top + 1);
+  }
 });
 
 for (const [width, height] of [[1440, 900], [390, 800]] as const) {
@@ -142,44 +156,48 @@ for (const [width, height] of [[1440, 900], [390, 800]] as const) {
   });
 }
 
-test("at 320 Menu, the Ore chip, the bell and Account all fit inside the top bar without overlapping", async ({ page }) => {
-  await setup(page, 320, 700);
-  await openProjects(page);
-  const strip = page.locator(".pf-strip");
-  const stripBox = await strip.boundingBox();
-  expect(stripBox).not.toBeNull();
-  const boxes = [];
-  for (const locator of [strip.getByRole("button", { name: "Menu" }), strip.locator("a.pf-ore"), strip.getByRole("link", { name: /^Notifications/ }), strip.getByRole("button", { name: "Account" })]) {
-    await expect(locator).toBeVisible();
-    const box = await locator.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.x).toBeGreaterThanOrEqual(stripBox!.x - 0.5);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(stripBox!.x + stripBox!.width + 0.5);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
-    boxes.push(box!);
-  }
-  // Left to right: Menu, Ore, bell, Account, with no overlap between neighbours.
-  for (let index = 1; index < boxes.length; index += 1) {
-    expect(boxes[index].x).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width - 0.5);
-  }
-  const chipOverflow = await strip.locator("a.pf-ore").evaluate((element) => element.scrollWidth - element.clientWidth);
-  expect(chipOverflow).toBeLessThanOrEqual(0);
-});
+for (const readingSize of ["100", "200"]) {
+  test(`at 320, reading size ${readingSize}, everything in the two bars fits without overlapping`, async ({ page }) => {
+    await setup(page, 320, 700);
+    await page.addInitScript((size) => localStorage.setItem("loadout-reading-size", size), readingSize);
+    await openProjects(page);
+    await page.evaluate(() => document.fonts.ready);
+    const strip = page.locator(".pf-strip");
+    const rows = [
+      [strip.locator(".pf-brand"), strip.locator("a.pf-ore"), strip.getByRole("link", { name: /^Notifications/ })],
+      await page.locator(".pf-tabbar-item").all(),
+    ];
+    for (const row of rows) {
+      let edge = 0;
+      for (const item of row) {
+        const box = (await item.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(edge - 0.5);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(await item.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+        edge = box.x + box.width;
+      }
+      expect(edge).toBeLessThanOrEqual(320);
+    }
+  });
+}
 
-test("the drawer opens, keeps Tab inside, closes on Escape and gives focus back to Menu", async ({ page }) => {
+test("the More sheet opens, keeps Tab inside, closes on Escape and gives focus back to More", async ({ page }) => {
   await setup(page, 390, 800);
   await openProjects(page);
-  const menu = page.getByRole("button", { name: "Menu" });
-  await openDrawer(page);
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await openMore(page);
   const side = page.getByRole("complementary", { name: "Site" });
-  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
   await expect(side.getByRole("button", { name: "Close" })).toBeFocused();
-  await expect(page.locator("#platform-main")).toHaveAttribute("inert", "");
-  await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
-  // The drawer foot has the theme switch only; Display is under Settings.
+  for (const behind of ["#platform-main", ".pf-strip", ".pf-tabbar"]) await expect(page.locator(behind)).toHaveAttribute("inert", "");
+  // What the bottom bar does not have, then the account links, sign out and the theme.
+  await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Expeditions", "Docs", "Orders", "Custom Orders"]);
+  await expect(side.getByRole("navigation", { name: "Account" }).getByRole("link")).toHaveText(["Profile", "Ledger", "Notifications", "Referrals", "Settings"]);
+  await expect(side.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(side.getByRole("switch", { name: "Light mode" })).toBeVisible();
   await expect(side.getByRole("button", { name: "Display" })).toHaveCount(0);
   await page.screenshot({ path: join(SHOTS, "shell-fu-390-drawer-dark.png") });
-  // Tab never leaves the drawer, in either direction.
+  // Tab never leaves the sheet, in either direction.
   for (let step = 0; step < 16; step += 1) {
     await page.keyboard.press("Tab");
     expect(await side.evaluate((element) => element.contains(document.activeElement))).toBe(true);
@@ -190,29 +208,29 @@ test("the drawer opens, keeps Tab inside, closes on Escape and gives focus back 
   }
   await page.keyboard.press("Escape");
   await expect(side).toBeHidden();
-  await expect(menu).toBeFocused();
-  await expect(menu).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#platform-main")).not.toHaveAttribute("inert", "");
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  for (const behind of ["#platform-main", ".pf-strip", ".pf-tabbar"]) await expect(page.locator(behind)).not.toHaveAttribute("inert", "");
 });
 
-test("the drawer closes on Close, on a press on the scrim and when a section is chosen", async ({ page }) => {
+test("the More sheet closes on Close, on a press on the scrim and when a section is chosen", async ({ page }) => {
   await setup(page, 390, 800);
   await openProjects(page);
   const side = page.getByRole("complementary", { name: "Site" });
-  await openDrawer(page);
+  await openMore(page);
   await side.getByRole("button", { name: "Close" }).click();
   await expect(side).toBeHidden();
-  await openDrawer(page);
-  await page.mouse.click(385, 400);
+  await openMore(page);
+  await page.mouse.click(195, 20);
   await expect(side).toBeHidden();
-  await openDrawer(page);
-  await side.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/explore$/);
+  await openMore(page);
+  await side.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Expeditions" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/shop\/expeditions$/);
   await expect(side).toBeHidden();
 });
 
 for (const width of WIDTHS) {
-  test(`no horizontal scroll at ${width}px, drawer closed and open`, async ({ page }) => {
+  test(`no horizontal scroll at ${width}px, More sheet closed and open`, async ({ page }) => {
     await setup(page, width, 800);
     await openProjects(page);
     const overflow = () =>
@@ -232,7 +250,7 @@ for (const width of WIDTHS) {
     const closed = await overflow();
     expect(closed).toEqual({ page: 0, body: 0, strip: 0, side: 0, main: 0 });
     if (width < 900) {
-      await openDrawer(page);
+      await openMore(page);
       const open = await overflow();
       expect(open.page).toBeLessThanOrEqual(0);
       expect(open.side).toBeLessThanOrEqual(0);
@@ -268,12 +286,12 @@ for (const scheme of ["dark", "light"] as const) {
     if (scheme === "light") await page.screenshot({ path: join(SHOTS, "shell-fu-account-open-1440-light.png") });
   });
 
-  test(`axe finds no WCAG 2.2 AA violation on the strip and the open drawer at 390, ${scheme}`, async ({ page }) => {
+  test(`axe finds no WCAG 2.2 AA violation on the bars and the open More sheet at 390, ${scheme}`, async ({ page }) => {
     await setup(page, 390, 800, scheme);
     await openProjects(page);
     let result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
-    await openDrawer(page);
+    await openMore(page);
     result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
     if (scheme === "light") await page.screenshot({ path: join(SHOTS, "shell-fu-390-drawer-light.png") });

@@ -1,20 +1,36 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { COMMUNITY_TABS } from "./community";
-import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, SIDEBAR_LINKS } from "./nav";
+import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, PHONE_LINKS, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has eight plain links, Projects first, and no groups", () => {
-    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  test("has eight links in three groups, Projects first", () => {
+    expect(SIDEBAR_GROUPS.map((group) => [group.label, ...group.links.map((link) => link.label)])).toEqual([
+      ["Build", "Projects", "Expeditions", "Docs"],
+      ["Crew", "Explore", "Community"],
+      ["Kit", "Shop", "Orders", "Custom Orders"],
+    ]);
     expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
       "/dashboard/projects",
+      "/dashboard/shop/expeditions",
+      "/docs/start",
       "/dashboard/explore",
       "/dashboard/community",
       "/dashboard/shop",
-      "/dashboard/shop/expeditions",
       "/dashboard/orders",
       "/dashboard/custom-orders",
-      "/docs/start",
     ]);
+  });
+
+  test("every link has a sprite of its own that exists", () => {
+    expect(new Set(SIDEBAR_LINKS.map((link) => link.sprite)).size).toBe(SIDEBAR_LINKS.length);
+    for (const link of SIDEBAR_LINKS) expect(existsSync(join(import.meta.dir, `../../public/loadout/sprites/${link.sprite}.png`)), link.sprite).toBe(true);
+  });
+
+  test("the phone bar holds four of the links, and More has the rest", () => {
+    expect(PHONE_LINKS.map((link) => link.label)).toEqual(["Projects", "Explore", "Shop", "Community"]);
+    for (const link of PHONE_LINKS) expect(SIDEBAR_LINKS).toContain(link);
   });
 
   test("has no Overview, no Referrals and no staff link", () => {
@@ -44,7 +60,7 @@ describe("participant sidebar", () => {
     for (const item of ACCOUNT_MENU) expect(item.href.startsWith("/dashboard/")).toBe(true);
   });
 
-  test("the top bar chip leads to the Ledger and the bell to Notifications", () => {
+  test("the Ore link leads to the Ledger and the bell to Notifications", () => {
     expect(LEDGER_HREF).toBe("/dashboard/ledger");
     expect(NOTIFICATIONS_HREF).toBe("/dashboard/notifications");
   });
@@ -124,7 +140,7 @@ describe("current link", () => {
 });
 
 // Every participant destination with a fixed address stays within two interactions of any page that
-// has the shell. One interaction is a click on a sidebar link, the Ore chip or the bell. Two is a sidebar link then a tab in its
+// has the shell. One interaction is a click on a sidebar link, the Ore link or the bell. Two is a sidebar link then a tab in its
 // section, the account menu then a link, Community's tab row, or the All news link on This Era. Addresses with an id are reached from a
 // list page and are covered by the browser test (e2e/platform-nav.spec.ts).
 describe("every fixed destination is reachable within two interactions", () => {

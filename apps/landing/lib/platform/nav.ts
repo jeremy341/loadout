@@ -1,21 +1,45 @@
-// The participant navigation: eight sidebar links, the same for everyone (Projects, Explore, Community, Shop, Expeditions, Orders, Custom Orders, Docs). There
-// are no group headings. Everything else lives in the account area at the top right: the Ore chip links to the Ledger, the bell to
-// Notifications, and the account menu holds Profile, Ledger, Notifications, Orders, Referrals and Settings. Explore is a section
-// with its own tab row (EXPLORE_TABS) so Ideas is one step inside; Expeditions and Orders are sidebar links again.
+// The participant navigation: eight links in three groups, the same for everyone (brief .ulpi/design/platform-plates.md). Build is what you
+// make and how, Crew is other people, Kit is what you get. From 900px they are the rail; below it four of them are the bottom bar
+// (PHONE_LINKS) and the rest open under More. Ore, notifications and the account menu (Profile, Ledger, Notifications, Orders,
+// Referrals, Settings) sit at the foot of the rail. Explore is a section with its own tab row (EXPLORE_TABS) so Ideas is one step inside.
 // Community owns every page under its own address (the tab row on those pages is its own).
 // There is no staff group, ever: reviewer and admin pages are a separate site on their own host (see lib/reviewer/host.ts).
 export type NavItem = { href: string; label: string };
+// `sprite` names a file in public/loadout/sprites. It is decoration: the label says everything.
+export type SidebarItem = NavItem & { sprite: string };
+export type NavGroup = { label: string; links: readonly SidebarItem[] };
 
-export const SIDEBAR_LINKS: readonly NavItem[] = [
-  { href: "/dashboard/projects", label: "Projects" },
-  { href: "/dashboard/explore", label: "Explore" },
-  { href: "/dashboard/community", label: "Community" },
-  { href: "/dashboard/shop", label: "Shop" },
-  { href: "/dashboard/shop/expeditions", label: "Expeditions" },
-  { href: "/dashboard/orders", label: "Orders" },
-  { href: "/dashboard/custom-orders", label: "Custom Orders" },
-  { href: "/docs/start", label: "Docs" },
+export const SIDEBAR_GROUPS: readonly NavGroup[] = [
+  {
+    label: "Build",
+    links: [
+      { href: "/dashboard/projects", label: "Projects", sprite: "equipment-box" },
+      { href: "/dashboard/shop/expeditions", label: "Expeditions", sprite: "probe" },
+      { href: "/docs/start", label: "Docs", sprite: "document" },
+    ],
+  },
+  {
+    label: "Crew",
+    links: [
+      { href: "/dashboard/explore", label: "Explore", sprite: "board" },
+      { href: "/dashboard/community", label: "Community", sprite: "people" },
+    ],
+  },
+  {
+    label: "Kit",
+    links: [
+      { href: "/dashboard/shop", label: "Shop", sprite: "ore-cart-loaded" },
+      { href: "/dashboard/orders", label: "Orders", sprite: "parcel" },
+      { href: "/dashboard/custom-orders", label: "Custom Orders", sprite: "wrench" },
+    ],
+  },
 ];
+
+export const SIDEBAR_LINKS: readonly SidebarItem[] = SIDEBAR_GROUPS.flatMap((group) => group.links);
+
+// The bottom bar on a phone, in this order, before More.
+const PHONE_HREFS = ["/dashboard/projects", "/dashboard/explore", "/dashboard/shop", "/dashboard/community"];
+export const PHONE_LINKS: readonly SidebarItem[] = PHONE_HREFS.flatMap((href) => SIDEBAR_LINKS.filter((link) => link.href === href));
 
 export const ACCOUNT_MENU: readonly NavItem[] = [
   { href: "/dashboard/profile", label: "Profile" },
@@ -26,7 +50,7 @@ export const ACCOUNT_MENU: readonly NavItem[] = [
   { href: "/dashboard/settings", label: "Settings" },
 ];
 
-// Where the top bar controls lead.
+// Where the Ore link and the bell lead.
 export const LEDGER_HREF = "/dashboard/ledger";
 export const NOTIFICATIONS_HREF = "/dashboard/notifications";
 

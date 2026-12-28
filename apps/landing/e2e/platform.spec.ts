@@ -173,6 +173,7 @@ test("the Shop lists track tags and base prices for a builder with no discounts"
 
   // The discount earned in each track. The Your Ore panel was removed on purpose: the Ore chip in the top bar is the one place.
   await expect(page.getByLabel("Your Ore")).toHaveCount(0);
+  await page.getByText("Level discounts", { exact: true }).click();
   const discounts = page.getByRole("list", { name: "Your level discount by track" });
   await expect(discounts.getByRole("link", { name: /Tools.*\d(\.\d)?% off/ })).toHaveAttribute("href", "/dashboard/tracks/tools");
   await expect(discounts.getByRole("link", { name: /Hardware.*\d(\.\d)?% off/ })).toBeVisible();
@@ -327,13 +328,13 @@ for (const path of ["/dashboard/staff/users", "/dashboard/review", "/dashboard/r
   });
 }
 
-// The sidebar has ten links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
-test("the sidebar has the ten participant links and no staff links", async ({ page }) => {
+// The sidebar has eight links and the account menu holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
+test("the sidebar has the eight participant links and no staff links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Expeditions", "Docs", "Explore", "Community", "Shop", "Orders", "Custom Orders"]);
   for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }

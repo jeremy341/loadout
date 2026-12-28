@@ -44,8 +44,12 @@ test("the ship checklist is a thin entry; a draft with gaps shows its blockers o
   // The wizard always sets a track, so that blocker only belongs to old projects.
   await expect(list.getByText("Pick one of the four tracks", { exact: false })).toHaveCount(0);
   await expect(list.getByText("Add the public https address of your source code.")).toBeVisible();
+  // Each missing check links to the place it is fixed.
+  await expect(list.locator('[data-code="source_required"]').getByRole("link", { name: /^Fix in project settings/ })).toHaveAttribute("href", /\?tab=settings$/);
   // Journals are optional, as in Pixl: a bare draft has no journal blocker.
   await expect(list.getByText("journal entry about the work", { exact: false })).toHaveCount(0);
+  // What passed or only waits is folded into one line; opened, it still says why a check waits.
+  await list.locator("summary").click();
   // Uploads off: the image check waits. Uploads on (LOADOUT_UPLOADS): it is a real check and shows its label.
   await expect(list.getByText("Waiting for uploads", { exact: false }).or(list.getByText("Journal entries have photos"))).toBeVisible();
   await expect(list.getByText("Waiting for Hackatime. It does not block you yet.")).toBeVisible();

@@ -18,14 +18,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ShowAndTellSessionPage({ params }: { params: Promise<{ id: string }> }) {
   await requireViewer();
   const { id } = await params;
+  const path = `${COMMUNITY_HOME}/show-and-tell/${id}`;
   const session = findSession(id);
   if (!session) {
     // With the sample preview on, an id that is not a sample session is a plain 404. Without it there are no sessions at all.
     if (communitySamplePreviewOn()) notFound();
     return (
       <>
-        <CommunityHead title="Show & Tell" back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Events</BackLink>} />
-        <EmptyState className="pf-paper">Coming soon. There are no live Show &amp; Tell sessions yet.</EmptyState>
+        <CommunityHead title="Show & Tell" path={path} back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Events</BackLink>} />
+        <EmptyState className="pf-empty-wide">Coming soon. There are no live Show &amp; Tell sessions yet.</EmptyState>
       </>
     );
   }
@@ -34,6 +35,7 @@ export default async function ShowAndTellSessionPage({ params }: { params: Promi
     <>
       <CommunityHead
         title={`Session ${session.number}: ${session.title}`}
+        path={path}
         back={<BackLink href={`${COMMUNITY_HOME}/events#show-and-tell`}>Back to Show &amp; Tell</BackLink>}
       />
 
@@ -41,17 +43,19 @@ export default async function ShowAndTellSessionPage({ params }: { params: Promi
         <p>This session and its builder/project details are examples, not a live event record.</p>
       </Callout>
 
-      <article className="cm-detail pf-paper pf-z-sheet">
-        <p className="cm-detail-body">{session.summary}</p>
-        <DataList className="cm-facts">
-          <DataRow label="Status">{session.status === "past" ? "Held" : "Not scheduled"}</DataRow>
-          {session.status === "upcoming" ? <DataRow label="Date">To be announced</DataRow> : null}
-        </DataList>
+      <article className="cm-detail cm-session-sheet pf-paper pf-z-sheet">
+        <div>
+          <p className="cm-detail-body">{session.summary}</p>
+          <DataList className="cm-facts">
+            <DataRow label="Status">{session.status === "past" ? "Held" : "Not scheduled"}</DataRow>
+            {session.status === "upcoming" ? <DataRow label="Date">To be announced</DataRow> : null}
+          </DataList>
+        </div>
 
         {session.showcases.length === 0 ? (
           <p className="cm-note">No showcases are listed yet.</p>
         ) : (
-          <section className="cm-plain" aria-labelledby="cm-shown-title">
+          <section className="cm-shown" aria-labelledby="cm-shown-title">
             <h2 id="cm-shown-title" className="pf-z-heading">
               Shown
             </h2>

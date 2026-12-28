@@ -1,7 +1,6 @@
-/* Community, laid out like the zine: headings in the display face, big figures with a small label under them, square numbered
-   steps and a zebra table. Only real objects
-   (the Era, the next event, one event or session) are paper; everything else sits on the page with rules between. Type, paper, stats, steps, tables and sprites come from the shared platform styles
-   (pf-paper, pf-z-*); this file only places them. Grids use auto-fit or auto-fill, so a column appears when it fits. */
+/* Community. One torn sheet a page (the Era, the next event, one event, session or note); every other area is a plate with ruled rows
+   (brief .ulpi/design/plates-discover.md). Type, paper, plates, steps and tables come from the shared platform styles (pf-paper,
+   pf-plate, pf-z-*); this file only places them. */
 
 /* ---- Small shared parts ---- */
 .pf .cm-note,.pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
@@ -15,24 +14,32 @@
 .pf .cm-bar { position: relative; height: 16px; border: var(--pf-bw-1) solid var(--pf-rule); background: transparent; }
 .pf .cm-bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--pf-ac); }
 
-/* ---- Second row of choices (Leaderboard range): words under the tabs, each row led by a short label ---- */
-.pf .cm-tool { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--pf-space-3); min-width: 0; }
-.pf .cm-tool-label { display: inline-flex; align-items: center; min-height: var(--pf-control); margin: 0; }
-.pf .cm-list-note { margin-top: var(--pf-space-4); }
+/* A work area: a plate with the usual inner space. */
+.pf .cm-plate { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+@media (max-width: 560px) { .pf .cm-plate { padding: var(--pf-space-4); } }
+
+/* ---- The line over the leaderboard: the range, then which snapshot this is ---- */
+.pf .cm-tool { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; margin: 0 0 var(--pf-space-4); }
+.pf .cm-tool > .cm-note { margin: 0; }
+.pf .cm-list-note { margin-top: var(--pf-space-3); }
 
 /* ---- One event or session on its own page ---- */
-.pf .cm-detail { max-width: var(--pf-narrow); overflow-wrap: anywhere; }
+.pf .cm-detail { overflow-wrap: anywhere; }
+/* One session: what it was beside what was shown. */
+@media (min-width: 900px) {
+  .pf .cm-session-sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: var(--pf-space-7); align-items: start; }
+}
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-session-sheet { display: block; }
 .pf .cm-detail-body { margin: 0 0 var(--pf-space-5); max-width: 65ch; line-height: 1.6; }
 .pf .cm-facts { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
 .pf .cm-facts > .ui-data-row { display: flex; flex: 1 1 160px; flex-direction: column; align-items: flex-start; gap: var(--pf-space-1); min-width: 0; padding: 0; border: 0; }
 .pf .cm-facts .ui-data-value { font-size: var(--pf-text-16); line-height: 1.55; }
 
 /* ---- Show & Tell: ruled rows, the number beside the title and the count at the end ---- */
-.pf .cm-next { margin: 0 0 var(--pf-space-6); }
-.pf .cm-next-line { margin: 0 0 var(--pf-space-4); font-family: var(--pf-font-display); font-weight: 700; font-size: var(--pf-text-28); line-height: 1.2; }
+.pf .cm-next-line { margin: 0 0 var(--pf-space-4); font-family: var(--pf-font-display); font-weight: 700; font-size: var(--pf-text-18); line-height: 1.3; }
 .pf .cm-next .cm-closed { margin: var(--pf-space-4) 0 var(--pf-space-3); }
-.pf .cm-sessions { border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .cm-session { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; padding: var(--pf-space-4) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-session { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .cm-session + .cm-session { border-top: var(--pf-bw-1) solid var(--pf-rule); }
 @media (min-width: 700px) {
   .pf .cm-session { grid-template-columns: 120px minmax(0, 1fr) auto; }
 }
@@ -45,35 +52,49 @@
 .pf .cm-session-main p { margin: var(--pf-space-2) 0 0; max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
 
 .pf .cm-showcases > li { min-width: 0; padding: var(--pf-space-4) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .cm-showcases > li:last-child { padding-bottom: 0; }
 .pf .cm-showcases .pf-z-heading { margin: 0 0 var(--pf-space-2); overflow-wrap: anywhere; }
 .pf .cm-showcases p { margin: 0 0 var(--pf-space-3); line-height: 1.55; }
 .pf .cm-showcases .cm-meta { margin: 0; }
 .pf .cm-track { display: inline-flex; align-items: center; gap: var(--pf-space-2); color: var(--tk-ink, var(--pf-fg)); }
 .pf .cm-track::before { content: ""; width: 10px; height: 10px; background: var(--tk, var(--pf-mut)); }
 
-/* ---- Leaderboard: the zine's zebra table on the page ---- */
-.pf .cm-leader { margin: 0 0 var(--pf-space-4); padding-block: var(--pf-space-2); border-block: var(--pf-bw-1) solid var(--pf-rule); overflow-x: auto; }
-.pf .cm-leader th, .pf .cm-leader td { padding: var(--pf-space-3) var(--pf-space-2); vertical-align: middle; }
+/* ---- Leaderboard: the zebra table on a plate ---- */
+.pf .cm-leader { margin: 0 0 var(--pf-space-5); overflow-x: auto; }
+.pf .cm-leader th, .pf .cm-leader td { padding: var(--pf-space-3) var(--pf-space-4); vertical-align: middle; }
 .pf .cm-leader thead th { color: var(--pf-mut); }
 .pf .cm-leader :is(th, td):nth-child(n + 3) { text-align: end; }
 .pf .cm-leader tbody th.cm-handle { border: 0; font-size: var(--pf-text-16); font-weight: 600; overflow-wrap: anywhere; }
 .pf .cm-rank { color: var(--pf-paper-title); font-family: var(--pf-font-display); font-size: var(--pf-text-22); font-weight: 700; line-height: 1; white-space: nowrap; }
 .pf .cm-tie { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .cm-num { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The hours as a share of the most on the board, beside the figure where the table has room. */
+.pf .cm-hours-bar { display: none; }
+@media (min-width: 800px) {
+  .pf .cm-leader :is(th, td):nth-child(1) { width: 112px; }
+  .pf .cm-leader :is(th, td):nth-child(4) { width: 180px; }
+  .pf .cm-leader :is(th, td):nth-child(3) { width: 42%; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-hours-bar + span { display: inline-block; min-width: 10ch; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-hours-bar { display: inline-block; width: calc(100% - 11ch); height: 12px; vertical-align: middle; background: linear-gradient(var(--pf-era-meter), var(--pf-era-meter)) left / var(--cm-share, 0%) 100% no-repeat; }
+}
 @media (max-width: 639px) {
   .pf .cm-deeper { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* Tighter columns, with "tied" under its rank, so the table fits a phone; only a handle breaks inside a word. */
   .pf .cm-leader th, .pf .cm-leader td { padding-inline: var(--pf-space-1); }
+  .pf .cm-leader :is(th, td):first-child { padding-inline-start: var(--pf-space-3); }
+  .pf .cm-leader :is(th, td):last-child { padding-inline-end: var(--pf-space-3); }
   .pf .cm-rank { font-size: var(--pf-text-18); }
   .pf .cm-tie { display: block; }
 }
 
-/* ---- Events: the next one on paper, the rest ruled rows; the date is the figure in the right column ---- */
+/* ---- Events: the next one on the sheet, the rest rows of a plate; the date is the figure in the right column ---- */
 .pf .cm-section { margin: 0 0 var(--pf-space-6); }
 .pf .cm-list > li { min-width: 0; }
-.pf .cm-event { padding: var(--pf-space-5) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .cm-event:first-child:not(.pf-paper) { border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .cm-event.pf-paper { margin: 0 0 var(--pf-space-2); padding: var(--pf-space-5); border-bottom: 0; }
+.pf .cm-event { padding: var(--pf-space-5); }
+.pf .cm-event:not(.pf-paper) { border: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-paper); }
+.pf .cm-event:not(.pf-paper) + .cm-event { border-top: 0; }
+.pf .cm-event.pf-paper { margin: 0; }
+.pf .cm-event.pf-paper + .cm-event { margin-top: var(--pf-space-4); }
 .pf .cm-event-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
 @media (min-width: 700px) {
   .pf .cm-event-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: var(--pf-space-6); align-items: start; }
@@ -92,4 +113,6 @@
   .pf .cm-bar-fill { background: Highlight; }
   .pf .cm-bar { border-color: CanvasText; }
 }
-.pf .cm-tool .ui-tabs[data-kind="segmented"] { margin: 0; }
+@media (max-width: 560px) {
+  .pf .cm-event, .pf .cm-session { padding: var(--pf-space-4); }
+}

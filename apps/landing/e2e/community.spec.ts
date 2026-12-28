@@ -9,7 +9,7 @@ import {
   type EventWindow,
 } from "../lib/platform/community";
 
-// The Community section of the participant platform, as redesigned. This Era holds the Era, the next team event (Next up),
+// The Community section of the participant platform, as redesigned. This Era holds the Era, the next team event (Next event),
 // the shared goals and the two latest notes. Events holds the team's real events, then a Show & Tell section of sample sessions.
 // Leaderboard is real data. Three tabs sit on every page and mark the page's own tab. Builder ideas live on the Ideas board,
 // linked from This Era. Events, notes and goals are read from the database; the Era numbers and the sessions are sample content
@@ -113,7 +113,7 @@ function communityTabs(page: Page) {
   return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link");
 }
 
-test("This Era has the three tabs, the Era, Next up, the shared goals and the two latest notes, with no counters or section cards", async ({ page }) => {
+test("This Era has the three tabs, the Era, the next event, the shared goals and the two latest notes, with no counters or section cards", async ({ page }) => {
   await page.goto("/dashboard/community");
   // The heading is visible and comes before the tab row.
   await expect(page.getByRole("heading", { level: 1, name: "Community" })).toBeVisible({ timeout: 30000 });
@@ -145,12 +145,12 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
   await expect(bar).toHaveAttribute("aria-valuemax", "2000");
   await expect(bar).toHaveAttribute("aria-valuenow", "1240");
   await expect(bar).toHaveAttribute("aria-valuetext", "1,240 of 2,000 Era Points, 62%");
-  // The page order: the Era, the viewer's part, the sealed line, Next up, Shared goals, the latest points, News.
+  // The page order: the Era, the viewer's part, the sealed line, Next event, Shared goals, the latest points, News.
   await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
-  // One filled button on the screen: RSVP in Next up, so starting a project is the quieter one.
+  // One filled button on the screen: RSVP in Next event, so starting a project is the quieter one.
   await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("data-variant", "secondary");
   await expect(page.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
-  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Next up", "Shared goals", "Latest power added", "News"]);
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Next event", "Shared goals", "Latest power added", "News"]);
   await expect(page.getByText("More in Community")).toHaveCount(0);
   await expect(page.locator(".cm-mini")).toHaveCount(0);
   // No peer scores.
@@ -160,9 +160,9 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
   // Builder ideas have their own board; this page links to it.
   await expect(page.locator("#platform-main").getByRole("link", { name: "Ideas", exact: true })).toHaveAttribute("href", "/dashboard/ideas");
 
-  // Next up: the soonest team event with its time in UTC, the count of builders going (never who) and the RSVP control.
+  // Next event: the soonest team event with its time in UTC, the count of builders going (never who) and the RSVP control.
   const next = page.locator(".cm-era-next");
-  await expect(next.getByRole("heading", { level: 2, name: "Next up" })).toBeVisible();
+  await expect(next.getByRole("heading", { level: 2, name: "Next event" })).toBeVisible();
   if (seeded.eventId) {
     await expect(next.locator("h3 a")).toHaveText(UPCOMING_EVENT);
     await expect(next.locator("h3 a")).toHaveAttribute("href", `/dashboard/community/events/${seeded.eventId}`);
@@ -172,7 +172,7 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
     await expect(next).toContainText("No team event is planned yet.");
   }
 
-  // Shared goals sit under Next up, with their own anchor so the old goals address lands on them.
+  // Shared goals sit under Next event, with their own anchor so the old goals address lands on them.
   await expect(page.locator("#goals").getByRole("heading", { level: 2, name: "Shared goals" })).toBeVisible();
 
   // The latest two notes, and a link to all of them.
@@ -301,7 +301,7 @@ test("a stopped event is a 404 and is listed nowhere on Community", async ({ pag
   const id = `e2e-stopped-${stamp}`;
   const title = `E2E stopped event ${stamp}`;
   const startsAt = new Date(stamp + 20 * DAY_MS);
-  // A future event, so it would be listed as Next up and under Planned if it were not stopped.
+  // A future event, so it would be listed as Next event and under Planned if it were not stopped.
   await database.query(
     'INSERT INTO "Event" ("id", "title", "body", "startsAt", "endsAt", "kind", "stoppedAt") VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, title, "Written by the Community browser test and removed when it finishes.", startsAt, new Date(startsAt.getTime() + 2 * 60 * 60 * 1000), "show_and_tell", new Date(stamp - 60 * 60 * 1000)],
@@ -496,10 +496,13 @@ for (const width of [320, 375, 390]) {
   });
 }
 
-test("only the Era and the next event are sheets on This Era; goals and notes are ruled rows", async ({ page }) => {
+test("only the Era is a sheet on This Era; the other areas are plates, with goals and notes as ruled rows", async ({ page }) => {
   await page.goto("/dashboard/community");
   await expect(page.locator(".cm-hero.pf-paper")).toBeVisible({ timeout: 30000 });
-  await expect(page.locator("#platform-main :is(.cm-yours, .cm-sealed, .cm-latest).pf-paper, #platform-main :is(.cm-goals, .cm-news) .pf-paper")).toHaveCount(0);
+  await expect(page.locator("#platform-main .pf-paper")).toHaveCount(1);
+  for (const area of [".cm-era-pair", ".cm-era-next", ".cm-era-goals", ".cm-latest", ".cm-era-news"]) await expect(page.locator(area), area).toHaveClass(/\bpf-plate\b/);
+  // No box inside a box.
+  await expect(page.locator("#platform-main .pf-plate .pf-plate")).toHaveCount(0);
 });
 
 for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session)$/.test(route.name))) {

@@ -3,12 +3,12 @@ import { Button } from "@/components/ui/Button";
 import { ERA_BONUS_PERCENT, eraProgress, formatEraNumber, type EraSummary } from "@/lib/platform/community";
 import type { EraContribution } from "@/lib/platform/community-data";
 
-// Under the Era panel, on the page between two rules: what the viewer has added, and what happens when the goal is hit.
+// Beside the Era panel, one plate in two parts: what the viewer has added, and what happens when the goal is hit.
 // None of it names another Era.
 export function EraSide({ yours, state }: Readonly<{ yours: number; state: EraSummary }>) {
   const ready = eraProgress(state).status === "ready";
   return (
-    <div className="cm-era-pair">
+    <div className="cm-era-pair pf-plate">
       <section className="cm-yours" aria-labelledby="cm-yours-title">
         <h2 id="cm-yours-title" className="pf-z-heading">Your part</h2>
         <p className="cm-yours-figure">
@@ -22,7 +22,7 @@ export function EraSide({ yours, state }: Readonly<{ yours: number; state: EraSu
       <section className="cm-sealed" aria-labelledby="cm-sealed-title">
         <h2 id="cm-sealed-title" className="pf-z-heading">When the goal is hit</h2>
         <p className="cm-sealed-line">
-          <span className="cm-sealed-mark" aria-hidden="true">?</span>
+          <span className="cm-sealed-mark pf-slot" aria-hidden="true">?</span>
           <span>{ready ? "Sealed until the owner advances the Era." : "Sealed. What comes next is a surprise."}</span>
         </p>
         <p className="cm-sealed-links">
@@ -37,7 +37,7 @@ export function EraSide({ yours, state }: Readonly<{ yours: number; state: EraSu
 // The projects that added Era Points most recently. It is a feed, not a ranking.
 export function EraLatest({ latest }: Readonly<{ latest: readonly EraContribution[] }>) {
   return (
-    <section className="cm-latest" aria-labelledby="cm-latest-title">
+    <section className="cm-latest cm-plate pf-plate" aria-labelledby="cm-latest-title">
       <h2 id="cm-latest-title" className="pf-z-heading">Latest power added</h2>
       {latest.length === 0 ? (
         <p className="cm-latest-empty">No approved project has added Era Points yet.</p>

@@ -1,24 +1,16 @@
 import { NOT_ARCHIVED } from "@/lib/platform/project-shelf";
 import type { Metadata } from "next";
 import { shipSources } from "@/lib/platform/ship-sources";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectExpedition } from "@/app/_components/platform/expeditions/ProjectExpedition";
 import { CollaboratorProject } from "@/app/_components/platform/CollaboratorProject";
-import { EditSection } from "@/app/_components/platform/EditSection";
-import { HackatimePicker } from "@/app/_components/platform/HackatimePicker";
-import { CollaboratorsBlock } from "@/app/_components/platform/CollaboratorsBlock";
-import { DeleteProject } from "@/app/_components/platform/DeleteProject";
 import { LapsePanel } from "@/app/_components/platform/LapsePanel";
 import { HardwareFunding } from "@/app/_components/platform/HardwareFunding";
-import { CoverUpload } from "@/app/_components/platform/CoverUpload";
-import { PinSetting } from "@/app/_components/platform/ProjectVisibilityControls";
-import { ProjectCover } from "@/app/_components/platform/ProjectCover";
-import { ProjectSettingsForm } from "@/app/_components/platform/ProjectSettingsForm";
 import { Panel } from "@/components/ui/Panel";
 import { ToolbeltSection } from "@/app/_components/platform/ToolbeltSection";
 import { ToolbeltUsers } from "@/app/_components/platform/ToolbeltUsers";
 // Last of the components: it brings the page's own styles, which refine the ones above.
+import { ProjectEditView } from "@/app/_components/platform/ProjectEditView";
 import { ProjectShow } from "@/app/_components/platform/ProjectShow";
 import { db } from "@/lib/platform/db";
 import { projectCodingTime } from "@/lib/platform/hackatime/data";
@@ -34,7 +26,6 @@ import { normalizeStatus } from "@/lib/platform/profile";
 import { projectHours } from "@/lib/platform/progress";
 import { listCollaborators } from "@/lib/platform/collaborators-data";
 import { parseProjectTab, shipChecksLeft, tabFor } from "@/lib/platform/project-tabs";
-import { MAX_PINNED } from "@/lib/platform/profile";
 import { requireViewer } from "@/lib/platform/session";
 import { HELD_MESSAGE } from "@/lib/platform/ship";
 import { checkShip, firstTriggerBlocker, shipsAgain } from "@/lib/platform/ship-gate";
@@ -182,63 +173,26 @@ export default async function ProjectPage({
 }
 
 async function ProjectEdit({ project, viewerId }: Readonly<{ project: OwnProject; viewerId: string }>) {
-  const base = `/dashboard/projects/${project.id}`;
-  const status = normalizeStatus(project.status);
-  const hardware = project.track === "Hardware";
-  const open = journalOpen(status);
-  const uploadsOn = uploadsEnabled();
   const [cover, collaborators, pinnedCount, coding] = await Promise.all([
     coverOf(project.id),
     listCollaborators(project.id, viewerId),
     db().project.count({ where: { ownerId: viewerId, pinned: true, ...NOT_ARCHIVED } }),
     projectCodingTime(viewerId, project.id),
   ]);
-  // The cover control only shows while it can change or when there is a picture; a locked project with none has nothing to show.
-  const showCover = cover !== null || open;
+  const deleteRefusal = project.heldAt ? HELD_MESSAGE : project.approvedMinutes > 0 ? "This project has approved hours, so it can't be deleted." : null;
 
   return (
-    <div className="pf-column pf-wb pf-edit-page" data-testid="project-edit">
-      <header>
-        <Link className="pf-show-back" href={base}>← Back to {project.title}</Link>
-        <h1 className="pf-z-title pf-op-title">Edit project</h1>
-      </header>
-      <EditSection title="Project details">
-        <ProjectSettingsForm project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }} />
-      </EditSection>
-      {hardware && coding.projects.length === 0 ? null : (
-        <EditSection title="Hackatime projects" note={coding.sample ? <span className="pf-column-tag">Sample data</span> : null}>
-          <HackatimePicker key={coding.projects.filter((row) => row.here).map((row) => row.name).join()} projectId={project.id} data={coding} open={open} approved={project.approvedMinutes > 0} />
-        </EditSection>
-      )}
-      {showCover ? (
-        <div id="project-image">
-          <EditSection title="Cover image">
-            <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
-              <ProjectCover status={project.status} track={project.track} hours={projectHours(project)} large depth={false} badges={false} cover={cover} title={project.title} />
-            </div>
-            {uploadsOn ? (
-              <CoverUpload projectId={project.id} title={project.title} enabled cover={cover} locked={!open} />
-            ) : (
-              <p className="pf-muted">Cover upload is off on this site for now, because file storage is not turned on.</p>
-            )}
-          </EditSection>
-        </div>
-      ) : null}
-      <EditSection title="Collaborators">
-        <CollaboratorsBlock projectId={project.id} collaborators={collaborators} />
-      </EditSection>
-      <EditSection title="Profile visibility">
-        <PinSetting id={project.id} title={project.title} status={status} pinned={project.pinned} pinnedCount={pinnedCount} max={MAX_PINNED} />
-      </EditSection>
-      <EditSection title="Danger zone" tone="error">
-        {project.heldAt ? (
-          <p className="pf-muted">{HELD_MESSAGE}</p>
-        ) : project.approvedMinutes > 0 ? (
-          <p className="pf-muted">This project has approved hours, so it can&apos;t be deleted.</p>
-        ) : (
-          <DeleteProject id={project.id} title={project.title} />
-        )}
-      </EditSection>
-    </div>
+    <ProjectEditView
+      project={{ id: project.id, title: project.title, description: project.description, capabilityStatement: project.capabilityStatement, openSourceLicense: project.openSourceLicense, track: project.track, status: project.status, repoUrl: project.repoUrl, demoUrl: project.demoUrl }}
+      open={journalOpen(normalizeStatus(project.status))}
+      uploadsOn={uploadsEnabled()}
+      hours={projectHours(project)}
+      cover={cover}
+      coding={coding}
+      collaborators={collaborators}
+      pinned={project.pinned}
+      pinnedCount={pinnedCount}
+      deleteRefusal={deleteRefusal}
+    />
   );
 }

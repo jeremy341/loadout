@@ -10,7 +10,6 @@
   inset-block-start: calc(-1 * var(--pf-space-1));
   inset-inline-end: var(--pf-space-3);
 }
-.pf .pf-journal-total { margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
 .pf .pf-journal-locked { margin: 0 0 14px; padding: 10px 12px; border: 1px dashed var(--pf-mut); font-size: var(--pf-text-14); color: var(--pf-fg); }
 
 /* The dialog. */

@@ -16,10 +16,12 @@ function edgesOf(node: HTMLElement): Edge {
 }
 
 // A plain Left or Right arrow, with no modifier and not already handled.
+const MODIFIERS = ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const;
+const DIRECTIONS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowLeft: -1 };
+
 function railDirection(event: globalThis.KeyboardEvent): 1 | -1 | null {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-  if (event.key === "ArrowRight") return 1;
-  return event.key === "ArrowLeft" ? -1 : null;
+  const plain = !event.defaultPrevented && MODIFIERS.every((key) => !event[key]);
+  return plain ? (DIRECTIONS[event.key] ?? null) : null;
 }
 
 const KEY_OWNERS = "input, textarea, select, [contenteditable], [role=tablist], dialog, [role=grid]";

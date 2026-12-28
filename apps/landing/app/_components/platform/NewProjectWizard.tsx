@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
-import { TRACK_BUILDS } from "@/app/_components/home/tracks-data";
+import { ANY_SHAPE_NOTE, TRACK_BUILDS } from "@/app/_components/home/tracks-data";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Input, Textarea } from "@/components/ui/Field";
@@ -477,7 +477,12 @@ export function NewProjectWizard({
                         />
                         <span className="pf-track-art" aria-hidden="true"><TrackIcon track={build.name} /></span>
                         <span className="pf-choice-name">{build.name}</span>
-                        <span className="pf-hint" id={`${id}-text`}>{build.text}</span>
+                        <span className="pf-hint" aria-hidden="true">{build.short}</span>
+                        <span className="pf-track-makes" aria-hidden="true">
+                          {build.makes.map((make) => <span key={make}>{make}</span>)}
+                        </span>
+                        {/* A screen reader hears the same thing as one sentence. */}
+                        <span className="pf-sr" id={`${id}-text`}>{build.text}</span>
                         <span className="pf-track-state">
                           <span className="pf-wiz-tstate" aria-hidden="true">{chosen ? "Selected" : null}</span>
                           <span className="pf-hint pf-wiz-last" id={`${id}-last`}>{isLastTrack(build.name, remembered) ? LAST_TRACK_LABEL : null}</span>
@@ -489,6 +494,7 @@ export function NewProjectWizard({
               </fieldset>
               {!kind && !errors.track ? <p className="pf-hint" id="wiz-next-hint">Pick a track to continue.</p> : null}
               <InlineError className="pf-wiz-field-error" id="wiz-track-error">{errors.track}</InlineError>
+              <p className="pf-wiz-sub pf-wiz-any">{ANY_SHAPE_NOTE}</p>
             </div>
           ) : null}
 

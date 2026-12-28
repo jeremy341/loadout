@@ -19,7 +19,10 @@ html:not([data-display-theme="light"]) .pf .pf-track-art .pf-z-icon { filter: hu
 .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name { align-self: flex-start; min-width: 0; font: 700 var(--pf-text-28)/1.15 var(--pf-font-display); color: var(--pf-fg); text-decoration: underline 3px transparent; text-underline-offset: 7px; overflow-wrap: anywhere; }
 .pf .pf-wiz-tracks .pf-wiz-kind:is(:hover, :has(input:checked)) .pf-choice-name { text-decoration-color: var(--tk-ink, var(--pf-fg)); }
 html .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name::before, html .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name::after { content: none; }
-.pf .pf-wiz-tracks .pf-wiz-kind > .pf-hint { flex: 1 0 auto; margin: var(--pf-space-1) 0 0; color: var(--pf-fg); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .pf-wiz-tracks .pf-wiz-kind > .pf-hint { margin: var(--pf-space-1) 0 0; color: var(--pf-fg); font-size: var(--pf-text-14); line-height: 1.6; }
+/* What the track takes, as small ink tags. */
+.pf .pf-track-makes { display: flex; flex-wrap: wrap; align-content: flex-start; flex: 1 0 auto; gap: var(--pf-space-1); }
+.pf .pf-track-makes > span { padding: 1px var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); font-size: var(--pf-text-12); line-height: 1.5; }
 /* The line keeps its height when it is empty, so picking or remembering a track moves nothing. */
 .pf .pf-track-state { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-3); min-height: 1.4em; color: var(--pf-mut); font-size: var(--pf-text-12); line-height: 1.4; }
 .pf .pf-wiz-tstate { color: var(--pf-fg); font-weight: 700; }

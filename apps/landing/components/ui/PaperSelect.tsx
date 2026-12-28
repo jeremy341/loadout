@@ -1,5 +1,6 @@
 import { useId, type ComponentPropsWithRef } from "react";
 import { cx } from "./cx";
+import { optionLines } from "./optionLines";
 import "./field.css";
 import "./paper-select.css";
 
@@ -20,7 +21,7 @@ export function PaperSelect({ label, hideLabel = false, id, className, children,
     <div className={cx("ui-paper-select", className)}>
       <label className={hideLabel ? "pf-sr" : "ui-paper-select-label"} htmlFor={base}>{label}</label>
       <span className="ui-paper-select-box">
-        <select {...select} id={base} className="ui-input ui-paper-select-input">
+        <select {...select} id={base} className="ui-input ui-paper-select-input" data-options={optionLines(children)}>
           {children}
         </select>
         <span className="ui-paper-select-arrow" aria-hidden="true" />

@@ -393,3 +393,22 @@ html[data-underline-links="true"] :is(.home .nav-links a, .docs-navigation a, .d
 .a11y-device-note { padding: 12px; border-left: 3px solid currentColor; font-size: 14px; line-height: 1.7; }
 
 @media (forced-colors: active) { .grain { display: none; } }
+
+/* The colour-vision list, drawn in the dialog's hard-edged style where the browser allows it (appearance: base-select) and the
+   pointer is fine. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .a11y-select-wrap select:not([multiple], [size]),
+    .a11y-select-wrap select:not([multiple], [size])::picker(select) { appearance: base-select; }
+    .a11y-select-wrap select:not([multiple], [size]) { display: flex; align-items: center; }
+    .a11y-select-wrap select::picker-icon { display: none; }
+    .a11y-select-wrap select::picker(select) { min-inline-size: anchor-size(width); max-block-size: min(22rem, 60vh); margin-block: 4px; padding: 4px; overflow-y: auto; color: var(--a11y-ink, var(--fg)); background: var(--a11y-paper, var(--bg)); border: 2px solid currentColor; border-radius: 0; box-shadow: 4px 4px 0 currentColor; }
+    .a11y-select-wrap option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 4px 12px; font: 400 14px/1.5 var(--font-ui), monospace; cursor: pointer; }
+    .a11y-select-wrap option::checkmark { order: 1; }
+    .a11y-select-wrap option:checked { font-weight: 700; }
+    .a11y-select-wrap option:is(:hover, :focus) { color: var(--a11y-paper, var(--bg)); background: var(--a11y-ink, var(--fg)); }
+    @media (forced-colors: active) {
+      .a11y-select-wrap option:is(:hover, :focus) { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+    }
+  }
+}

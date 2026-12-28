@@ -28,7 +28,8 @@ function fmtGap(s: number): string {
   return `${Math.round(s / 86400)}d`;
 }
 
-// "0m" is only ever a measured zero. With no measurement the cell gives the reason instead.
+// "0m" is only ever a measured zero. With no measurement the cell gives the reason instead. A normal value is plain text, so
+// that the badge under two minutes is what stands out; its word "coded" shows where the column head does not (stacked rows).
 function TrackedBadge({ secs, note = "not read here" }: { secs?: number; note?: string }) {
   if (secs === undefined) return <Muted className="text-xs">Time: {note}</Muted>;
   if (secs < 120)
@@ -40,7 +41,8 @@ function TrackedBadge({ secs, note = "not read here" }: { secs?: number; note?: 
   const h = secs / 3600;
   return (
     <span title="Hackatime coding time between this commit and the previous one">
-      <Badge>{h >= 1 ? `${h.toFixed(1)}h` : `${Math.round(secs / 60)}m`} coded</Badge>
+      {h >= 1 ? `${h.toFixed(1)}h` : `${Math.round(secs / 60)}m`}
+      <span className="rv-coded-word"> coded</span>
     </span>
   );
 }
@@ -191,6 +193,8 @@ function CommitRow({
   const popover = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const canDiff = projectId !== undefined;
+  // "Oct 15, 09:12 UTC": the date leads, the time goes under it.
+  const [day, time] = c.date ? formatDateTime(c.date).split(", ") : ["-"];
 
   function schedule(show: boolean, delay: number) {
     if (timer.current) window.clearTimeout(timer.current);
@@ -220,18 +224,19 @@ function CommitRow({
 
   return (
     <>
-      <tr>
-        <td className="whitespace-nowrap">
-          <Muted>
-            <Mono>{c.date ? formatDateTime(c.date) : "-"}</Mono>
-          </Muted>
-          {gap !== undefined && (
-            <span className="ml-2 text-xs tabular-nums" title="Wall-clock time since the previous commit">
-              <Muted>+{fmtGap(gap)}</Muted>
-            </span>
-          )}
+      <tr data-open={canDiff && open ? "" : undefined}>
+        <td className="rv-commit-when" title={c.date ? formatDateTime(c.date) : undefined}>
+          <span>{day}</span>
+          <span className="rv-commit-time">
+            {time && <Muted>{time}</Muted>}
+            {gap !== undefined && (
+              <span title="Wall-clock time since the previous commit">
+                <Muted>+{fmtGap(gap)}</Muted>
+              </span>
+            )}
+          </span>
         </td>
-        <td className="relative whitespace-nowrap">
+        <td className="rv-commit-sha relative whitespace-nowrap">
           <a
             ref={hash}
             href={c.url}
@@ -261,7 +266,7 @@ function CommitRow({
               preview.host,
             )}
         </td>
-        <td className="min-w-[16rem] max-w-[420px]">
+        <td className="rv-commit-message">
           <div className="flex flex-wrap items-center gap-2">
             {canDiff ? (
               <button
@@ -302,7 +307,7 @@ function CommitRow({
           </div>
         </td>
         {hasStats && (
-          <td className="whitespace-nowrap">
+          <td className="rv-commit-num">
             {c.additions !== undefined && (
               <span
                 className={`hc-mono text-xs tabular-nums ${dump ? "font-bold" : ""}`}
@@ -314,11 +319,11 @@ function CommitRow({
             )}
           </td>
         )}
-        <td className="whitespace-nowrap">
+        <td className="rv-commit-num">
           <TrackedBadge secs={c.tracked} note={c.trackedNote} />
         </td>
         <td className="whitespace-nowrap">
-          <Mono>{c.author}</Mono>
+          <Muted>{c.author}</Muted>
         </td>
       </tr>
       {canDiff && open && (
@@ -575,6 +580,7 @@ export function CommitList({
           <select
             className="hc-input rv-commit-author"
             aria-label="Commit author"
+            data-options={["All authors", ...authors].join("\n")}
             value={author}
             onChange={(e) => {
               setAuthor(e.target.value);
@@ -650,7 +656,7 @@ export function CommitList({
           <thead>
             <tr>
               {headers.map((h) => (
-                <th key={h} title={h === "Coded" ? `${team ? "The whole team's" : ""} Hackatime time since the previous commit`.trim() : undefined}>
+                <th key={h} className={h === "Lines" || h === "Coded" ? "rv-commit-num" : undefined} title={h === "Coded" ? `${team ? "The whole team's" : ""} Hackatime time since the previous commit`.trim() : undefined}>
                   {team && h === "Coded" ? "Team coded" : h}
                 </th>
               ))}

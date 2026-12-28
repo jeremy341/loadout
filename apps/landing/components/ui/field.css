@@ -66,3 +66,45 @@
   .pf .ui-switch::after { background: ButtonText; }
   .pf .ui-switch:checked::after { background: HighlightText; }
 }
+
+/* The open list of a dropdown, in paper. The elements stay native <select>s; where the browser can draw the list
+   (appearance: base-select) and the pointer is fine, it is drawn here, and phones and other browsers keep their own.
+   Brief: .ulpi/design/form-controls-and-commit-table.md. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .pf select.ui-input:not([multiple], [size]),
+    .pf select.ui-input:not([multiple], [size])::picker(select) { appearance: base-select; }
+
+    .pf select.ui-input:not([multiple], [size]) { display: inline-grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 0; align-content: center; align-items: center; gap: 0 var(--pf-space-2); white-space: nowrap; cursor: pointer; }
+    /* A drawn select is only as wide as what it shows: data-options (optionLines.ts), unseen in a row of no height, keeps it as wide as
+       its longest option. */
+    .pf select.ui-input[data-options]::after { content: attr(data-options); grid-column: 1; grid-row: 2; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
+    .pf select.ui-input:disabled { cursor: not-allowed; }
+    .pf select.ui-select::picker-icon { content: ""; grid-column: 2; grid-row: 1; width: 12px; height: 8px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M0 .8 4.2.2 8 .9 12 .3 8.7 3.9 6.1 8 3.4 4.2Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .pf select.ui-select:open::picker-icon { rotate: 180deg; }
+
+    .pf select.ui-input::picker(select) {
+      min-inline-size: anchor-size(width);
+      max-block-size: min(22rem, 60vh);
+      margin-block: var(--pf-space-1);
+      padding: var(--pf-space-1);
+      overflow-y: auto;
+      background: var(--pf-paper);
+      color: var(--pf-fg);
+      border: var(--pf-bw-2) solid var(--pf-fg);
+      border-radius: var(--pf-radius-0);
+      box-shadow: var(--pf-shadow-6);
+    }
+    .pf select.ui-input option { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-4); min-height: var(--pf-control); padding: var(--pf-space-1) var(--pf-space-3); background: transparent; color: var(--pf-fg); font-weight: 400; white-space: nowrap; cursor: pointer; }
+    .pf select.ui-input option::checkmark { order: 1; content: ""; flex: none; width: 14px; height: 14px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='black' stroke-width='2.4'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .pf select.ui-input option:checked { font-weight: 700; }
+    .pf select.ui-input option:is(:hover, :focus) { background: color-mix(in srgb, var(--pf-fg) 10%, transparent); }
+    .pf select.ui-input option:focus-visible { outline: var(--pf-bw-2) solid var(--pf-fg); outline-offset: calc(var(--pf-bw-2) * -1); }
+    .pf select.ui-input option:disabled { color: var(--pf-mut); cursor: not-allowed; }
+
+    @media (forced-colors: active) {
+      .pf select.ui-input::picker(select) { border-color: CanvasText; background: Canvas; }
+      .pf select.ui-select::picker-icon, .pf select.ui-input option::checkmark { background: CanvasText; forced-color-adjust: none; }
+    }
+  }
+}

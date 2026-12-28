@@ -11,13 +11,13 @@ async function fillLinks(page: Page, links: ProjectLinks, repoLabel: string | Re
 }
 
 // The five steps every builder gets, up to the check step: track, idea, name, links (build files for Hardware), check. A browser that
-// has made a project before opens with its last track already picked, so the track is always picked explicitly here, and the
-// click is retried until the page has loaded its script (a click before that does nothing).
+// has made a project before opens with its last track already picked, so the track is always picked explicitly here. Space picks
+// and stays on the step (a pointer click would move on by itself), and it is retried until the page has loaded its script.
 async function walkSteps(page: Page, project: NewProject) {
   const next = page.getByRole("button", { name: /^(Next|Skip)$/ });
   await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
   await expect(async () => {
-    await page.getByRole("radio", { name: project.track, exact: true }).check();
+    await page.getByRole("radio", { name: project.track, exact: true }).press("Space");
     await expect(page.getByRole("radio", { name: project.track, exact: true })).toBeChecked({ timeout: 1000 });
     await expect(next).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 15000 });

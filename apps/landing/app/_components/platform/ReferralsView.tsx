@@ -4,7 +4,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { nextStep, NO_REWARD_SENTENCE, REFERRAL_LINK_SENTENCE, REFERRAL_STEPS, referralStatus, referralTotals, stepsReached, type ReferredBuilder } from "@/lib/platform/referrals";
 import { ExFlow } from "./expeditions/Flow";
-import { HatchLine } from "./HatchLine";
+import { SectionLine } from "./SectionLine";
 import { ShopNote } from "./ShopNote";
 import "./referrals.css";
 
@@ -19,7 +19,7 @@ export function ReferralsView({ builders }: Readonly<{ builders: readonly Referr
       />
 
       <section className="pf-ref-rule" aria-labelledby="count-heading">
-        <HatchLine id="count-heading" title="When a referral counts" />
+        <SectionLine id="count-heading" title="When a referral counts" />
         <p className="pf-ref-text">A referral counts real builders, not accounts. It qualifies only after the builder you invited has done all of this, in order.</p>
         <div className="pf-ref-steps pf-plate">
           <ExFlow steps={REFERRAL_STEPS} current={null} label="Steps before a referral counts" />
@@ -28,7 +28,7 @@ export function ReferralsView({ builders }: Readonly<{ builders: readonly Referr
       </section>
 
       <section aria-labelledby="invite-heading">
-        <HatchLine id="invite-heading" title="Your invite link" />
+        <SectionLine id="invite-heading" title="Your invite link" />
         <div className="pf-ref-invite pf-plate">
           <Field label="Invite link" hint={REFERRAL_LINK_SENTENCE} id="invite-link">
             <Input type="text" value="" placeholder="No link yet" disabled readOnly />
@@ -38,7 +38,7 @@ export function ReferralsView({ builders }: Readonly<{ builders: readonly Referr
       </section>
 
       <section aria-labelledby="referred-heading">
-        <HatchLine id="referred-heading" title="Referred builders" end={<>{referralTotals(builders).referred}<span className="pf-sr"> in all</span></>} />
+        <SectionLine id="referred-heading" title="Referred builders" count={<>{referralTotals(builders).referred}<span className="pf-sr"> in all</span></>} />
         {builders.length === 0 ? (
           <EmptyState title="No referred builders yet">Builders who join through your link are listed here, with the step each one has reached.</EmptyState>
         ) : (

@@ -5,7 +5,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { ORDERS_CLOSED_SENTENCE, ORDERS_TAB_LABELS, ORDERS_TABS, ordersHref, type OrdersTab, type WishlistEntry } from "@/lib/platform/orders";
 import type { ViewOrder } from "@/lib/platform/orders-view";
 import type { ShopItem, TrackHours } from "@/lib/platform/shop";
-import { CountLine } from "./CountLine";
+import { SectionLine } from "./SectionLine";
 import { OrderRow } from "./expeditions/OrderRow";
 import { WishlistRow } from "./expeditions/WishlistRow";
 import { PageNote } from "./PageNote";
@@ -37,13 +37,13 @@ function OrdersTabBody({ orders, approved, find }: Readonly<Pick<Props, "orders"
     <>
       {open.length > 0 ? (
         <section aria-labelledby="open-orders-heading">
-          <CountLine id="open-orders-heading" count={open.length}>On the way</CountLine>
+          <SectionLine id="open-orders-heading" title="On the way" count={<>{open.length}<span className="pf-sr"> in all</span></>} />
           <ul className="ol-list ol-open">{open.map((order) => <OrderRow key={order.id} order={order} approved={approved} find={find} />)}</ul>
         </section>
       ) : null}
       {past.length > 0 ? (
         <section aria-labelledby="past-orders-heading">
-          <CountLine id="past-orders-heading" count={past.length}>Past orders</CountLine>
+          <SectionLine id="past-orders-heading" title="Past orders" count={<>{past.length}<span className="pf-sr"> in all</span></>} />
           <ul className="ol-list pf-rec-list pf-plate">{past.map((order) => <OrderRow key={order.id} order={order} approved={approved} find={find} past />)}</ul>
         </section>
       ) : null}

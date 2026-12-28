@@ -1,5 +1,5 @@
 import { trackLevelCards } from "@/lib/platform/profile-view";
-import { HatchLine } from "./HatchLine";
+import { SectionLine } from "./SectionLine";
 import { TrackIcon } from "./TrackIcon";
 import { hoursForLevel, LEVEL_CAP, LEVEL_HOURS, type TrackProgress } from "@/lib/platform/progress";
 import "./profile.css";
@@ -17,7 +17,7 @@ export function ProfileBadges({ progress }: Readonly<{ progress: readonly TrackP
   const cards = trackLevelCards((track) => progress.find((row) => row.track === track) ?? { approved: 0, xp: 0 });
   return (
     <section className="pf-pr-section" aria-labelledby="track-levels-heading">
-      <HatchLine id="track-levels-heading" title="Track levels" />
+      <SectionLine id="track-levels-heading" title="Track levels" />
       <ul className="pf-sp-levels pf-plate">
         {cards.map((card) => (
           <li key={card.track} className="pf-sp-level" data-track={card.track.toLowerCase()}>

@@ -4,7 +4,7 @@ import type { EquippedView } from "@/lib/platform/expedition-data";
 import { isDone, missionById, missionStatus, MISSIONS, nextAction, stepsDone, stepsLabel, type Progress } from "@/lib/platform/expeditions";
 import { TRACKS } from "@/lib/platform/progress";
 import { trackSlug } from "@/lib/platform/tracks";
-import { CountLine } from "../CountLine";
+import { SectionLine } from "../SectionLine";
 import { PageNote } from "../PageNote";
 import { PixelSprite } from "../PixelSprite";
 import "../expedition-missions.css";
@@ -30,7 +30,7 @@ export function ExpeditionsView({ progress, active }: Readonly<{ progress: Progr
 
       {underWay.length > 0 ? (
         <section className="ex-track" aria-labelledby="yours-heading">
-          <CountLine id="yours-heading" count={underWay.length}>On your projects</CountLine>
+          <SectionLine id="yours-heading" title="On your projects" count={<>{underWay.length}<span className="pf-sr"> in all</span></>} />
           <ul className="ex-list pf-rec-list pf-plate">
             {underWay.map(({ row, mission, next }) => (
               <li className="ex-item ex-item-link" key={row.id} data-track={trackSlug(mission.track)}>
@@ -56,7 +56,7 @@ export function ExpeditionsView({ progress, active }: Readonly<{ progress: Progr
         const missions = MISSIONS.filter((mission) => mission.track === track);
         return (
           <section className="ex-track" key={track} id={slug} data-track={slug} aria-labelledby={`${slug}-heading`}>
-            <CountLine id={`${slug}-heading`} count={missions.length}>{track}</CountLine>
+            <SectionLine id={`${slug}-heading`} title={track} count={<>{missions.length}<span className="pf-sr"> in all</span></>} />
             <ul className="ex-trail">
               {missions.map((mission) => (
                 <li key={mission.id}>

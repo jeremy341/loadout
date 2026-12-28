@@ -5,7 +5,7 @@ import "./journal-cards.css";
 
 const Arrow = ({ flip = false }: Readonly<{ flip?: boolean }>) => (
   <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-    <path d="M1 5h10v2H1zM3 3h2v6H3zM5 1h2v10H5z" />
+    <path d="M1 5h1v2H1zM2 4h1v4H2zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM6 4h5v4H6z" />
   </svg>
 );
 

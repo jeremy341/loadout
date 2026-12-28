@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { ERA_BONUS_PERCENT, eraProgress, formatEraNumber, type EraSummary } from "@/lib/platform/community";
 import type { EraContribution } from "@/lib/platform/community-data";
 
-// Beside the Era panel, one plate in two parts: what the viewer has added, and what happens when the goal is hit.
+// Under the Era panel, one plate in two parts: what the viewer has added, and what happens when the goal is hit.
 // None of it names another Era.
 export function EraSide({ yours, state }: Readonly<{ yours: number; state: EraSummary }>) {
   const ready = eraProgress(state).status === "ready";

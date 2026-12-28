@@ -1,0 +1,281 @@
+/* New project as a mine shaft (create-shaft.tsx). Three columns run the whole way down: the depth numerals, the shaft, and the room of
+   each level. The rock between levels crosses the full window and the shaft cuts through it. Existing --pf-* and --tk-* tokens only.
+   Only transform and opacity move. */
+
+/* ---- The frame gives this page the whole window; Display sits on the surface line. ---- */
+.pf .pf-focus-main:has(.csh) { justify-items: stretch; padding: 0; }
+.pf .pf-focus-card:has(> .csh) { display: block; max-width: none; }
+.pf .pf-focus-main:has(.csh) > .pf-focus-tools { position: absolute; top: 24px; right: max(24px, calc((100vw - 1280px) / 2)); z-index: 3; width: auto; margin: 0; }
+html:has(.csh) { scroll-padding: 0 0 136px; }
+
+.pf .csh {
+  --csh-gut: max(24px, calc((100vw - 1280px) / 2));
+  --csh-num: 272px;
+  --csh-w: 88px;
+  --csh-gap: 48px;
+  --csh-drop: 28px;
+  --csh-art: 128px;
+  --csh-rock: color-mix(in srgb, var(--pf-fg) 9%, var(--pf-bg));
+  --csh-lip: color-mix(in srgb, var(--pf-fg) 40%, var(--pf-bg));
+  --csh-void: color-mix(in srgb, var(--pf-edge) 80%, var(--pf-bg));
+  --csh-gold: var(--pf-era-meter);
+  --csh-hatch: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pf-fg) 11%, transparent) 0 2px, transparent 2px 14px);
+  position: relative;
+  min-width: 0;
+}
+html[data-display-theme="light"] .pf .csh { --csh-gold: var(--pf-ac); }
+
+/* ---- The surface: the page's name, and the winding tower standing over the shaft. ---- */
+.pf .csh-surface, .pf .csh-level, .pf .csh-floor { display: grid; grid-template-columns: var(--csh-num) var(--csh-w) minmax(0, 1fr); padding-inline: var(--csh-gut); }
+.pf .csh-surface { align-items: end; height: 92px; }
+.pf .csh-surface-name { display: flex; align-items: center; gap: var(--pf-space-2); align-self: center; min-width: 0; }
+.pf .csh-close { display: grid; flex: none; place-items: center; width: var(--pf-control); height: var(--pf-control); margin-left: -12px; color: var(--pf-fg); }
+.pf .csh-close:hover { color: var(--pf-link); }
+.pf .csh-h1 { margin: 0; font-size: min(var(--pf-text-28), 40px); line-height: 1.1; white-space: nowrap; }
+.pf .csh-tower { grid-column: 2; display: block; width: 88px; height: 72px; }
+.pf .csh-tower-frame { fill: var(--csh-lip); }
+.pf .csh-tower-wheel { fill: var(--csh-gold); }
+
+/* ---- The shaft ---- */
+.pf .csh-mine { position: relative; }
+.pf .csh-shaft {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--csh-gut) + var(--csh-num));
+  z-index: 2;
+  width: var(--csh-w);
+  overflow: clip;
+  border-inline: 4px solid var(--csh-lip);
+  background: var(--csh-void);
+  pointer-events: none;
+}
+/* Two guide rails and their sleepers: dim for the way ahead, gold with the cable for the way the cart has come. The gold strip hangs
+   from the cart and is far longer than the shaft, which clips it. */
+.pf .csh-guide, .pf .csh-hoist {
+  --c: color-mix(in srgb, var(--pf-sticker-edge) 22%, var(--csh-void));
+  position: absolute;
+  left: 50%;
+  width: 48px;
+  translate: -50% 0;
+  background:
+    linear-gradient(var(--c), var(--c)) 6px 0 / 4px 100% no-repeat,
+    linear-gradient(var(--c), var(--c)) 38px 0 / 4px 100% no-repeat,
+    repeating-linear-gradient(180deg, var(--c) 0 4px, var(--csh-void) 4px 16px);
+}
+.pf .csh-guide { inset-block: 0; }
+.pf .csh-ride { position: absolute; top: 0; left: 0; width: 100%; height: 0; transform: translateY(var(--csh-y, 0px)); }
+.pf .csh-hoist { --c: var(--csh-gold); bottom: 0; height: 9600px; }
+.pf .csh-hoist::after { content: ""; position: absolute; inset-block: 0; left: calc(50% - 1px); width: 2px; background: var(--pf-sticker-edge); }
+/* The deck the cart stands on. */
+.pf .csh-ride::after { content: ""; position: absolute; bottom: -4px; left: 0; width: 100%; height: 4px; background: var(--csh-gold); }
+.pf .csh .csh-cart { --pf-px: 64px; position: absolute; bottom: 0; left: 50%; translate: -50% 0; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .csh-ride { transition: transform 700ms var(--pf-ease); }
+}
+
+/* ---- Rock: the ground at the top and the ledges between levels, broken along a pixel edge. ---- */
+.pf .csh-ground { height: 20px; border-top: 3px solid var(--csh-lip); background: var(--csh-hatch), var(--csh-rock); }
+.pf .csh-ledge {
+  --edge: polygon(
+    0 8px, 9% 8px, 9% 0, 23% 0, 23% 8px, 38% 8px, 38% 16px, 47% 16px, 47% 8px, 61% 8px, 61% 0, 78% 0, 78% 8px, 90% 8px, 90% 16px, 100% 16px,
+    100% calc(100% - 8px), 84% calc(100% - 8px), 84% 100%, 66% 100%, 66% calc(100% - 8px), 52% calc(100% - 8px), 52% calc(100% - 16px), 35% calc(100% - 16px), 35% calc(100% - 8px), 17% calc(100% - 8px), 17% 100%, 0 100%
+  );
+  position: relative;
+  height: 64px;
+}
+.pf .csh-ledge::before, .pf .csh-ledge::after { content: ""; position: absolute; inset: 0; clip-path: var(--edge); }
+.pf .csh-ledge::before { background: var(--csh-lip); }
+.pf .csh-ledge::after { top: 3px; bottom: -3px; background: var(--csh-hatch), var(--csh-rock); }
+.pf .csh-level:nth-of-type(even) + .csh-ledge { transform: scaleX(-1); }
+/* A level that is done lights the vein in the rock under it. */
+.pf .csh-ledge[data-lit] { --csh-hatch: repeating-linear-gradient(135deg, color-mix(in srgb, var(--csh-gold) 62%, transparent) 0 2px, transparent 2px 14px); }
+
+/* ---- A level ---- */
+.pf .csh-level { position: relative; padding-block: 56px 72px; }
+.pf .csh-head { grid-column: 1; min-width: 0; padding-right: var(--pf-space-5); }
+.pf .csh-room { grid-column: 3; min-width: 0; padding-left: var(--csh-gap); }
+.pf .csh-depth { display: block; color: color-mix(in srgb, var(--pf-fg) 26%, var(--pf-bg)); font: 700 clamp(60px, 6.6vw, 94px) / 0.84 var(--pf-font-display); letter-spacing: -0.02em; white-space: nowrap; }
+.pf .csh-head .csh-depth { position: relative; margin-right: calc(-1 * var(--pf-space-5)); padding-bottom: var(--pf-space-3); }
+/* The gauge line from the numeral to the shaft, where the cart stops. */
+.pf .csh-head .csh-depth::after { content: ""; position: absolute; inset: auto 0 0; border-bottom: 2px dashed currentColor; }
+.pf .csh-level[data-state="current"] .csh-depth { color: var(--pf-fg); }
+.pf .csh-level[data-state="done"] .csh-depth { color: var(--tk-ink, var(--pf-paper-title)); }
+.pf .csh-title { margin: var(--pf-space-4) 0 0; font-size: var(--pf-text-22); line-height: 1.25; overflow-wrap: anywhere; }
+.pf .csh-note { margin: var(--pf-space-2) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
+.pf .csh-head .ui-inline-error { margin-top: var(--pf-space-2); }
+
+/* ---- Level 1: one flight of rock going down from the shaft, a track's drawing standing on each step. ---- */
+.pf .csh-level[data-level="track"] { z-index: 1; padding-block: 36px 0; }
+.pf .csh-level[data-level="track"] .csh-room { margin-bottom: -28px; padding-left: 0; }
+.pf .csh-level[data-level="track"] .csh-head { padding-bottom: var(--pf-space-5); }
+.pf .csh-stairs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 100%; }
+.pf .csh-step { --fall: 0; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
+.pf .csh-step:nth-child(2) { --fall: 1; }
+.pf .csh-step:nth-child(3) { --fall: 2; }
+.pf .csh-step:nth-child(4) { --fall: 3; }
+.pf .csh-alcove { position: relative; display: flex; justify-content: center; padding-top: calc(var(--fall) * var(--csh-drop) + 12px); }
+/* Light in the opening above a step: faint under the pointer, full on the picked track. */
+.pf .csh-alcove::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--tk) 42%, transparent), transparent); opacity: 0; }
+.pf .csh-step:hover .csh-alcove::before { opacity: 0.4; }
+.pf .csh-step:has(:checked) .csh-alcove::before { opacity: 1; }
+/* 32px art at four times its size; --sink takes up the empty rows under each drawing so all four stand on the rock. */
+.pf .csh .csh-alcove .pf-z-icon { position: relative; width: var(--csh-art); height: var(--csh-art); translate: 0 calc(var(--sink, 0) * var(--csh-art) / 16); }
+.pf .csh-step:is([data-track="tools"], [data-track="hardware"]) { --sink: 1; }
+.pf .csh-step[data-track="systems"] { --sink: 2; }
+.pf .csh-stairs:has(:checked) .csh-step:not(:has(:checked), :hover) .pf-z-icon { opacity: 0.5; }
+
+.pf .csh-rock { position: relative; display: flex; flex: 1; flex-direction: column; padding: var(--pf-space-4) var(--pf-space-2) 44px var(--pf-space-5); border-top: 4px solid var(--csh-lip); background: var(--csh-rock); }
+/* The riser down to the next step, and the last step running out of the window. */
+.pf .csh-step:not(:last-child) .csh-rock::before { content: ""; position: absolute; top: -4px; right: 0; width: 4px; height: calc(var(--csh-drop) + 4px); background: var(--csh-lip); }
+.pf .csh-step:last-child .csh-rock::after { content: ""; position: absolute; top: -4px; bottom: 0; left: 100%; width: 50vw; border-top: 4px solid var(--csh-lip); background: var(--csh-rock); }
+.pf .csh-step-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); color: var(--tk-ink); font: 700 min(calc(28px * var(--reading-scale, 1)), 40px) / 1.1 var(--pf-font-display); }
+.pf .csh-step-tag { margin-top: var(--pf-space-1); color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .csh-tick { display: none; flex: none; width: 24px; height: 24px; fill: currentColor; }
+.pf .csh-step:hover .csh-step-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.pf .csh-step:has(:checked) .csh-rock { background: var(--tk-ink); border-top-color: var(--pf-fg); }
+.pf .csh-step:has(:checked) :is(.csh-step-name, .csh-step-tag) { color: var(--pf-state-fg); text-decoration: none; }
+.pf .csh-step:has(:checked) .csh-tick { display: block; }
+.pf .csh-step:has(:focus-visible) { z-index: 1; outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .csh-alcove::before,
+  html:not([data-motion-paused="true"]) .pf .csh .csh-alcove .pf-z-icon { transition: opacity var(--pf-dur) var(--pf-ease), transform var(--pf-dur) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .csh .csh-step:active .pf-z-icon { transform: translateY(-8px); }
+}
+
+/* ---- Level 2: a ruled sheet, and ideas to take ---- */
+.pf .csh-idea { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-items: start; gap: var(--pf-space-7); }
+.pf .csh-sheet { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-3); }
+.pf .csh-writing {
+  --row: calc(34px * var(--reading-scale, 1));
+  display: block;
+  width: 100%;
+  min-height: calc(5 * var(--row));
+  padding: 0;
+  border: 0;
+  border-radius: var(--pf-radius-0);
+  background: linear-gradient(transparent calc(100% - 1px), color-mix(in srgb, var(--pf-field-bd) 60%, transparent) 0) 0 0 / 100% var(--row) local;
+  color: var(--pf-fg);
+  font: 400 var(--pf-text-18) / var(--row) var(--pf-font-ui);
+  resize: vertical;
+}
+.pf .csh :is(.csh-writing, .csh-name, .csh-url)::placeholder { color: var(--pf-mut); opacity: 1; }
+.pf .csh-sheet-foot { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-4); min-height: 1.5em; margin-top: var(--pf-space-2); }
+.pf .csh-count { margin-left: auto; color: var(--pf-mut); font-size: var(--pf-text-14); font-variant-numeric: tabular-nums; }
+.pf .csh-sparks-head { display: flex; flex-wrap: wrap; align-items: center; }
+.pf .csh-sparks-head h3 { margin: 0 auto 0 0; font-size: var(--pf-text-16); line-height: 1.3; }
+.pf .csh-sparks ul { margin: 0; padding: 0; list-style: none; }
+.pf .csh-spark { width: 100%; min-height: var(--pf-control); padding: var(--pf-space-3) 0; border: 0; border-top: 2px dashed color-mix(in srgb, var(--pf-fg) 26%, transparent); background: transparent; color: var(--pf-fg); font: 400 var(--pf-text-14) / 1.5 var(--pf-font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pf .csh-spark:hover { color: var(--pf-link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Level 3: the name, painted large on a beam, with the track's drawing standing on it ---- */
+.pf .csh-sign { display: flex; align-items: flex-end; gap: var(--pf-space-4); border-bottom: 6px solid var(--csh-lip); }
+.pf .csh-sign:has([aria-invalid="true"]) { border-bottom-color: var(--pf-err); }
+.pf .csh-name { flex: 1; min-width: 0; min-height: 92px; padding: 0; border: 0; border-radius: var(--pf-radius-0); background: transparent; color: var(--tk-ink, var(--pf-fg)); font: 700 clamp(34px, 5vw, 68px) / 1.2 var(--pf-font-display); }
+.pf .csh-sign .pf-z-icon { margin-bottom: -2px; }
+.pf .csh-sign + .ui-inline-error { margin-top: var(--pf-space-3); }
+
+/* ---- Level 4: the two addresses ---- */
+.pf .csh-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-5) var(--pf-space-7); }
+.pf .csh-link label { display: block; font: 700 var(--pf-text-16) / 1.3 var(--pf-font-display); }
+.pf .csh-url { width: 100%; min-height: 52px; padding: 0; border: 0; border-bottom: 3px solid var(--pf-field-bd); border-radius: var(--pf-radius-0); background: transparent; color: var(--pf-fg); font: 400 var(--pf-text-16) / 1.4 var(--pf-font-ui); }
+.pf .csh-url[aria-invalid="true"] { border-bottom-color: var(--pf-err); }
+.pf .csh-link .ui-inline-error { margin-top: var(--pf-space-2); }
+
+/* ---- The floor: it waits at the foot of the window and settles into place at the end of the page. ---- */
+.pf .csh-floor { position: sticky; bottom: 0; z-index: var(--pf-z-sticky); align-items: center; padding-block: var(--pf-space-3); border-top: 4px solid var(--csh-lip); background: var(--csh-rock); }
+.pf .csh-floor[data-ready] { border-top-color: var(--csh-gold); }
+.pf .csh-floor .csh-depth { color: var(--csh-lip); font-size: 44px; line-height: 1; }
+.pf .csh-floor[data-ready] .csh-depth { color: var(--pf-fg); }
+.pf .csh-floor-act { display: flex; grid-column: 3; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-6); min-width: 0; padding-left: var(--csh-gap); }
+.pf .csh-floor-say { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-2); min-width: 0; margin: 0; color: var(--pf-fg); font-size: var(--pf-text-14); }
+.pf .csh-floor-say ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.pf .csh-floor-name { overflow: hidden; color: var(--tk-ink); font: 700 var(--pf-text-22) / 1.3 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
+.pf .csh-floor-sent { margin: 0; color: var(--pf-fg); }
+/* Ore in the bedrock: squares on a 4px grid. */
+.pf .csh-bedrock {
+  --o: linear-gradient(var(--csh-gold), var(--csh-gold));
+  height: 104px;
+  background:
+    var(--o) 12% 36px / 8px 8px no-repeat, var(--o) calc(12% + 12px) 48px / 4px 4px no-repeat, var(--o) calc(12% - 8px) 52px / 4px 4px no-repeat,
+    var(--o) 57% 64px / 8px 8px no-repeat, var(--o) calc(57% + 12px) 56px / 4px 4px no-repeat,
+    var(--o) 83% 28px / 12px 8px no-repeat, var(--o) calc(83% + 16px) 40px / 4px 4px no-repeat, var(--o) calc(83% - 8px) 44px / 8px 4px no-repeat,
+    var(--csh-hatch), var(--csh-rock);
+}
+
+/* ---- Narrower ---- */
+@media (max-width: 1100px) {
+  .pf .csh { --csh-num: 204px; --csh-gap: 32px; --csh-art: 96px; }
+  .pf .csh-rock { padding-left: var(--pf-space-4); }
+  .pf .csh-step-name { font-size: min(calc(22px * var(--reading-scale, 1)), 32px); gap: var(--pf-space-2); }
+  .pf .csh-tick { width: 18px; height: 18px; }
+  .pf .csh-idea { grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
+}
+
+/* Phones and small tablets: the shaft moves to the left edge, and each numeral stands over its room. */
+@media (max-width: 820px) {
+  .pf .csh { --csh-gut: 12px; --csh-num: 0px; --csh-w: 40px; --csh-gap: 16px; --csh-drop: 20px; }
+  .pf .csh-surface, .pf .csh-level { grid-template-columns: var(--csh-w) minmax(0, 1fr); }
+  .pf .csh-surface { height: 72px; }
+  .pf .csh-surface-name { grid-column: 2; grid-row: 1; padding-left: 12px; }
+  .pf .csh-tower { grid-column: 1; grid-row: 1; width: 44px; height: 36px; margin-left: -2px; }
+  .pf .csh-close { margin-left: 0; }
+  .pf .csh-h1 { font-size: min(var(--pf-text-22), 28px); }
+  .pf .pf-focus-main:has(.csh) > .pf-focus-tools { top: 14px; right: 12px; }
+  .pf .csh-shaft { border-inline-width: 2px; }
+  .pf .csh-guide, .pf .csh-hoist {
+    width: 28px;
+    background:
+      linear-gradient(var(--c), var(--c)) 4px 0 / 2px 100% no-repeat,
+      linear-gradient(var(--c), var(--c)) 22px 0 / 2px 100% no-repeat,
+      repeating-linear-gradient(180deg, var(--c) 0 2px, var(--csh-void) 2px 10px);
+  }
+  .pf .csh .csh-cart { --pf-px: 32px; }
+  .pf .csh-level { padding-block: 28px 40px; }
+  .pf .csh-head { grid-column: 2; padding: 0 0 var(--pf-space-4) var(--csh-gap); }
+  .pf .csh-head .csh-depth { margin: 0 0 0 calc(-1 * var(--csh-gap)); padding-left: var(--csh-gap); font-size: 52px; }
+  .pf .csh-title { margin-top: var(--pf-space-3); }
+  .pf .csh-room { grid-column: 2; }
+  .pf .csh-ledge { height: 48px; }
+  .pf .csh-level[data-level="track"] { padding-top: 20px; }
+  .pf .csh-level[data-level="track"] .csh-head { padding-bottom: 0; }
+  .pf .csh-links { grid-template-columns: minmax(0, 1fr); }
+  .pf .csh-floor { display: block; padding-block: var(--pf-space-2) var(--pf-space-3); }
+  .pf .csh-floor > .csh-depth { display: none; }
+  .pf .csh-floor-act { padding: 0; }
+  .pf .csh-floor-act .ui-btn[type="submit"] { width: 100%; }
+  .pf .csh-floor-say { min-height: var(--pf-control); }
+  .pf .csh-bedrock { height: 64px; }
+}
+/* Two flights of two steps. */
+@media (max-width: 639px) {
+  .pf .csh-stairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .csh-step:nth-child(3) { --fall: 0; }
+  .pf .csh-step:nth-child(4) { --fall: 1; }
+  .pf .csh-rock { padding: var(--pf-space-3) var(--pf-space-1) var(--pf-space-4) var(--pf-space-3); }
+  .pf .csh-step:nth-child(n + 3) .csh-rock { padding-bottom: 40px; }
+  .pf .csh-step:nth-child(2) .csh-rock::before { content: none; }
+  .pf .csh-step:nth-child(2) .csh-rock::after { content: ""; position: absolute; top: -4px; bottom: 0; left: 100%; width: 50vw; border-top: 4px solid var(--csh-lip); background: var(--csh-rock); }
+}
+@media (max-width: 370px) {
+  .pf .csh-surface-name { gap: 0; padding-left: 4px; }
+  .pf .csh-h1 { font-size: min(var(--pf-text-18), 19px); }
+  .pf .csh-step-name { gap: var(--pf-space-1); font-size: 18px; }
+  .pf .csh-tick { width: 12px; height: 12px; }
+  .pf .csh-rock { padding-left: var(--pf-space-2); }
+}
+/* A short window, or text at double size, has no room for a floor that stays. */
+@media (max-height: 520px) { .pf .csh-floor { position: relative; } }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .csh-floor { position: relative; }
+
+/* Text at double size on a phone: Display takes its own row above the page. */
+@media (max-width: 820px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-focus-main:has(.csh) > .pf-focus-tools { position: static; width: 100%; padding: var(--pf-space-2) var(--pf-space-3) 0; }
+}
+
+html[data-hide-markings="true"] .pf :is(.csh, .csh-ledge) { --csh-hatch: linear-gradient(transparent, transparent); }
+@media (forced-colors: active) {
+  .pf .csh-ledge, .pf .csh-shaft { forced-color-adjust: none; }
+  .pf .csh-step:has(:checked) { outline: 3px solid Highlight; }
+  .pf .csh-sign, .pf .csh-writing { border-bottom: 2px solid CanvasText; }
+}

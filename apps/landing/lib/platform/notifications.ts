@@ -20,7 +20,6 @@ export const NOTIFICATION_KINDS = [
   "follow",
   "collab-invite",
   "collab-accepted",
-  "idea-application",
   "ship-approved",
   "ship-needs-changes",
   "order-update",

@@ -12,7 +12,6 @@ import { isRuleKind } from "@/lib/platform/moderation-rules";
 import { revokeAdmin } from "@/app/(reviewer)/reviewer/superadmin/bootstrap";
 import { liftProjectBan, setProjectArchived, setProjectRejected } from "@/lib/platform/desk-extras";
 import type { FormState } from "@/lib/platform/actions";
-import { removeIdea, restoreIdea } from "@/lib/platform/ideas-data";
 import { correctApprovedHours, sendBackToReview } from "@/lib/platform/review-actions";
 import { canRemoveFulfiller } from "@/lib/platform/shop-rules";
 import { findRecipients, sendStaffMessage } from "@/lib/platform/staff-messages";
@@ -39,7 +38,6 @@ import { sampleStaffEnabled } from "../lib/sample/role-grants";
 import { refererClean, refererPath, withNotice } from "../lib/sample/referer";
 import { safeRedirectPath } from "../lib/safeUrl";
 import { allBans, allProposals, banLength, changes, nextModerationId } from "../lib/sample/moderation-data";
-import { content } from "../lib/sample/content-data";
 import { sampleActionRefusal } from "../lib/sample/availability";
 
 const ACCOUNT_READ_ONLY = "A real account's name and email can't be edited from this site.";
@@ -740,7 +738,7 @@ export async function deletePlayerAccount(formData: FormData): Promise<void> {
 }
 
 // ---- Player and idea moderation (the forms in app/_components/Moderate.tsx) ----
-// They write into the moderation and content in-memory stores, so a ban shows on the Bans page and a removed idea on Ideas.
+// They write into the moderation and content in-memory stores, so a ban shows on the Bans page.
 
 // Moderators warn and propose bans from the report and violation pages; owners do it from the Builders page as well.
 export async function warnPlayer(formData: FormData): Promise<void> {
@@ -779,40 +777,4 @@ export async function liftBan(formData: FormData): Promise<void> {
 function refuseProductionSampleWrite(returnTo: string): void {
   const message = sampleActionRefusal();
   if (message) redirect(withNotice(returnTo, "error", message));
-}
-
-// A real idea (a database id) is removed or restored for every builder; a numeric id is one of the sample posts.
-const isSampleIdea = (id: string): boolean => /^\d*$/.test(id);
-
-export async function banIdea(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const key = String(formData.get("ideaId") ?? "").trim();
-  const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
-  const returnTo = safeRedirectPath(formData.get("returnTo"), "/ideas");
-  if (!isSampleIdea(key) && databaseConfigured()) {
-    const result = await removeIdea(access.session.personId, key, reason);
-    redirect(result.ok ? returnTo : withNotice(returnTo, "error", result.message));
-  }
-  const ideaId = Number(key);
-  refuseProductionSampleWrite(returnTo);
-  if (!ideaId) return;
-  if (!reason) redirect(withNotice(returnTo, "error", "A reason is required to remove an idea."));
-  const idea = content.ideas.find((row) => row.id === ideaId);
-  if (idea) Object.assign(idea, { banned_at: iso(0), ban_reason: reason, ban_by: actor(access) });
-  redirect(returnTo);
-}
-
-export async function unbanIdea(formData: FormData): Promise<void> {
-  const access = await requirePage("owner");
-  const key = String(formData.get("ideaId") ?? "").trim();
-  if (!isSampleIdea(key) && databaseConfigured()) {
-    const result = await restoreIdea(access.session.personId, key);
-    redirect(result.ok ? "/ideas" : withNotice("/ideas", "error", result.message));
-  }
-  const ideaId = Number(key);
-  refuseProductionSampleWrite("/ideas");
-  if (!ideaId) return;
-  const idea = content.ideas.find((row) => row.id === ideaId);
-  if (idea) Object.assign(idea, { banned_at: null, ban_reason: "", ban_by: "" });
-  redirect(await refererClean("/ideas"));
 }

@@ -15,16 +15,14 @@ async function openProjects(page: Page) {
 }
 
 // Clicks that must work from the Projects page at 1440. Every step is one interaction; a path of two is the most any fixed address takes.
-// Addresses with an id (a project, a shop item, an idea) are reached from their list page and are covered by their own specs.
-type Step = { region: "sidebar" | "foot" | "account" | "explore" | "community" | "main"; name: string | RegExp };
+// Addresses with an id (a project, a shop item) are reached from their list page and are covered by their own specs.
+type Step = { region: "sidebar" | "foot" | "account" | "community" | "main"; name: string | RegExp };
 const SIDEBAR = (name: string): Step => ({ region: "sidebar", name });
 const PATHS: [string, RegExp, Step[]][] = [
   ["Projects", /\/dashboard\/projects$/, [SIDEBAR("Projects")]],
   ["Explore", /\/dashboard\/explore$/, [SIDEBAR("Explore")]],
-  ["Ideas", /\/dashboard\/ideas$/, [SIDEBAR("Explore"), { region: "explore", name: "Ideas" }]],
   ["Community", /\/dashboard\/community$/, [SIDEBAR("Community")]],
   ["Community Events", /\/dashboard\/community\/events$/, [SIDEBAR("Community"), { region: "community", name: "Events" }]],
-  ["Community's Ideas link", /\/dashboard\/ideas$/, [SIDEBAR("Community"), { region: "main", name: /^Ideas$/ }]],
   ["Community Leaderboard", /\/dashboard\/community\/leaderboard$/, [SIDEBAR("Community"), { region: "community", name: "Leaderboard" }]],
   ["Community News", /\/dashboard\/community\/news$/, [SIDEBAR("Community"), { region: "main", name: "All news" }]],
   ["Shop", /\/dashboard\/shop$/, [SIDEBAR("Shop")]],
@@ -48,7 +46,6 @@ function target(page: Page, step: Step) {
     case "account": return step.name === "Account"
       ? page.locator(".pf-side-foot").getByRole("button", { name: "Account" })
       : page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: step.name, exact: true });
-    case "explore": return page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: step.name, exact: true });
     // The row of Community tabs (This Era, Events, Leaderboard).
     case "community": return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
     case "main": return page.locator("#platform-main").getByRole("link", { name: step.name }).first();
@@ -74,21 +71,17 @@ for (const [label, url, steps] of PATHS) {
 test("the Expeditions legacy address and the project routes that left the sidebar still answer", async ({ page, request }) => {
   const moved = await request.get("/dashboard/expeditions", { maxRedirects: 0 });
   expect(moved.status()).toBe(308);
-  for (const path of ["/dashboard/shop/expeditions", "/dashboard/orders", "/dashboard/ideas", "/dashboard/community/ideas", "/dashboard/ledger"]) {
+  for (const path of ["/dashboard/shop/expeditions", "/dashboard/orders", "/dashboard/ledger"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });
   }
 });
 
-test("Explore has a Builders and Ideas control, and Ideas keeps Explore current in the sidebar", async ({ page }) => {
+test("Explore is one view, and the removed Ideas addresses land on it", async ({ page }) => {
   await setup(page, 1440, 900);
-  await page.goto("/dashboard/explore");
-  const tabs = page.getByRole("navigation", { name: "Explore sections" });
-  await expect(tabs.getByRole("link")).toHaveText(["Builders", "Ideas"]);
-  await expect(tabs.getByRole("link", { name: "Builders" })).toHaveAttribute("aria-current", "page");
-  await tabs.getByRole("link", { name: "Ideas" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/ideas$/);
-  await expect(page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: "Ideas" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/dashboard/ideas");
+  await expect(page).toHaveURL(/\/dashboard\/explore$/, { timeout: 30000 });
+  await expect(page.getByRole("navigation", { name: "Explore sections" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
 });
 

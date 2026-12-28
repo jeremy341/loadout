@@ -24,7 +24,6 @@ const PARTICIPANT_PAGES = [
   "/dashboard/shop/raspberry-pi-5",
   "/dashboard/explore",
   "/dashboard/community",
-  "/dashboard/ideas",
   "/dashboard/notifications",
   "/dashboard/shop/expeditions",
   "/dashboard/tracks/tools",
@@ -356,39 +355,6 @@ for (const path of PARTICIPANT_PAGES) {
   }
 }
 
-// An idea's page needs an idea. Open the first one on the list; when the list is empty, share one first (the form is the page's own).
-async function openFirstIdea(page: Page) {
-  await page.goto("/dashboard/ideas");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
-  const links = page.locator("h2.pf-id-title a");
-  if ((await links.count()) === 0) {
-    await page.getByRole("button", { name: "Share idea", exact: true }).click();
-    await page.getByRole("textbox", { name: "Title", exact: true }).fill(`Axe check idea ${Date.now()}`);
-    await page.getByLabel(/What do you want to build/).fill("A small tool that checks the page for accessibility problems, written so that anyone on the team can run it. ".repeat(3));
-    await page.getByRole("dialog", { name: "Share an idea" }).getByRole("button", { name: "Share idea" }).click();
-    await expect(page.getByRole("dialog", { name: "Share an idea" })).toBeHidden({ timeout: 15000 });
-    await page.goto("/dashboard/ideas");
-    await expect(links.first()).toBeVisible({ timeout: 30000 });
-  }
-  await links.first().click();
-  await expect(page).toHaveURL(/\/dashboard\/ideas\/[^/?]+$/, { timeout: 30000 });
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
-}
-
-for (const [width, height] of VIEWPORTS) {
-  for (const scheme of SCHEMES) {
-    test(`an idea page has no WCAG 2.2 AA violations at ${width}px, ${scheme}`, async ({ page }) => {
-      test.skip(STAFF_MODE, "participant pages are checked in builder mode");
-      await setTheme(page, width, height, scheme);
-      await openFirstIdea(page);
-      const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-      expect(result.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
-    });
-  }
-}
-
 // The project page needs a project. This test makes one through the creation wizard when the test account has none, so it works on a fresh database too.
 async function openFirstProject(page: Page) {
   await page.goto("/dashboard/projects");
@@ -477,19 +443,6 @@ test("Notifications says that each preference saves at once, and keeps a gap bet
     const gap = stacked ? sheetBox!.y - (emptyBox!.y + emptyBox!.height) : sheetBox!.x - (emptyBox!.x + emptyBox!.width);
     expect(gap).toBeGreaterThanOrEqual(24);
   }
-});
-
-test("Ideas tabs have room between them and a tap target of at least 44px", async ({ page }) => {
-  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
-  await page.goto("/dashboard/ideas");
-  const tabs = page.getByRole("navigation", { name: "Filter by status" }).getByRole("link");
-  await expect(tabs).toHaveText(["Open", "Taken", "Closed"], { timeout: 30000 });
-  const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width, h: r.height })));
-  for (const box of boxes) {
-    expect(box.h).toBeGreaterThanOrEqual(44);
-    expect(box.w).toBeGreaterThanOrEqual(44);
-  }
-  for (let i = 1; i < boxes.length; i++) expect(boxes[i].x - (boxes[i - 1].x + boxes[i - 1].w)).toBeGreaterThanOrEqual(8);
 });
 
 test("the Ledger has one rule between the balance card and the Entries heading", async ({ page }) => {

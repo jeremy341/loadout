@@ -35,7 +35,6 @@ const eslintConfig = defineConfig([
     files: [
       "app/\\(reviewer\\)/reviewer/shop/**",
       "app/\\(reviewer\\)/reviewer/shop-detail/**",
-      "app/\\(reviewer\\)/reviewer/ideas/**",
       "app/\\(reviewer\\)/reviewer/events/**",
       "app/\\(reviewer\\)/reviewer/forms/**",
       "app/\\(reviewer\\)/reviewer/show-n-tell/**",

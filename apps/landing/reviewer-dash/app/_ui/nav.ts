@@ -98,9 +98,7 @@ export function buildNav(access: AdminAccess, { showNTell = true, customRequests
       label: "Programme",
       glyph: "bank",
       items: pick([
-        // Ideas are moderated (remove and restore), so owners see them with the other moderation queues (owner decision, 21 Dec 2026).
-        // A moderator's hub stays Reports, Violations and Bans: Ideas is an owner page.
-        [owner, hub(moderation, [...(moderation.tabs ?? []), { href: "/ideas", label: "Ideas", glyph: "idea" }])],
+        [owner, moderation],
         [owner, hub({ href: "/events", label: "Community", glyph: "explore" }, pick([
           [true, { href: "/events", label: "Events", glyph: "explore" }],
           [showNTell, { href: "/show-n-tell", label: "Show & Tell", glyph: "photo" }],

@@ -63,7 +63,6 @@ const commentActions = await import("./comment-actions");
 const expeditionActions = await import("./expedition-actions");
 const kudosActions = await import("./kudos-actions");
 const rsvpActions = await import("./rsvp-actions");
-const ideaActions = await import("../../app/(platform)/dashboard/(shell)/ideas/actions");
 const builderActions = await import("../../app/(platform)/dashboard/(shell)/builders/[handle]/actions");
 const orderActions = await import("../../app/(platform)/dashboard/(shell)/orders/actions");
 const shopActions = await import("../../app/(platform)/dashboard/(shell)/shop/[id]/actions");
@@ -116,7 +115,6 @@ describe("participant write admission guards", () => {
       await expeditionActions.equipExpedition(IDLE, form()),
       await kudosActions.toggleKudos(IDLE, form()),
       await rsvpActions.toggleRsvpAction(IDLE, form()),
-      await ideaActions.createIdeaAction(IDLE, form()),
       await builderActions.followAction(IDLE, form()),
     ];
     for (const result of results) expect(result).toEqual({ status: "error", message: denial });

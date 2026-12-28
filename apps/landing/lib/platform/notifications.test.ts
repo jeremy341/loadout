@@ -87,7 +87,7 @@ describe("preferences", () => {
     expect(view.follow).toBe(false);
     expect(view.kudos).toBe(true);
     expect(Object.keys(view)).toEqual([
-      "kudos", "follow", "collab-invite", "collab-accepted", "idea-application",
+      "kudos", "follow", "collab-invite", "collab-accepted",
       "ship-approved", "ship-needs-changes", "order-update", "referral-qualified", "review-reshipped",
       "review-assignment", "staff-pay", "project-update", "team-decision", "team-message", "moderation", "team-access",
     ]);

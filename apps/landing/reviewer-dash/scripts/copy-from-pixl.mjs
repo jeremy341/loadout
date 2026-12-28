@@ -20,7 +20,7 @@ const src = path.resolve(landing, "..", "..", "references", "pixl", "apps", "int
 const list = process.argv.includes("--list");
 
 // Route directories (relative to Pixl's app/) copied whole into app/(reviewer)/reviewer/<same path>.
-const ROUTE_DIRS = ["review", "admins", "bans", "budget", "community-goals", "events", "forms", "fulfillers", "fulfillment", "ideas", "notify", "operations", "players", "projects", "referrals", "removed", "reports", "reviewers", "settings", "shop", "shop-detail", "show-n-tell", "stats", "tickets", "violations"];
+const ROUTE_DIRS = ["review", "admins", "bans", "budget", "community-goals", "events", "forms", "fulfillers", "fulfillment", "notify", "operations", "players", "projects", "referrals", "removed", "reports", "reviewers", "settings", "shop", "shop-detail", "show-n-tell", "stats", "tickets", "violations"];
 // Single route files copied the same way. layout.tsx is hand-adapted (see reviewer-dash/ADJUSTED.txt), page.tsx is the overview.
 const ROUTE_FILES = ["page.tsx"];
 // Extra non-route roots to follow. app/_ui/admin.css and themes.css are not copied any more: the staff area is black and white and those

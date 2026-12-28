@@ -1,6 +1,5 @@
 // The Content group's data functions for the reviewer site: same names and return shapes as Pixl's lib/db.ts, answering from the
 // sample rows and the in-memory store in ./content-data.ts. Re-exported at the end of lib/db.ts. No network, nothing saved.
-import type { IdeaWithUser } from "../db";
 import { content, shippableProjects, type DashEventRow } from "./content-data";
 import { databaseConfigured } from "@/lib/platform/db";
 import * as platform from "@/lib/platform/content-data";
@@ -156,11 +155,4 @@ export async function referrerLeaderboard(rows: ReferralRow[]): Promise<Referrer
 
 export async function listVaultLevels(): Promise<VaultLevelRow[]> {
   return [...content.vault].sort((a, b) => a.position - b.position || a.level - b.level);
-}
-
-// ---- Ideas ----
-
-export async function listIdeas(query?: string): Promise<IdeaWithUser[]> {
-  const q = norm((query ?? "").trim());
-  return content.ideas.filter((idea) => !q || norm(idea.title).includes(q)).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }

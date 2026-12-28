@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { COMMUNITY_TABS } from "./community";
-import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, PHONE_LINKS, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "./nav";
+import { ACCOUNT_MENU, currentLink, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, PHONE_LINKS, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
   test("has eight links in three groups, Projects first", () => {
@@ -66,27 +66,6 @@ describe("participant sidebar", () => {
   });
 });
 
-describe("section tabs", () => {
-  test("Explore has Builders and Ideas", () => {
-    expect(EXPLORE_TABS.map((tab) => tab.label)).toEqual(["Builders", "Ideas"]);
-    expect(EXPLORE_TABS.map((tab) => tab.href)).toEqual(["/dashboard/explore", "/dashboard/ideas"]);
-  });
-
-  const explore: [string, string | null][] = [
-    ["/dashboard/explore", "Builders"],
-    ["/dashboard/explore/abc", "Builders"],
-    ["/dashboard/builders/jolt", "Builders"],
-    ["/dashboard/ideas", "Ideas"],
-    ["/dashboard/ideas/abc", "Ideas"],
-    ["/dashboard/community/ideas", null],
-  ];
-  for (const [path, label] of explore) {
-    test(`${path} is ${label ?? "no"} tab in Explore`, () => {
-      expect(currentTab(EXPLORE_TABS, path)?.label ?? null).toBe(label);
-    });
-  }
-});
-
 describe("current link", () => {
   const cases: [string, string | null][] = [
     ["/dashboard", null],
@@ -98,8 +77,6 @@ describe("current link", () => {
     ["/dashboard/tracks/tools", "Projects"],
     ["/dashboard/explore", "Explore"],
     ["/dashboard/explore/abc", "Explore"],
-    ["/dashboard/ideas", "Explore"],
-    ["/dashboard/ideas/abc", "Explore"],
     ["/dashboard/notifications", null],
     ["/dashboard/builders/jolt", "Explore"],
     ["/dashboard/shop", "Shop"],
@@ -133,7 +110,7 @@ describe("current link", () => {
   });
 
   test("exactly one link is current on a page that has one", () => {
-    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
+    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders"]) {
       expect(SIDEBAR_LINKS.filter((link) => isLinkCurrent(path, link.href))).toHaveLength(1);
     }
   });
@@ -150,7 +127,6 @@ describe("every fixed destination is reachable within two interactions", () => {
   note(LEDGER_HREF, 1);
   note(NOTIFICATIONS_HREF, 1);
   for (const item of ACCOUNT_MENU) note(item.href, 2);
-  for (const tab of [...EXPLORE_TABS]) note(tab.href, 2);
   for (const tab of COMMUNITY_TABS) note(tab.href, 2);
   note("/dashboard/community/news", 2); // the All news link on This Era
   note("/dashboard/projects/new", 2); // the New project button on Projects
@@ -159,7 +135,6 @@ describe("every fixed destination is reachable within two interactions", () => {
     "/dashboard/projects",
     "/dashboard/projects/new",
     "/dashboard/explore",
-    "/dashboard/ideas",
     "/dashboard/community",
     "/dashboard/community/events",
     "/dashboard/community/leaderboard",

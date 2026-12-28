@@ -5,18 +5,18 @@ html .pf .pf-track-rows .pf-choice:hover, html .pf .pf-track-rows .pf-choice:has
 html .pf .pf-track-rows .pf-choice:has(input:checked) { box-shadow: inset 3px 0 0 var(--tk-ink, var(--pf-link)); }
 html .pf .pf-track-rows .pf-choice:has(input:disabled) { cursor: default; }
 html .pf .pf-track-rows .pf-choice:has(input:focus-visible) { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: -2px; }
-.pf .pf-track-art { grid-area: art; display: grid; place-items: center; width: 48px; height: 48px; }
-.pf .pf-track-art .pf-z-icon { width: 32px; height: 32px; }
-html:not([data-display-theme="light"]) .pf .pf-track-art .pf-z-icon { filter: hue-rotate(170deg) saturate(0.95); }
+.pf .pf-track-rows .pf-track-art { grid-area: art; display: grid; place-items: center; width: 48px; height: 48px; }
+.pf .pf-track-rows .pf-track-art .pf-z-icon { width: 32px; height: 32px; }
+html:not([data-display-theme="light"]) .pf .pf-track-rows .pf-track-art .pf-z-icon { filter: hue-rotate(170deg) saturate(0.95); }
 html .pf .pf-track-rows .pf-choice .pf-choice-name { grid-area: name; min-width: 0; font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); color: var(--tk-ink, var(--pf-fg)); overflow-wrap: anywhere; }
 html .pf .pf-track-rows .pf-choice .pf-choice-name::before, html .pf .pf-track-rows .pf-choice .pf-choice-name::after { content: none; }
 html .pf .pf-track-rows .pf-choice > .pf-hint { grid-area: text; max-width: none; margin: 0; font-size: var(--pf-text-14); line-height: 1.4; text-align: left; }
-.pf .pf-track-state { grid-area: state; display: grid; justify-items: end; gap: 2px; color: var(--pf-mut); font-size: var(--pf-text-12); text-align: right; }
-.pf .pf-track-state .pf-hint { margin: 0; }
+.pf .pf-track-rows .pf-track-state { grid-area: state; display: grid; justify-items: end; gap: 2px; color: var(--pf-mut); font-size: var(--pf-text-12); text-align: right; }
+.pf .pf-track-rows .pf-track-state .pf-hint { margin: 0; }
 html .pf .pf-track-rows .pf-choice.pf-choice-later { border-style: solid; }
 html[data-reading-size="200"] .pf .pf-track-rows .pf-choice { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "text" "state"; }
-html[data-reading-size="200"] .pf .pf-track-art { display: none; }
-html[data-reading-size="200"] .pf .pf-track-state { justify-items: start; text-align: left; }
+html[data-reading-size="200"] .pf .pf-track-rows .pf-track-art { display: none; }
+html[data-reading-size="200"] .pf .pf-track-rows .pf-track-state { justify-items: start; text-align: left; }
 @media (forced-colors: active) {
   html .pf .pf-track-rows .pf-choice:has(input:checked) { outline: var(--pf-bw-2) solid Highlight; outline-offset: -2px; }
 }

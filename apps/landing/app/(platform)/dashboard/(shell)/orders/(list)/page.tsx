@@ -15,7 +15,7 @@ import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import { requireViewer } from "@/lib/platform/session";
 import { ordersForViewer, savedForViewer, shopOrderingOn } from "@/lib/platform/shop-ordering";
 import { listSaved } from "@/lib/platform/wishlist-data";
-import { removeSavedAction } from "./actions";
+import { removeSavedAction } from "../actions";
 
 export const metadata: Metadata = { title: "Orders - LOADOUT" };
 

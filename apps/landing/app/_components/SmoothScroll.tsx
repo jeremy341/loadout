@@ -12,7 +12,8 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
   const { nativeScroll } = useDisplayPreferences();
 
   useEffect(() => {
-    if (pathname.startsWith("/docs")) return;
+    // The Docs and the platform are read and worked in, not toured: they keep the browser's own scrolling.
+    if (pathname.startsWith("/docs") || pathname.startsWith("/dashboard")) return;
     if (paused || nativeScroll) return;
 
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");

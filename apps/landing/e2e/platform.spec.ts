@@ -468,11 +468,11 @@ test("Notifications says that each preference saves at once, and keeps a gap bet
   const heading = page.getByRole("heading", { level: 2, name: "Tell me when" });
   await expect(heading).toBeVisible({ timeout: 30000 });
   await expect(page.getByText("Each change saves as soon as you switch it.")).toBeVisible();
-  const empty = page.locator(".pf-nt > .ui-panel");
+  const empty = page.locator(".pf-nt > .pf-empty");
   if (await empty.count()) {
     const emptyBox = await empty.boundingBox();
     const sheetBox = await page.locator(".pf-nt > .pf-nt-sec").filter({ has: heading }).boundingBox();
-    // Side by side from the two-column width, stacked below it: either way the two sheets are at least 24px apart.
+    // Side by side from the two-column width, stacked below it: either way the two boxes are at least 24px apart.
     const stacked = sheetBox!.y >= emptyBox!.y + emptyBox!.height;
     const gap = stacked ? sheetBox!.y - (emptyBox!.y + emptyBox!.height) : sheetBox!.x - (emptyBox!.x + emptyBox!.width);
     expect(gap).toBeGreaterThanOrEqual(24);

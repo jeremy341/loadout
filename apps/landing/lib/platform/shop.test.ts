@@ -351,9 +351,9 @@ describe("hub helpers", () => {
 });
 
 describe("the grid column count", () => {
-  test("is four from 1280, three from 700 and two below", () => {
+  test("is three from 700 and two below", () => {
     expect([320, 390, 471, 699].map(shopGridColumns)).toEqual([2, 2, 2, 2]);
     expect([700, 900, 1100, 1279].map(shopGridColumns)).toEqual([3, 3, 3, 3]);
-    expect([1280, 1440, 1920].map(shopGridColumns)).toEqual([4, 4, 4]);
+    expect([1280, 1440, 1920].map(shopGridColumns)).toEqual([3, 3, 3]);
   });
 });

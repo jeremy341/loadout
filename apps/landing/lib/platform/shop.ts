@@ -214,10 +214,8 @@ export function hoursOfWork(ore: number): number {
   return Number((ore / ORE_PER_HOUR).toFixed(1));
 }
 
-// How many cards the shop grid puts in a row at a viewport width (shop.css uses the same breakpoints): four from 1280 px, three
-// from 700 px, two below.
-export function shopGridColumns(viewportWidth: number): 2 | 3 | 4 {
-  if (viewportWidth >= 1280) return 4;
+// How many cards the shop grid puts in a row at a viewport width (shop.css uses the same breakpoint): three from 700 px, two below.
+export function shopGridColumns(viewportWidth: number): 2 | 3 {
   if (viewportWidth >= 700) return 3;
   return 2;
 }

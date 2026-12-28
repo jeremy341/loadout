@@ -6,8 +6,8 @@ import { eventDay, eventKindLabel, eventTimes } from "@/app/_components/platform
 
 // One team event on the Events list: the kind and status, the title (a link to the event's own page), the body, then the date,
 // the times, the RSVP while it is open and the count of builders going. Never who is going. A past event has no RSVP.
-// `lead` marks the one event whose RSVP is the screen's filled button; `featured` puts the next event on paper, the rest are
-// ruled rows.
+// `lead` marks the one event whose RSVP is the screen's filled button; `featured` puts the next event on the torn sheet, the rest are
+// rows of a plate.
 export function EventCard({ event, now, lead, featured = false, level = 4 }: Readonly<{ event: EventRow; now: Date; lead: boolean; featured?: boolean; level?: 3 | 4 }>) {
   const timing = { startsAt: event.startsAt, endsAt: event.endsAt, stoppedAt: null };
   const status = eventStatus(timing, now);

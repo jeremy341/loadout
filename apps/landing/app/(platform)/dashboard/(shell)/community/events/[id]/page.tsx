@@ -31,7 +31,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <CommunityHead title={event.title} back={<BackLink href={`${COMMUNITY_HOME}/events`}>Back to Events</BackLink>}>
+      <CommunityHead title={event.title} path={`${COMMUNITY_HOME}/events/${event.id}`} back={<BackLink href={`${COMMUNITY_HOME}/events`}>Back to Events</BackLink>}>
         {`${eventKindLabel(event.kind)}, ${EVENT_STATUS_LABELS[status]}`}
       </CommunityHead>
 

@@ -41,7 +41,7 @@ export function CustomOrderRequestForm({ orderId, values = {} }: Readonly<{ orde
       <h2 className="pf-z-heading">{resubmitting ? "Update your request" : "Request an item"}</h2>
       <p className="pf-co-muted">Include enough detail for the team to check the technical use, supplier, cost, and delivery to your country.</p>
       <div className="pf-co-fields">
-        <Field label="Item name" required error={error("itemName")}>
+        <Field label="Item name" hint="Use the name the supplier uses." required error={error("itemName")}>
           <Input {...bind("itemName")} required maxLength={160} autoComplete="off" />
         </Field>
         <Field label="Country" hint="The team uses this to check delivery." required error={error("country")}>

@@ -29,7 +29,7 @@ export function isReviewHost(host: string | null | undefined, env: Record<string
 }
 
 // Pages whose HTML depends on who is signed in. They must never be stored by a shared cache or served to someone else.
-const PRIVATE_PREFIXES = ["/dashboard", "/docs", "/review-queue"] as const;
+const PRIVATE_PREFIXES = ["/dashboard", "/docs"] as const;
 
 export function isPrivatePagePath(pathname: string): boolean {
   const path = pathname.toLowerCase();

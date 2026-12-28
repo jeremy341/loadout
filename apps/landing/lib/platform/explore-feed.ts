@@ -77,4 +77,5 @@ export type FeedCard = {
   own: boolean;
   entries: number;
   lastAt: string | null;
+  cover: { id: string; width: number; height: number } | null; // the uploaded cover picture, null for the drawn one
 };

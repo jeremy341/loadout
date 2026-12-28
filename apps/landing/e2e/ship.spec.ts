@@ -20,22 +20,23 @@ async function createProject(page: Page, name: string) {
   await createProjectViaWizard(page, name);
 }
 
-test("the Ship tab is a thin entry; a draft with gaps shows its blockers on the ship page, ships once complete, locks, and can be taken back", async ({ page }) => {
+test("the ship checklist is a thin entry; a draft with gaps shows its blockers on the ship page, ships once complete, locks, and can be taken back", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(150000);
   const name = `Ship check ${Date.now()}`;
   await createProject(page, name);
-  // The Ship tab holds no checklist: one line and one way in.
+  // The project page holds no checklist: one button that says how many checks are left.
   await openProjectTab(page, "ship");
   const entry = page.locator("#ship");
-  await expect(entry.getByTestId("ship-entry-line")).toContainText("ship checks left");
+  const shipButton = entry.getByRole("link", { name: /^Ship · \d+ left$/ });
+  await expect(shipButton).toBeVisible();
   await expect(page.locator("#ship-checklist")).toHaveCount(0);
   const list = page.locator("#ship-checklist");
   const review = page.getByRole("button", { name: "Review submission" });
-  await entry.getByRole("link", { name: "Review and submit" }).click();
+  await shipButton.click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+\/ship$/, { timeout: 30000 });
   // A focus page: a way back, no sidebar, the one primary action.
-  await expect(page.getByRole("link", { name: `Back to ${name}` })).toHaveAttribute("href", /\?tab=ship$/);
+  await expect(page.getByRole("link", { name: `Back to ${name}` })).toHaveAttribute("href", /#ship$/);
   await expect(page.getByRole("navigation", { name: "Participant" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Review submission|Submit for review)$/ })).toHaveCount(1);
   // A bare draft: the blockers read in plain words and the button is off, with the first blocker as its reason.
@@ -97,11 +98,10 @@ test("the Ship tab is a thin entry; a draft with gaps shows its blockers on the 
   await review.click();
   await page.getByRole("button", { name: "Submit for review" }).click();
 
-  // Submitted: back on the project's Ship tab, the status shows, and the project is locked.
-  await expect(page).toHaveURL(/\?tab=ship$/, { timeout: 15000 });
+  // Submitted: back at the project's ship button, the status shows, and the project is locked.
+  await expect(page).toHaveURL(/#ship$/, { timeout: 15000 });
   await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "submitted", { timeout: 15000 });
   await expect(page.locator(".pf-column-pill")).toHaveText("Submitted");
-  await expect(page.locator("#ship").getByText("Submitted.", { exact: false })).toBeVisible();
   // Submitted: the journal is closed, so there is no New journal entry control at all.
   await expect(page.getByRole("button", { name: "New journal entry" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New journal entry" })).toHaveCount(0);
@@ -212,7 +212,7 @@ test("leaving the review step with Back keeps the confirmation, and leaving the 
   // The back control returns to the Ship tab with nothing half-submitted.
   await page.getByRole("link", { name: `Back to ${name}` }).click();
   await expect(page.locator(".pf-column-pill")).toHaveAttribute("data-status", "draft");
-  await expect(page.locator("#ship").getByText("Submitted.", { exact: false })).toHaveCount(0);
+  await expect(page.locator(".pf-column-pill")).not.toHaveText("Submitted");
   await expect(page.getByRole("link", { name: "New journal entry" }).first()).toBeVisible();
 
   // Opening the page again starts from a fresh, unticked confirmation.

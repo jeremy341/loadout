@@ -302,12 +302,12 @@ The shared controls of the participant platform live in `apps/landing/components
 
 ### Shop, Expeditions and Orders (workbench pass, stage 4)
 
-Record: `.ulpi/design/shop-and-money.md`. These screens use the primitives and tokens above and three feature stylesheets (`shop.css`, `expedition-missions.css`, `orders-live.css`); `expeditions.css` now holds only what Events and Referrals still read.
+Records: `.ulpi/design/shop-and-money.md`, and `.ulpi/design/expeditions-orders-layout.md` for Expeditions. These screens use the primitives and tokens above and three feature stylesheets (`shop.css`, `expedition-missions.css`, `orders-live.css`); `expeditions.css` now holds only what Events and Referrals still read.
 
-- **Cards.** Shop items and expeditions use single-link paper cards with inset covers where present. Hover and focus underline the title and reveal the direction arrow.
+- **Cards.** Shop items use single-link paper cards with inset covers where present; hover and focus underline the title and reveal the direction arrow. Expedition cards are single-link paper cards on one sideways trail per track, with the expedition's sprite on the track's notebook paper and no arrow (brief `.ulpi/design/expeditions-orders-layout.md`).
 - **Prices and figures.** An Ore price is one component everywhere (card, item page, wishlist): the Ore gem, the figure in the mono face with tabular numbers, and the price before a level discount struck through. Hours, counts and dates are mono. There is no box around a price.
 - **Availability is a Status.** The closed set gained `limited`, `locked`, `in-progress`, `equipped` and `done` for the shop flags and the expedition states. Limited and Locked show only where the catalog says so; there is no stock figure and nothing is invented. "Needs Tools LV.5" stays as plain text.
-- **Equip is a Sheet.** `Drawer` has a `responsive` side: a bottom sheet under 700px and a right panel from 700px. Errors sit under the project list.
+- **Equip is on the page.** An expedition lists the builder's projects in its track, each with its own Equip button; the list scrolls inside itself past five. There is no sheet or confirmation step, and a refusal is written under the button.
 - **Orders** use a sheet per order, with a tinted header bar (placed, total, items, order number), the first item and a Status, and the order rail: a mine track with the ore cart standing at the current stage and the four stages in words under it. A delivered order has an empty cart with the parcel set down at the end of the line; a cancelled one has an empty cart, a barrier and a Cancelled stage; a stage a grant order never had reads as skipped. The words carry every state, and the picture is hidden from screen readers (record [`.ulpi/design/shop-and-money.md`](../../../.ulpi/design/shop-and-money.md), Orders). The order page repeats the bar as a metric strip and adds the day under each stage. A ship-to address is not stored, so it is not shown. The wishlist is a tab inside Orders.
 - **Checkout.** There is no checkout or confirmation page; Order is a form on the item page, so the focus shell is not used here.
 

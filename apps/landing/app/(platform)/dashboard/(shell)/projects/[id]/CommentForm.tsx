@@ -5,7 +5,6 @@ import { addCommentAction, deleteCommentAction } from "@/lib/platform/comment-ac
 import { COMMENT_MAX } from "@/lib/platform/comments";
 import type { FormState } from "@/lib/platform/actions";
 import { FormStatus } from "@/app/_components/platform/forms";
-import { Panel } from "@/components/ui/Panel";
 
 const idle: FormState = { status: "idle" };
 
@@ -26,7 +25,8 @@ export function CommentForm({ projectId }: Readonly<{ projectId: string }>) {
 
   return (
     <form action={action} className="pf-comment-form">
-      <Panel title="New comment" className="pf-comment-composer" bodyClassName="pf-comment-composer-body">
+      <section className="pf-comment-composer" aria-labelledby={`${bodyId}-title`}>
+        <h2 id={`${bodyId}-title`} className="pf-z-heading">New comment</h2>
         <input type="hidden" name="projectId" value={projectId} />
         <div className="pf-field">
           <label htmlFor={bodyId}>Add a comment</label>
@@ -56,7 +56,7 @@ export function CommentForm({ projectId }: Readonly<{ projectId: string }>) {
         <div aria-live="polite">
           <FormStatus state={state} />
         </div>
-      </Panel>
+      </section>
     </form>
   );
 }

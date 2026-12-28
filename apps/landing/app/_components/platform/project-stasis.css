@@ -30,14 +30,6 @@
 .pf .pf-spp-link-host { min-width: 0; overflow-wrap: anywhere; font: 400 var(--pf-text-14) var(--pf-font-mono); text-transform: none; color: var(--pf-mut); }
 
 /* Timeline: the line sits 16 px from the left; each item is indented 48 px; the mark is a 32 px square. */
-.pf .pf-spp-sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); min-width: 0; }
-.pf .pf-spp-sub > .pf-z-heading { margin: 0; }
-.pf .pf-spp-timeline { position: relative; min-width: 0; }
-.pf .pf-spp-line { position: absolute; left: 16px; top: 0; bottom: 0; width: 1px; background: var(--pf-rule); }
-.pf .pf-spp-items { position: relative; display: grid; gap: var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
-.pf .pf-spp-item { position: relative; min-width: 0; padding-left: 48px; }
-.pf .pf-spp-icon { position: absolute; left: 0; top: 0; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--tk, var(--pf-link)); background: var(--pf-bg); color: var(--tk, var(--pf-link)); }
-.pf .pf-spp-icon[data-kind="start"] { color: var(--pf-fg); border-color: var(--pf-fg); }
 .pf article.pf-spp-entry { min-width: 0; padding: 0; border: 0; background: transparent; }
 .pf .pf-spp-entry-panel { margin: 0; }
 .pf .pf-spp-entry-panel .ui-panel-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
@@ -50,8 +42,6 @@
 .pf .pf-spp-entry-when { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .pf-spp-entry-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); }
 .pf .pf-spp-entry-actions .pf-btn { min-height: 44px; padding: 0 14px; }
-.pf .pf-spp-entry-start { display: grid; gap: 6px; min-width: 0; padding: var(--pf-space-4); border: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-bg); }
-.pf .pf-spp-entry-start .pf-spp-entry-who { font-size: var(--pf-text-14); }
 @media (max-width: 559px) {
   .pf .pf-spp-entry-panel-body { padding: var(--pf-space-3); }
   .pf .pf-spp-entry-actions { width: 100%; }

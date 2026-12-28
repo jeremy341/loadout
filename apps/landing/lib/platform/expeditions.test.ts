@@ -3,36 +3,25 @@ import { TRACKS } from "./progress";
 import {
   approvedHoursFromMinutes,
   canEquipExpedition,
-  hoursToFinish,
+  hoursForStep,
   progressWithEquips,
   stepsFromHours,
-  countByTrack,
-  EXPEDITIONS_PAGE_SIZE,
-  EXPEDITIONS_QUERY_MAX,
-  expeditionsHref,
-  filterMissions,
   isDone,
   MISSION_STATUSES,
   missionById,
   missionStatus,
   nextAction,
-  pageMissions,
   MISSIONS,
-  parseExpeditionsQuery,
   rewardLine,
-  sortByState,
-  statusCounts,
   SAMPLE_PROGRESS,
   stepsDone,
   stepsLabel,
   stepState,
   unmetPrerequisites,
-  type ExpeditionsQuery,
   type Mission,
 } from "./expeditions";
 
 const mission = (id: string) => missionById(id) as Mission;
-const everything: ExpeditionsQuery = { q: "", track: null, page: 1 };
 
 describe("fixture", () => {
   test("ten missions with unique ids, covering all four tracks", () => {
@@ -146,87 +135,6 @@ describe("status and prerequisites", () => {
   });
 });
 
-describe("query", () => {
-  test("an empty address shows everything on page 1", () => {
-    expect(parseExpeditionsQuery({})).toEqual(everything);
-  });
-
-  test("reads the search, the track and the page", () => {
-    expect(parseExpeditionsQuery({ q: "  bare   metal ", track: "Hardware", page: "2" })).toEqual({ q: "bare metal", track: "Hardware", page: 2 });
-  });
-
-  test("unknown values are ignored and a repeated one uses the first", () => {
-    expect(parseExpeditionsQuery({ track: "art", page: "0" })).toEqual(everything);
-    expect(parseExpeditionsQuery({ page: "abc" })).toEqual(everything);
-    expect(parseExpeditionsQuery({ track: ["tools", "systems"], page: ["2", "3"] })).toEqual({ q: "", track: "Tools", page: 2 });
-  });
-
-  test("a long search is cut", () => {
-    expect(parseExpeditionsQuery({ q: "a".repeat(500) }).q).toHaveLength(EXPEDITIONS_QUERY_MAX);
-  });
-
-  test("the default view has no query and page 1 is never written", () => {
-    expect(expeditionsHref()).toBe("/dashboard/shop/expeditions");
-    expect(expeditionsHref(everything)).toBe("/dashboard/shop/expeditions");
-    expect(expeditionsHref({ track: "Systems" })).toBe("/dashboard/shop/expeditions?track=systems");
-    expect(expeditionsHref({ q: "pcb", track: "Tools", page: 2 })).toBe("/dashboard/shop/expeditions?q=pcb&track=tools&page=2");
-    expect(expeditionsHref({ page: 1 })).toBe("/dashboard/shop/expeditions");
-  });
-});
-
-describe("search, sort and pages", () => {
-  test("filters by track", () => {
-    expect(filterMissions(MISSIONS, { q: "", track: "Tools" }).map((entry) => entry.id)).toEqual(["first-tool", "profile-it", "toolmaker"]);
-  });
-
-  test("search matches a name, a line, a level or a step title, and every word must match", () => {
-    expect(filterMissions(MISSIONS, { q: "bare metal", track: null }).map((entry) => entry.id)).toEqual(["bare-metal"]);
-    expect(filterMissions(MISSIONS, { q: "hot spot", track: null }).map((entry) => entry.id)).toEqual(["profile-it"]);
-    expect(filterMissions(MISSIONS, { q: "advanced", track: null }).map((entry) => entry.id)).toEqual(["bare-metal"]);
-    expect(filterMissions(MISSIONS, { q: "bare zebra", track: null })).toEqual([]);
-  });
-
-  test("track and search combine", () => {
-    expect(filterMissions(MISSIONS, { q: "first", track: "Hardware" }).map((entry) => entry.id)).toEqual(["first-circuit", "first-pcb"]);
-    expect(filterMissions(MISSIONS, { q: "first", track: "Compute" })).toEqual([]);
-  });
-
-  test("open work comes first, then available, locked and done, in catalog order", () => {
-    const sorted = sortByState(MISSIONS, SAMPLE_PROGRESS);
-    expect(sorted).toHaveLength(MISSIONS.length);
-    expect(sorted.map((entry) => entry.id)).toEqual([
-      "profile-it", "packet-pusher", "first-circuit",
-      "toolmaker", "benchmarked",
-      "bare-metal", "local-brain", "first-pcb",
-      "first-tool", "serve-it",
-    ]);
-  });
-
-  test("status is judged against the whole catalog, not the filtered list", () => {
-    // local-brain needs benchmarked, which a Compute-only list still contains, but a Hardware-only list does not.
-    const subset = filterMissions(MISSIONS, { q: "", track: "Compute" });
-    expect(sortByState(subset, SAMPLE_PROGRESS).map((entry) => entry.id)).toEqual(["benchmarked", "local-brain"]);
-    const alone = filterMissions(MISSIONS, { q: "run a model", track: null });
-    expect(missionStatus(alone[0] as Mission, SAMPLE_PROGRESS, MISSIONS)).toBe("locked");
-  });
-
-  test("pages hold six, a page past the end shows the last, and an empty list is one empty page", () => {
-    const sorted = sortByState(MISSIONS, SAMPLE_PROGRESS);
-    const one = pageMissions(sorted, 1);
-    expect([one.items.length, one.pages, one.total, one.page]).toEqual([EXPEDITIONS_PAGE_SIZE, 2, 10, 1]);
-    const two = pageMissions(sorted, 2);
-    expect(two.items).toHaveLength(4);
-    expect(pageMissions(sorted, 9).page).toBe(2);
-    expect(pageMissions(sorted, -4).page).toBe(1);
-    expect(pageMissions([], 3)).toEqual({ items: [], page: 1, pages: 1, total: 0 });
-  });
-
-  test("counts missions per state and per track", () => {
-    expect(statusCounts(MISSIONS, SAMPLE_PROGRESS)).toEqual({ "in-progress": 3, available: 2, locked: 3, done: 2 });
-    expect(countByTrack(MISSIONS)).toEqual({ Tools: 3, Systems: 3, Compute: 2, Hardware: 2 });
-  });
-});
-
 describe("next action", () => {
   test("points at the step to work on", () => {
     expect(nextAction(mission("profile-it"), SAMPLE_PROGRESS)).toEqual({
@@ -290,8 +198,17 @@ describe("equipping an expedition", () => {
     expect(stepsFromHours(toolmaker, 10)).toBe(4);
     expect(stepsFromHours(toolmaker, 400)).toBe(4);
     expect(stepsFromHours(toolmaker, -3)).toBe(0);
-    expect(hoursToFinish(toolmaker, 4)).toBe(6);
-    expect(hoursToFinish(toolmaker, 99)).toBe(0);
+  });
+
+  test("the hour mark beside a step is the first whole hour that counts it", () => {
+    for (const entry of MISSIONS) {
+      entry.steps.forEach((_, index) => {
+        const mark = hoursForStep(entry, index + 1);
+        expect(stepsFromHours(entry, mark)).toBeGreaterThanOrEqual(index + 1);
+        expect(stepsFromHours(entry, mark - 1)).toBeLessThan(index + 1);
+      });
+    }
+    expect([1, 2, 3, 4].map((number) => hoursForStep(toolmaker, number))).toEqual([3, 5, 8, 10]);
   });
 
   test("an open expedition in the project's track can be equipped by the owner", () => {

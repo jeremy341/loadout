@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { COMMUNITY_TABS } from "./community";
-import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, reviewQueueHref, SIDEBAR_LINKS } from "./nav";
+import { ACCOUNT_MENU, currentLink, currentTab, EXPLORE_TABS, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
-  test("has ten plain links, Home first, and no groups", () => {
-    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Home", "Projects", "Review Queue", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  test("has eight plain links, Projects first, and no groups", () => {
+    expect(SIDEBAR_LINKS.map((link) => link.label)).toEqual(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
     expect(SIDEBAR_LINKS.map((link) => link.href)).toEqual([
-      "/dashboard",
       "/dashboard/projects",
-      "/review-queue",
       "/dashboard/explore",
       "/dashboard/community",
       "/dashboard/shop",
@@ -37,7 +35,7 @@ describe("participant sidebar", () => {
   });
 
   test("every link is a dashboard route, except public destinations, and none repeats", () => {
-    for (const link of SIDEBAR_LINKS) expect(link.href.startsWith(link.label === "Docs" ? "/docs/" : link.label === "Review Queue" ? "/review-queue" : "/dashboard")).toBe(true);
+    for (const link of SIDEBAR_LINKS) expect(link.href.startsWith(link.label === "Docs" ? "/docs/" : "/dashboard")).toBe(true);
     expect(new Set(SIDEBAR_LINKS.map((link) => link.href)).size).toBe(SIDEBAR_LINKS.length);
   });
 
@@ -75,10 +73,9 @@ describe("section tabs", () => {
 
 describe("current link", () => {
   const cases: [string, string | null][] = [
-    ["/dashboard", "Home"],
-    ["/dashboard/", "Home"],
+    ["/dashboard", null],
+    ["/dashboard/", null],
     ["/dashboardx", null],
-    ["/review-queue", "Review Queue"],
     ["/dashboard/projects/new", "Projects"],
     ["/dashboard/projects", "Projects"],
     ["/dashboard/projects/abc", "Projects"],
@@ -120,7 +117,7 @@ describe("current link", () => {
   });
 
   test("exactly one link is current on a page that has one", () => {
-    for (const path of ["/dashboard", "/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
+    for (const path of ["/dashboard/projects", "/dashboard/projects/abc", "/dashboard/shop/expeditions/x", "/dashboard/shop/y", "/dashboard/orders", "/dashboard/ideas"]) {
       expect(SIDEBAR_LINKS.filter((link) => isLinkCurrent(path, link.href))).toHaveLength(1);
     }
   });
@@ -143,7 +140,6 @@ describe("every fixed destination is reachable within two interactions", () => {
   note("/dashboard/projects/new", 2); // the New project button on Projects
 
   const destinations = [
-    "/dashboard",
     "/dashboard/projects",
     "/dashboard/projects/new",
     "/dashboard/explore",
@@ -160,7 +156,6 @@ describe("every fixed destination is reachable within two interactions", () => {
     "/dashboard/notifications",
     "/dashboard/referrals",
     "/dashboard/settings",
-    "/review-queue",
     "/docs/start",
   ];
   for (const href of destinations) {
@@ -175,7 +170,7 @@ describe("every fixed destination is reachable within two interactions", () => {
 });
 
 describe("old addresses", () => {
-  test("/dashboard is the home page again, not an old address", () => {
+  test("/dashboard is not an old address", () => {
     expect(legacyTarget("/dashboard")).toBeNull();
     expect(legacyTarget("/dashboard/")).toBeNull();
   });
@@ -213,9 +208,4 @@ describe("bare pages", () => {
       expect(isBarePath(path)).toBe(false);
     }
   });
-});
-
-test("Review Queue deep links preserve the project number and queue", () => {
-  expect(reviewQueueHref(42, false)).toBe("/review-queue?q=%2342");
-  expect(reviewQueueHref(42, true)).toBe("/review-queue?q=%2342&queue=hardware");
 });

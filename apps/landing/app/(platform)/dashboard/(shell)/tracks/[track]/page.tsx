@@ -44,7 +44,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
 
       <ul className="pf-track-links">
         <li>
-          <Link className="pf-track-link pf-paper" href="/docs/progress#levels">
+          <Link className="pf-track-link" href="/docs/progress#levels">
             <Image className="pf-z-icon pf-z-ornament" src="/loadout/sprites/xp-star.png" alt="" width={32} height={32} unoptimized />
             <span className="pf-track-link-title">How levels work</span>
             <span className="pf-track-link-text">Hours, levels and discounts</span>
@@ -52,7 +52,7 @@ export default async function TrackPage({ params }: { params: Promise<{ track: s
           </Link>
         </li>
         <li>
-          <Link className="pf-track-link pf-paper" href="/docs/tracks">
+          <Link className="pf-track-link" href="/docs/tracks">
             <Image className="pf-z-icon pf-z-ornament" src="/loadout/sprites/list.png" alt="" width={32} height={32} unoptimized />
             <span className="pf-track-link-title">What counts in {track}</span>
             <span className="pf-track-link-text">Which projects raise this track</span>

@@ -8,10 +8,8 @@ import {
   categoryThumbs,
   filterShopItems,
   hasTag,
-  isNewItem,
   matchesShopText,
   parseShopPage,
-  recentlyAdded,
   relatedItems,
   visibleItems,
   withinReach,
@@ -291,15 +289,6 @@ describe("catalog photos", () => {
 });
 
 describe("hub helpers", () => {
-  test("only flagged entries are new, last in the catalog first, wherever they sit", () => {
-    const fresh = recentlyAdded();
-    expect(fresh).toHaveLength(17);
-    expect(fresh.map((entry) => entry.id)).toEqual(SHOP_ITEMS.filter((entry) => entry.isNew).map((entry) => entry.id).reverse());
-    expect(isNewItem(item("pico-2-w"))).toBe(true);
-    expect(isNewItem(item("kindle"))).toBe(false);
-    expect(isNewItem(item("pico-w"))).toBe(false);
-  });
-
   test("related items share a track, never include the item and prefer more shared tracks", () => {
     const pi = item("raspberry-pi-5");
     const related = relatedItems(pi, 4);

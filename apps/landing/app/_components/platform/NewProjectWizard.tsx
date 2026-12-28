@@ -34,6 +34,7 @@ import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
 import { PfModal } from "./PfModal";
 import { ProjectPreviewCard } from "./ProjectPreviewCard";
 import { TrackIcon } from "./TrackIcon";
+import "./track-rows.css";
 import { RAIL_TICK, WizardRailArt } from "./WizardRail";
 import "./wizard.css";
 import "./wizard-write.css";
@@ -431,14 +432,14 @@ export function NewProjectWizard({
           {stepKey === "track" ? (
             <div className="pf-wiz-pane">
               <p className="pf-wiz-sub">Approved hours count toward the one track you pick. You can change it until you submit.</p>
-              <fieldset className="pf-choices pf-wiz-kinds pf-wiz-tracks" aria-describedby="wiz-next-hint wiz-track-error">
+              <fieldset className="pf-choices pf-wiz-kinds pf-wiz-tracks pf-track-rows" aria-describedby="wiz-next-hint wiz-track-error">
                 <legend className="pf-sr">Track</legend>
                 <div className="pf-choice-grid pf-wiz-track-grid">
                   {TRACK_BUILDS.map((build) => {
                     const id = `wiz-track-${build.name.toLowerCase()}`;
                     const chosen = draft.track === build.name;
                     return (
-                      <label className="pf-choice pf-wiz-kind pf-paper" data-track={build.name.toLowerCase()} key={build.name}>
+                      <label className="pf-choice pf-wiz-kind" data-track={build.name.toLowerCase()} key={build.name}>
                         {/* The radio is named by the track alone and described by its build line (and the last-track label). */}
                         <input
                           type="radio"
@@ -449,12 +450,10 @@ export function NewProjectWizard({
                           checked={chosen}
                           onChange={() => pickTrack(build.name)}
                         />
-                        <span className="pf-wiz-choice-head">
-                          <span className="pf-wiz-choice-art pf-z-ornament" aria-hidden="true"><TrackIcon track={build.name} /></span>
-                          <span className="pf-choice-name">{build.name}</span>
-                        </span>
+                        <span className="pf-track-art" aria-hidden="true"><TrackIcon track={build.name} /></span>
+                        <span className="pf-choice-name">{build.name}</span>
                         <span className="pf-hint" id={`${id}-text`}>{build.text}</span>
-                        <span className="pf-wiz-choice-meta">
+                        <span className="pf-track-state">
                           <span className="pf-wiz-tstate" aria-hidden="true">{chosen ? "Selected" : null}</span>
                           <span className="pf-hint pf-wiz-last" id={`${id}-last`}>{isLastTrack(build.name, remembered) ? LAST_TRACK_LABEL : null}</span>
                         </span>

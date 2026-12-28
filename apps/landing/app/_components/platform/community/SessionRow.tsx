@@ -10,7 +10,7 @@ export function sessionMeta(session: Session): string {
 export function SessionRow({ session, level = 3 }: Readonly<{ session: Session; level?: 3 | 4 }>) {
   const Heading = level === 4 ? "h4" : "h3";
   return (
-    <li className="cm-session pf-paper">
+    <li className="cm-session">
       <span className="cm-session-no">
         Session <span className="pf-z-step">{session.number}</span>
       </span>

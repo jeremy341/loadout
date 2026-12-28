@@ -69,9 +69,7 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   await expect(chips).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
   await expect(chips.first()).toHaveAttribute("aria-current", "page");
 
-  // Recently added holds every item flagged new; Within reach uses only confirmed, spendable Ore.
-  const recent = page.getByRole("region", { name: "Recently added" });
-  await expect(recent.locator(".pf-shop-card")).toHaveCount(17);
+  // Within reach uses only confirmed, spendable Ore.
   const withinReach = page.getByRole("region", { name: "Within reach" });
   if (ore > 0) {
     await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(1);
@@ -107,7 +105,6 @@ test("a category, a search and the affordable filter show the list alone, with t
   await page.goto(`${SHOP}?tag=systems`);
   const all = page.getByRole("region", { name: "Systems" });
   await expect(all.locator(".pf-shop-card")).toHaveCount(24, { timeout: 30000 });
-  await expect(page.getByRole("region", { name: "Recently added" })).toHaveCount(0);
   await expect(all.getByRole("status")).toHaveText("24 items match.");
   const chips = page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link");
   await expect(chips).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
@@ -365,7 +362,7 @@ test("nothing scrolls sideways from 320 to 1440 on the hub, a category, an empty
   // The rail has no arrows on a phone: it scrolls by touch.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(SHOP);
-  await expect(page.getByRole("button", { name: "Scroll Recently added right" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Scroll Within reach right" })).toBeHidden();
 });
 
 test("a card shows the photo, kind, name, tags, price, discount, hours and lock", async ({ page }) => {
@@ -378,7 +375,7 @@ test("a card shows the photo, kind, name, tags, price, discount, hours and lock"
   await expect(card.locator(".pf-shop-tags")).toBeVisible();
   await expect(card.locator(".pf-shop-currency")).toBeVisible();
   await expect(card.locator(".pf-shop-currency")).toHaveText("Ore");
-  await expect(card.locator(".pf-shop-hours")).toContainText("H of work");
+  await expect(card.locator(".pf-shop-hours")).toContainText(/H to go|Enough Ore/);
   await page.goto(`${SHOP}?q=framework 12`);
   const frameworkCard = page.locator(".pf-shop-grid .pf-shop-card").first();
   await expect(frameworkCard.locator(".pf-shop-amount")).toHaveText(/^[\d,]+$/, { timeout: 30000 });
@@ -526,8 +523,8 @@ test("the strip arrows scroll a rail and are disabled at its ends", async ({ pag
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(SHOP);
-  const left = page.getByRole("button", { name: "Scroll Recently added left" });
-  const right = page.getByRole("button", { name: "Scroll Recently added right" });
+  const left = page.getByRole("button", { name: "Scroll Within reach left" });
+  const right = page.getByRole("button", { name: "Scroll Within reach right" });
   const stripId = await right.getAttribute("aria-controls");
   expect(stripId).toBeTruthy();
   const strip = page.locator(`[id="${stripId}"]`);
@@ -535,7 +532,7 @@ test("the strip arrows scroll a rail and are disabled at its ends", async ({ pag
   await expect(right).toBeEnabled();
   await right.click();
   await expect(left).toBeEnabled();
-  // One press moves less than a full view, and the rail holds every new item, so allow plenty of presses.
+  // One press moves less than a full view, and the rail holds up to eight items, so allow plenty of presses.
   for (let step = 0; step < 30; step += 1) {
     if (await right.isDisabled()) break;
     const before = await strip.evaluate((element) => element.scrollLeft);
@@ -572,7 +569,6 @@ test("a tag with no matches keeps the category heading and clears back to the fu
   await expect(list).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("status")).toHaveText("0 items match.");
   await expect(page.getByText("No items match.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Recently added" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Within reach" })).toHaveCount(0);
   const chips = page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link");
   await expect(chips.nth(4)).toHaveAttribute("aria-current", "page");

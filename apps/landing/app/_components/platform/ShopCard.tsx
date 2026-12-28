@@ -68,9 +68,11 @@ export function OrePrice({ base, final, large = false }: Readonly<{ base: number
   );
 }
 
+const CARD_BLOCKS = 10;
+
 // The card is one link to the item, with the wishlist control beside it (never inside the link) as clickable text, not a box. The
 // control shows on every card, whether or not ordering is on.
-export function ShopCard({ item, approved, saved, sale = 0 }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean; sale?: number }>) {
+export function ShopCard({ item, approved, saved, ore, sale = 0 }: Readonly<{ item: ShopItem; approved: TrackHours; saved: boolean; ore: number; sale?: number }>) {
   const price = priceFor(item, approved, sale);
   const lock = lockFor(item, approved);
   const { soldOut, left } = availabilityOf(item);
@@ -99,8 +101,13 @@ export function ShopCard({ item, approved, saved, sale = 0 }: Readonly<{ item: S
             <OrePrice base={price.base} final={price.final} />
             {price.final < price.base ? <span className="pf-shop-off">−{formatDiscount(price.percent)}</span> : null}
           </span>
+          <span className="pf-shop-meter" data-enough={ore >= price.final ? "true" : undefined} aria-hidden="true">
+            {Array.from({ length: CARD_BLOCKS }, (_, index) => (
+              <i key={index} data-on={index < Math.floor((ore / Math.max(1, price.final)) * CARD_BLOCKS) ? "true" : undefined} />
+            ))}
+          </span>
           <span className="pf-shop-foot">
-            <span className="pf-shop-hours">{left !== null ? `${left} left · ` : null}{hoursOfWork(price.final)} H of work</span>
+            <span className="pf-shop-hours">{left !== null ? `${left} left · ` : null}{ore >= price.final ? "Enough Ore" : `${hoursOfWork(price.final - ore)} H to go`}</span>
             <span className="pf-shop-go" aria-hidden="true">
               &rarr;
             </span>

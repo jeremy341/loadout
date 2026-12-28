@@ -14,7 +14,7 @@ import { db } from "./db";
 import { admissionRefusal } from "./eligibility-gate";
 import { listEquipped, progressFor } from "./expedition-data";
 import { requireViewer, requireWritableViewer } from "./session";
-import { approvedHoursFromMinutes, canEquipExpedition, expeditionsSamplePreviewOn, isDone, missionById, MISSIONS, stepsDone, type Mission } from "./expeditions";
+import { approvedHoursFromMinutes, canEquipExpedition, expeditionsSamplePreviewOn, isDone, missionById, MISSIONS, nextAction, stepsDone, type Mission } from "./expeditions";
 
 const text = (value: FormDataEntryValue | null): string => (typeof value === "string" ? value : "");
 const NOT_FOUND = "That project was not found.";
@@ -72,11 +72,11 @@ export async function unequipExpedition(_prev: FormState, formData: FormData): P
   return { status: "saved", message: `${mission.name} is off this project.` };
 }
 
-export type PanelCurrent = { expeditionId: string; name: string; stepsDone: number; steps: number; hours: number; needed: number; finished: boolean };
-export type PanelOption = { id: string; name: string; summary: string; hours: number; steps: number; ok: boolean; reason: string };
+export type PanelCurrent = { expeditionId: string; name: string; next: string | null; stepsDone: number; steps: number; hours: number; needed: number; finished: boolean };
+export type PanelOption = { id: string; name: string; summary: string; hours: number; steps: number };
 export type ExpeditionPanel = { availability: "preview"; track: string | null; current: PanelCurrent[]; options: PanelOption[] } | { availability: "closed" } | null;
 
-// What the Toolbelt tab shows for one project: the expedition on it and the ones in its track that could be equipped.
+// What the Toolbelt tab shows for one project: the expedition on it and the ones in its track that can be equipped now.
 export async function loadExpeditionPanel(projectId: string): Promise<ExpeditionPanel> {
   // A read, so a sponsor guest and a read-only impersonation may load it; equipping still needs a writable viewer.
   const viewer = await requireViewer();
@@ -89,18 +89,18 @@ export async function loadExpeditionPanel(projectId: string): Promise<Expedition
   const hours = approvedHoursFromMinutes(project.approvedMinutes);
   const current = mine.flatMap((row): PanelCurrent[] => {
     const mission = missionById(row.expeditionId);
-    return mission ? [{ expeditionId: mission.id, name: mission.name, stepsDone: stepsDone(mission, progress), steps: mission.steps.length, hours, needed: mission.hours, finished: isDone(mission, progress) }] : [];
+    if (!mission) return [];
+    const next = nextAction(mission, progress);
+    return [{ expeditionId: mission.id, name: mission.name, next: next.kind === "step" ? next.title : null, stepsDone: stepsDone(mission, progress), steps: mission.steps.length, hours, needed: mission.hours, finished: isDone(mission, progress) }];
   });
-  const options = MISSIONS.filter((mission) => mission.track === project.track && !mine.some((row) => row.expeditionId === mission.id)).map((mission) => {
-    const verdict = canEquipExpedition({
-      viewerId: viewer.id,
-      project,
-      mission,
-      progress,
-      onProject: mine.map((row) => row.expeditionId),
-      elsewhere: rows.filter((row) => row.active && row.projectId !== project.id).map((row) => row.expeditionId),
-    });
-    return { id: mission.id, name: mission.name, summary: mission.summary, hours: mission.hours, steps: mission.steps.length, ok: verdict.ok, reason: verdict.ok ? "" : verdict.reason };
-  });
+  const onProject = mine.map((row) => row.expeditionId);
+  const elsewhere = rows.filter((row) => row.active && row.projectId !== project.id).map((row) => row.expeditionId);
+  const options = MISSIONS.filter((mission) => canEquipExpedition({ viewerId: viewer.id, project, mission, progress, onProject, elsewhere }).ok).map((mission) => ({
+    id: mission.id,
+    name: mission.name,
+    summary: mission.summary,
+    hours: mission.hours,
+    steps: mission.steps.length,
+  }));
   return { availability: "preview", track: project.track, current, options };
 }

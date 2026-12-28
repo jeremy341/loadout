@@ -79,26 +79,6 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
         <Field label="Description (optional)" error={fieldError("description")}>
           <Textarea name="description" maxLength={PROJECT_DESCRIPTION_MAX} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
-        <Field
-          label="Capability Statement"
-          hint="What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?"
-          error={fieldError("capabilityStatement")}
-        >
-          <Textarea name="capabilityStatement" rows={4} maxLength={CAPABILITY_STATEMENT_MAX} value={capabilityStatement} onChange={(event) => setCapabilityStatement(event.target.value)} />
-        </Field>
-        <Field
-          label="Open-source licence"
-          hint="Name the open-source licence used by the source repository."
-          error={fieldError("openSourceLicense")}
-        >
-          <Input name="openSourceLicense" type="text" maxLength={OPEN_SOURCE_LICENSE_MAX} value={openSourceLicense} onChange={(event) => setOpenSourceLicense(event.target.value)} />
-        </Field>
-        <Field label="Source code address (optional)" hint="A public https address. Needed if you want other builders to equip your project from the Toolbelt." error={fieldError("repoUrl")}>
-          <Input name="repoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} />
-        </Field>
-        <Field label="Demo address" hint="A public https address. Needed before you can submit." error={fieldError("demoUrl")}>
-          <Input name="demoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={demoUrl} onChange={(event) => setDemoUrl(event.target.value)} />
-        </Field>
         <fieldset className="pf-field pf-choices" aria-describedby={trackError ? trackErrorId : undefined}>
           <legend>Track</legend>
           <TrackChoices value={track} onChange={setTrack} locked={locked} allowLater={project.track === null} />
@@ -109,6 +89,32 @@ export function ProjectSettingsForm({ project }: Readonly<{ project: EditablePro
           </p>
           <InlineError id={trackErrorId}>{trackError}</InlineError>
         </fieldset>
+        <div className="pf-form-group">
+          <h3>Links</h3>
+            <Field label="Source code address (optional)" hint="A public https address. Needed if you want other builders to equip your project from the Toolbelt." error={fieldError("repoUrl")}>
+              <Input name="repoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} />
+            </Field>
+            <Field label="Demo address" hint="A public https address. Needed before you can submit." error={fieldError("demoUrl")}>
+              <Input name="demoUrl" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={demoUrl} onChange={(event) => setDemoUrl(event.target.value)} />
+            </Field>
+        </div>
+        <div className="pf-form-group">
+          <h3>For the reviewers</h3>
+          <Field
+            label="Capability Statement"
+            hint="What new technical capability does this project create, expose, improve, automate, accelerate, or make easier?"
+            error={fieldError("capabilityStatement")}
+          >
+            <Textarea name="capabilityStatement" rows={4} maxLength={CAPABILITY_STATEMENT_MAX} value={capabilityStatement} onChange={(event) => setCapabilityStatement(event.target.value)} />
+          </Field>
+          <Field
+            label="Open-source licence"
+            hint="Name the open-source licence used by the source repository."
+            error={fieldError("openSourceLicense")}
+          >
+            <Input name="openSourceLicense" type="text" maxLength={OPEN_SOURCE_LICENSE_MAX} value={openSourceLicense} onChange={(event) => setOpenSourceLicense(event.target.value)} />
+          </Field>
+        </div>
         {locked ? <p className="pf-hint" id={lockedId}>This project is with the reviewers or approved, so it can&apos;t be edited right now.</p> : null}
         <div aria-live="polite">
           {generalError ? <Callout tone="error" live title="Not saved">{generalError}</Callout> : null}

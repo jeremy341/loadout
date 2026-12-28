@@ -4,7 +4,7 @@ import { AccessibilityButton } from "../Accessibility";
 import { PlatformBackdrop } from "@/components/shell/PlatformBackdrop";
 
 // The frame for pages that have no sidebar: sign-in and the notices. Same grid, grain, depth layer and header as the shell.
-// `display` adds the Display button to the header (it opens the accessibility dialog); the visitor Review Queue passes its own fixed
+// `display` adds the Display button to the header (it opens the accessibility dialog); a public page can pass its own fixed
 // tab through headerActions instead.
 export function PlatformPlain({ children, headerActions, display = false }: { children: ReactNode; headerActions?: ReactNode; display?: boolean }) {
   return (

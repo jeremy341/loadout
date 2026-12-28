@@ -2,59 +2,41 @@ import Link from "next/link";
 import { Status } from "@/components/ui/Status";
 import { nextAction, stepsDone, stepsLabel, type Mission, type MissionStatus, type Progress } from "@/lib/platform/expeditions";
 import { trackSlug } from "@/lib/platform/tracks";
-import { TrackIcon } from "../TrackIcon";
+import { CoverArt } from "../CoverArt";
+import { missionSprite } from "./mission-art";
 import { missionStatusKey } from "./mission-status";
 import { StepMeter } from "./StepMeter";
 
-// One expedition in the grid. The name is the one link and it covers the card. The card says what the builder does next
-// (the step, the expedition to finish first, or that it is finished), then the steps done with a meter, the level and the
-// suggested hours. The state is a Status. There is no hover lift: the name is underlined and an arrow shows at the foot.
-// The draft reward is on the expedition page, not here.
+// One expedition on a trail: the track's picture, the name (the one link, which covers the card), one line, where the builder
+// stands and how long it is. Level, draft reward and steps are on its own page.
 export function MissionCard({ mission, status, progress, equippedOn }: Readonly<{ mission: Mission; status: MissionStatus; progress: Progress; equippedOn?: string }>) {
   const next = nextAction(mission, progress);
   return (
     <article className="ex-card pf-paper" data-track={trackSlug(mission.track)} data-state={status}>
-      <p className="ex-card-top">
-        <TrackIcon track={mission.track} large />
-        <span className="ex-tag">{mission.track}</span>
-        <Status className="ex-state" status={missionStatusKey(status, Boolean(equippedOn))} />
-      </p>
-      <h2 className="ex-card-name">
+      <span className="ex-art">
+        <CoverArt track={mission.track} title={mission.name} initial="" sprite={missionSprite(mission.id)} />
+      </span>
+      <h3 className="ex-card-name">
         <Link className="ex-stretch" href={`/dashboard/shop/expeditions/${mission.id}`}>
           {mission.name}
         </Link>
-      </h2>
+      </h3>
       <p className="ex-card-line">{mission.summary}</p>
-      <p className="ex-card-next">
-        {next.kind === "step" ? (
-          <>
-            <span className="ex-label">{next.started ? `Next, step ${next.number}` : "Start with step 1"}</span>
-            {next.title}
-          </>
-        ) : next.kind === "locked" ? (
-          <>
-            <span className="ex-label">Finish first</span>
-            {next.blockers.map((blocker) => blocker.name).join(" and ")}
-          </>
-        ) : (
-          <>
-            <span className="ex-label">Finished</span>
-            Every step is done
-          </>
-        )}
-      </p>
       <div className="ex-card-foot">
-        <div className="ex-progress">
-          <StepMeter done={stepsDone(mission, progress)} total={mission.steps.length} />
-          <span className="ex-progress-text">{stepsLabel(mission, progress)}</span>
-        </div>
-        <p className="ex-card-facts">
-          {mission.difficulty}, about <span className="ex-num">{mission.hours}</span> H
-          {equippedOn ? <span className="ex-card-on">On {equippedOn}</span> : null}
+        <p className="ex-card-state">
+          <Status status={missionStatusKey(status, Boolean(equippedOn))} />
+          {next.kind === "locked" ? <span>After {next.blockers.map((blocker) => blocker.name).join(" and ")}</span> : null}
+          {equippedOn && status !== "done" ? <span>On {equippedOn}</span> : null}
         </p>
-        <span className="ex-go" aria-hidden="true">
-          &rarr;
-        </span>
+        {next.kind === "step" && next.started ? (
+          <p className="ex-progress">
+            <StepMeter done={stepsDone(mission, progress)} total={mission.steps.length} />
+            <span className="ex-progress-text">{stepsLabel(mission, progress)}</span>
+          </p>
+        ) : null}
+        <p className="ex-card-facts">
+          About {mission.hours} H, {mission.steps.length} steps
+        </p>
       </div>
     </article>
   );

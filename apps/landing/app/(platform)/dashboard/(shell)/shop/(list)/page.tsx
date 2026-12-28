@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShopCard } from "@/app/_components/platform/ShopCard";
 import { ShopRail } from "@/app/_components/platform/ShopRails";
 import { ShopSearch } from "@/app/_components/platform/ShopSearch";
+import { ShopGoal } from "@/app/_components/platform/ShopGoal";
 import { WishlistStatus } from "@/app/_components/platform/ShopWishlist";
 import { discountForHours, formatDiscount, TRACKS } from "@/lib/platform/progress";
 import { getEarnedShopProgress } from "@/lib/platform/earned-shop-progress";
@@ -11,6 +12,7 @@ import { saleEndText } from "@/lib/platform/shop-sale";
 import { requireViewer } from "@/lib/platform/session";
 import { ledgerBalances } from "@/lib/platform/ledger-data";
 import { listSaved } from "@/lib/platform/wishlist-data";
+import { savedGoal } from "@/lib/platform/shop-goal";
 import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import {
   DISCOUNT_CAP_PERCENT,
@@ -18,7 +20,6 @@ import {
   ORE_PER_HOUR,
   parseShopPage,
   parseShopQuery,
-  recentlyAdded,
   SHOP_TAGS,
   shopHref,
   visibleItems,
@@ -55,12 +56,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const filtered = query.q !== "" || query.tag !== null || query.afford;
   const hub = !filtered && page === 1;
   const reach = hub ? withinReach(catalogue.items, approved, ore, sale).slice(0, 8) : [];
-  const fresh = hub ? recentlyAdded(catalogue.items) : [];
+  const goal = hub ? await savedGoal(saved, approved, sale, ore) : null;
   const heading = query.tag ?? (query.q ? "Search results" : "All items");
 
   return (
     <div className="pf-shop-wide">
-      <PageHeader title="Shop" lead="Parts, grants and gear, priced in Ore." />
+      <PageHeader title="Shop" />
       <WishlistStatus />
       <Callout tone="warning" title="Provisional">
         <p>Catalog items, prices, discounts, level gates, and availability are draft values. Stock and fulfilment are not confirmed.</p>
@@ -72,7 +73,15 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       ) : null}
 
       <div className="pf-rows">
+      {hub ? <ShopGoal goal={goal} pending={balance.pending} /> : null}
+
       <div className="pf-shop-controls">
+        <Tabs
+          className="pf-shop-chips"
+          label="Filter by tag"
+          value={query.tag ?? "all"}
+          items={[null, ...SHOP_TAGS].map((tag) => ({ key: tag ?? "all", label: tag ?? "All items", href: shopHref({ ...query, tag }) }))}
+        />
         <ShopSearch query={query} savedCount={savedIds.size} />
         <div className="pf-shop-legend">
           <p className="pf-shop-legend-label" aria-hidden="true">Your level discount</p>
@@ -89,28 +98,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
-      <Tabs
-        className="pf-shop-chips"
-        label="Filter by tag"
-        value={query.tag ?? "all"}
-        items={[null, ...SHOP_TAGS].map((tag) => ({ key: tag ?? "all", label: tag ?? "All items", href: shopHref({ ...query, tag }) }))}
-      />
-
-      {fresh.length > 0 ? (
-        <ShopRail title="Recently added">
-          {fresh.map((item) => (
-            <li key={item.id}>
-              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} sale={sale} />
-            </li>
-          ))}
-        </ShopRail>
-      ) : null}
-
       {reach.length > 0 ? (
         <ShopRail title="Within reach" seeAllHref={shopHref({ ...query, afford: true })}>
           {reach.map((item) => (
             <li key={item.id}>
-              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} sale={sale} />
+              <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} ore={ore} sale={sale} />
             </li>
           ))}
         </ShopRail>
@@ -140,7 +132,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <ul className="pf-shop-grid">
               {shown.map((item) => (
                 <li key={item.id}>
-                  <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} sale={sale} />
+                  <ShopCard item={item} approved={approved} saved={savedIds.has(item.id)} ore={ore} sale={sale} />
                 </li>
               ))}
             </ul>

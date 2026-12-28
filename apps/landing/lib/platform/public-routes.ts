@@ -25,7 +25,6 @@ export const PUBLIC_ROUTES: readonly RouteRule[] = Object.freeze([
   // Process liveness and dependency readiness; responses contain status codes and missing configuration names only.
   { method: "GET", pattern: "/api/health" },
   { method: "GET", pattern: "/api/health/ready" },
-  { method: "GET", pattern: "/api/review/queue" },
   // The OAuth endpoints themselves.
   { method: "GET", pattern: "/api/auth/hackclub/start" },
   { method: "GET", pattern: "/api/auth/hackclub/callback" },

@@ -130,7 +130,7 @@ html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-bell) { min-height: 52
 .pf .pf-main-bare { max-width: 880px; margin-inline: auto; padding-inline: 16px; }
 
 /* The fixed accessibility tab is gone from the participant pages (the Display button opens the same dialog). It remains only on the
-   visitor Review Queue, which carries it in its header row (queue.css): there it keeps the platform palette and a narrower size. */
+   public form page, where it keeps the platform palette and a narrower size. */
 .pf .a11y-tab { border-width: 2px 2px 4px 4px; color: var(--pf-acf); background: var(--pf-ac); }
 @media (max-width: 899px) {
   .pf .a11y-tab { min-width: 32px; padding: 8px 3px; font-size: var(--pf-text-14); }

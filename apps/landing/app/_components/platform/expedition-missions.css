@@ -1,136 +1,125 @@
-/* Expeditions: the list, the page, the equip sheet and the Toolbelt panel (prefix ex-; brief .ulpi/design/shop-and-money.md and
-   shop-and-money.md). Tokens only. The track colour is --tk (set by data-track). Cards are paper sheets that open with the track's
-   pixel icon, with no lift; hover and focus underline the name and show an arrow. The state of an expedition is a Status. */
+/* Expeditions: the trails, one expedition and the project's Toolbelt block (prefix ex-; brief
+   .ulpi/design/expeditions-orders-layout.md). Tokens only. The track colour is --tk (set by data-track). Only the things a
+   builder takes are paper (a card on a trail, the picture of an expedition); everything else sits on the page with rules. */
 
 /* ---- Parts ---- */
-/* The track in its ink colour (track colours are ink only); the track sprite beside it is the picture. */
-.pf .ex-tag { display: inline-flex; align-items: center; gap: var(--pf-space-2); color: var(--tk-ink, var(--pf-fg)); font: 600 var(--pf-text-12) var(--pf-font-ui); }
-.pf .ex-mut { color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .ex-plain { list-style: none; margin: 0; padding: 0; }
-.pf .ex-plain li { padding: var(--pf-space-1) 0; font-size: var(--pf-text-14); line-height: 1.5; }
-.pf .ex-plain li:first-child { padding-top: 0; }
-.pf .ex-plain a { color: var(--pf-link); }
+.pf .ex-art { position: relative; display: block; aspect-ratio: 2 / 1; }
+.pf .ex-track-name { margin: 0; color: var(--tk-ink, var(--pf-fg)); font: 700 var(--pf-text-22)/1.25 var(--pf-font-display); }
+.pf .ex-tag { margin: 0; color: var(--tk-ink, var(--pf-fg)); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
+.pf .ex-mut { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.55; }
 
-/* The step meter: one hard cell per step, filled in the track colour (or the accent where there is no track). */
-.pf .ex-meter { display: flex; gap: 3px; width: 100%; max-width: 150px; margin: 0; padding: 0; list-style: none; }
-.pf .ex-cell { flex: 1 1 0; height: 10px; border: var(--pf-bw-1) solid var(--pf-mut); background: transparent; }
-.pf .ex-cell[data-on="true"] { border-color: var(--tk, var(--pf-ac)); background: var(--tk, var(--pf-ac)); }
-/* On the Expeditions list and page the meter is ink: solid cells done, outlined cells to go. A track fill was colour as a fill, and
-   on the page, outside the track header, it fell back to the accent, which is yellow on paper in the light theme. */
-.pf :is(.ex-card, .ex-steps-box) .ex-cell[data-on="true"] { border-color: var(--pf-fg); background: var(--pf-fg); }
+/* The step meter: one hard cell per step, solid once done. */
+.pf .ex-meter { display: flex; gap: 3px; width: 120px; max-width: 100%; }
+.pf .ex-cell { flex: 1 1 0; height: 10px; border: var(--pf-bw-1) solid var(--pf-mut); }
+.pf .ex-cell[data-on="true"] { border-color: var(--pf-fg); background: var(--pf-fg); }
 @media (forced-colors: active) {
-  .pf :is(.ex-card, .ex-steps-box) .ex-cell[data-on="true"] { forced-color-adjust: none; border-color: CanvasText; background: CanvasText; }
+  .pf .ex-cell[data-on="true"] { forced-color-adjust: none; border-color: CanvasText; background: CanvasText; }
 }
-.pf .ex-progress { display: grid; gap: var(--pf-space-2); min-width: 0; }
-.pf .ex-progress-text { font: 400 var(--pf-text-12) var(--pf-font-mono); font-variant-numeric: tabular-nums; color: var(--pf-mut); }
+.pf .ex-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); min-width: 0; margin: 0; }
+.pf .ex-progress-text, .pf .ex-card-facts { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 
-/* ---- The list: search, one select, one grid, pages ---- */
-.pf .ex-count { margin: 0 0 var(--pf-space-4); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; color: var(--pf-mut); }
-.pf .ex-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); list-style: none; margin: 0; padding: 0; }
-@media (min-width: 720px) {
-  .pf .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 1200px) {
-  .pf .ex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-.pf .ex-grid > li { display: flex; min-width: 0; }
-.pf .ex-card { position: relative; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: var(--pf-space-3); width: 100%; min-width: 0; padding: var(--pf-space-5) var(--pf-space-5) var(--pf-space-4); box-sizing: border-box; }
-.pf .ex-card:is(:hover, :focus-within) .ex-card-name a.ex-stretch { text-decoration: underline; }
-.pf .ex-card a.ex-stretch { color: inherit; text-decoration: none; }
-.pf .ex-card a.ex-stretch::after { content: ""; position: absolute; inset: 0; }
-.pf .ex-card[data-state="locked"] .ex-card-name { color: var(--pf-mut); }
-.pf .ex-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); margin: 0; }
-.pf .ex-card-top .ex-tag { font: 600 var(--pf-text-16)/1.3 var(--pf-font-display); }
-.pf .ex-card-top .ex-state { margin-left: auto; }
-.pf .ex-card-name { margin: 0; font: 600 var(--pf-text-18)/1.25 var(--pf-font-ui); overflow-wrap: anywhere; }
-.pf .ex-card-line { margin: 0; line-height: 1.6; color: var(--pf-mut); }
-.pf .ex-card-next { display: grid; gap: 2px; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; overflow-wrap: anywhere; }
-.pf .ex-card-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-2) var(--pf-space-4); padding-top: var(--pf-space-3); }
-.pf .ex-card-facts { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-mono); }
-.pf .ex-card-on { display: block; margin-top: 2px; color: var(--pf-link); }
-.pf .ex-go { margin-left: auto; color: var(--pf-link); font: 400 var(--pf-text-16)/1 var(--pf-font-mono); opacity: 0; }
-.pf .ex-card:is(:hover, :focus-within) .ex-go { opacity: 1; }
-@media (hover: none) {
-  .pf .ex-go { opacity: 1; color: var(--pf-mut); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .ex-go { transition: opacity var(--pf-dur-fast) var(--pf-ease); }
-}
-.pf .ex-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3); margin-top: var(--pf-space-5); }
-.pf .ex-pager .ui-btn, .pf .ex-pager-off { min-width: 88px; }
-.pf .ex-pager-off { visibility: hidden; }
-.pf .ex-pager-count { font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+/* One link that covers its card or row. */
+.pf :is(.ex-card, .ex-item-link) a.ex-stretch { text-decoration: none; }
+.pf :is(.ex-card, .ex-item-link) a.ex-stretch::after { content: ""; position: absolute; inset: 0; }
+.pf :is(.ex-card, .ex-item-link):is(:hover, :focus-within) a.ex-stretch { text-decoration: underline; text-underline-offset: 4px; }
 
-/* ---- The page: a header sheet, then the steps with the terms beside them ---- */
-.pf .ex-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4) var(--pf-space-5); align-items: start; margin: 0 0 var(--pf-space-4); padding: var(--pf-space-5) var(--pf-space-4); }
-.pf .ex-head-main { display: grid; gap: var(--pf-space-3); min-width: 0; }
-.pf .ex-head h1.pf-z-title { margin: 0; }
-.pf .ex-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); margin: 0; }
-.pf .ex-lead { margin: 0; max-width: 64ch; line-height: 1.6; }
-.pf .ex-facts { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
-.pf .ex-equip-line > p { margin: 0; line-height: 1.55; }
-.pf .ex-equip-line a { color: var(--pf-link); }
-.pf .ex-equip { display: grid; gap: var(--pf-space-2); justify-items: start; }
-.pf .ex-equip .pf-saved { margin: 0; min-height: 0; }
+/* ---- Rows: what is under way, and the projects that can take an expedition ---- */
+.pf :is(.ex-list, .ex-picker) { margin: 0; padding: 0; list-style: none; }
+.pf .ex-item { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3) var(--pf-space-5); min-width: 0; padding: var(--pf-space-3) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
 @media (min-width: 640px) {
-  .pf .ex-head { grid-template-columns: auto minmax(0, 1fr); padding-inline: var(--pf-space-5); }
+  .pf .ex-item > .pf-px { --pf-px: 64px; }
 }
-.pf .ex-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); align-items: start; }
+html:not([data-display-theme="light"]) .pf .ex-item > .pf-px { filter: hue-rotate(170deg) saturate(0.95); }
+.pf .ex-item-main { display: grid; flex: 1 1 220px; gap: var(--pf-space-1); min-width: 0; }
+.pf .ex-item-name { color: var(--pf-fg); font: 700 var(--pf-text-16)/1.35 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf a.ex-item-name:not(.ex-stretch) { display: inline-flex; align-items: center; justify-self: start; min-height: var(--pf-control); margin-block: -8px; }
+.pf .ex-item-line { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; overflow-wrap: anywhere; }
+.pf .ex-equip { display: grid; justify-items: start; gap: var(--pf-space-2); margin: 0; }
+/* Five rows and a part of the next: the cut row says there is more. */
+.pf .ex-picker { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pf-field-bd) transparent; border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ex-picker > .ex-item { padding-inline-end: var(--pf-space-2); }
+.pf .ex-picker .ui-btn:focus-visible { outline-offset: -2px; }
+
+/* ---- The list: one trail per track, read left to right ---- */
+.pf .ex-yours, .pf .ex-track { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; margin-top: var(--pf-space-6); scroll-margin-top: var(--pf-space-8); }
+.pf .ex-yours .ex-list { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ex-track { padding-top: var(--pf-space-5); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+/* Under the page note, which has its own rule. */
+.pf .pf-note + .ex-track { padding-top: 0; border-top: 0; }
+/* Cards keep one width in every track. The row scrolls sideways where they don't fit; the room around it is for the torn edge,
+   the shadow and the focus outline. */
+.pf .ex-trail { display: grid; grid-auto-flow: column; grid-auto-columns: 84%; gap: var(--pf-space-4); margin: 0 -8px; padding: 8px 8px var(--pf-space-3); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 8px; list-style: none; }
+.pf .ex-trail > li { display: grid; min-width: 0; scroll-snap-align: start; }
+.pf .ex-card { display: flex; flex-direction: column; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-4); }
+.pf .ex-card-name { margin: var(--pf-space-2) 0 0; font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .ex-card .ex-card-name a { color: var(--pf-paper-title); }
+.pf .ex-card-line { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.55; }
+.pf .ex-card-foot { display: grid; gap: var(--pf-space-2); margin-top: auto; padding-top: var(--pf-space-2); }
+.pf .ex-card-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); overflow-wrap: anywhere; }
+@media (min-width: 640px) {
+  .pf .ex-trail { grid-auto-columns: calc((100% - var(--pf-space-4)) / 2); }
+}
 @media (min-width: 1100px) {
-  .pf .ex-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .pf .ex-trail { grid-auto-columns: calc((100% - 2 * var(--pf-space-4)) / 3); }
 }
-.pf .ex-steps-box, .pf .ex-terms-sheet { min-width: 0; margin: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
-.pf .ex-steps-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); margin: 0 0 var(--pf-space-3); }
-.pf .ex-steps-head h2 { margin: 0; }
-.pf .ex-steps-head .ex-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); }
-.pf .ex-steps-head .ex-meter { width: 120px; }
-.pf .ex-steps { list-style: none; margin: 0; padding: 0; }
-.pf .ex-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px var(--pf-space-3); padding: var(--pf-space-3); }
-.pf .ex-step:nth-child(odd) { background: var(--pf-paper-sunk); }
-.pf .ex-node { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-mut); color: var(--pf-mut); font: 600 var(--pf-text-14)/1 var(--pf-font-mono); }
-.pf .ex-node svg { width: 16px; height: 16px; }
-.pf .ex-step[data-state="done"] .ex-node { border-color: var(--pf-fg); background: var(--pf-fg); color: var(--pf-paper); }
-.pf .ex-step[data-state="done"] .ex-node svg { fill: var(--pf-paper); }
-.pf .ex-step[data-state="current"] .ex-node { border-color: var(--pf-state); background: var(--pf-state); color: var(--pf-state-fg); }
-.pf .ex-step-title { margin: 0; font: 600 var(--pf-text-16)/1.35 var(--pf-font-ui); align-self: center; }
-.pf .ex-step[data-state="todo"] .ex-step-title { color: var(--pf-mut); }
-.pf .ex-step-detail { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.55; }
-.pf .ex-step-flag { margin-left: var(--pf-space-2); color: var(--pf-link); font: 500 var(--pf-text-12) var(--pf-font-ui); }
-.pf .ex-terms { margin: 0; }
-.pf .ex-terms .ex-plain { margin: 0 0 var(--pf-space-2); }
-.pf .ex-terms .ui-data-row.ui-data-row { grid-template-columns: minmax(0, 1fr); padding: var(--pf-space-3); border: 0; }
-.pf .ex-terms .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
-.pf .ex-terms .ui-data-label { color: var(--pf-paper-title); font: 600 var(--pf-text-16)/1.3 var(--pf-font-display); }
-.pf .ex-terms .ui-data-value a { color: var(--pf-link); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .ex-trail { grid-auto-columns: 92%; }
+
+/* ---- One expedition ---- */
+.pf .ex-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); align-items: start; margin: var(--pf-space-5) 0 var(--pf-space-6); }
+.pf .ex-hero-art { min-width: 0; padding: var(--pf-space-3); }
+/* 96px, or 192px where the picture is tall enough: whole multiples of the 32px drawing. */
+@container (min-height: 280px) {
+  .pf .ex-hero .pf-cover-sticker { width: 192px; }
+}
+.pf .ex-hero-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; }
+.pf .ex-hero-main h1.pf-z-title { margin: 0; }
+.pf .ex-lead { margin: 0; max-width: 56ch; line-height: 1.6; }
+.pf .ex-reward { margin: 0; font-size: var(--pf-text-14); line-height: 1.55; }
+.pf .ex-reward span { color: var(--pf-mut); }
 /* The Ore gem leads a reward that pays Ore, as it does beside every Ore amount. 16px is the gem's own pixel size. */
-.pf .ex-terms .pf-ore-icon.ex-ore { display: inline-block; width: 16px; height: 16px; margin-inline-end: var(--pf-space-1); vertical-align: -2px; }
-.pf .ex-terms .ui-data-value { font-size: var(--pf-text-16); line-height: 1.55; }
+.pf .ex-reward .pf-ore-icon.ex-ore { display: inline-block; width: 16px; height: 16px; margin-inline-end: var(--pf-space-2); vertical-align: -2px; }
+.pf .ex-now { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-3); margin-top: var(--pf-space-2); padding-top: var(--pf-space-4); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ex-now p { margin: 0; line-height: 1.55; }
+.pf .ex-now p a { color: var(--pf-link); }
+.pf .ex-now .ex-picker { justify-self: stretch; }
+.pf .ex-now-title { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
+@media (min-width: 900px) {
+  .pf .ex-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pf .ex-hero-art .ex-art { aspect-ratio: 4 / 3; }
+}
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .ex-hero { grid-template-columns: minmax(0, 1fr); }
 
-/* ---- Equip sheet ---- */
-.pf .ex-equip-form { display: grid; gap: var(--pf-space-4); }
-.pf .ex-choose { margin: 0; padding: 0; border: 0; display: grid; gap: var(--pf-space-2); min-width: 0; }
-.pf .ex-choose .ex-label { display: block; margin-bottom: var(--pf-space-2); padding: 0; }
-.pf .ex-choose legend.ex-label.pf-z-heading { color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
-.pf .ex-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--pf-space-1) var(--pf-space-3); min-height: var(--pf-control); padding: var(--pf-space-2) var(--pf-space-3); border: var(--pf-bw-1) solid var(--pf-field-bd); border-radius: var(--pf-radius-0); cursor: pointer; }
-.pf .ex-choice:has(input:checked) { border-color: var(--pf-fg); }
-.pf .ex-choice[data-off="true"] { border-color: var(--pf-rule); cursor: not-allowed; }
-.pf .ex-choice input { grid-row: span 2; width: 20px; height: 20px; margin: 0; border-radius: var(--pf-radius-0); accent-color: var(--pf-link); }
-.pf .ex-choice-title { font-weight: 600; overflow-wrap: anywhere; }
-.pf .ex-choice-why { grid-column: 2; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
-.pf .ex-choice[data-off="true"] .ex-choice-title { color: var(--pf-mut); }
+/* The route: numbered nodes joined by a line, the hours that count each step at the end of its row. */
+.pf .ex-route { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); padding-top: var(--pf-space-5); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ex-route-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .ex-steps { max-width: 800px; margin: var(--pf-space-4) 0 0; padding: 0; list-style: none; }
+.pf .ex-steps > li { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-content: start; align-items: center; gap: 2px var(--pf-space-4); padding-bottom: var(--pf-space-6); }
+.pf .ex-steps .ex-node { grid-row: 1 / span 2; align-self: start; }
+.pf .ex-steps > li:not(:last-child)::before { content: ""; position: absolute; top: 32px; bottom: 0; left: 15px; width: 2px; background: var(--pf-rule); }
+.pf .ex-steps > li[data-state="done"]::before { background: var(--pf-fg); }
+.pf .ex-steps .ex-node { display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-mut); color: var(--pf-mut); font: 600 var(--pf-text-14)/1 var(--pf-font-mono); }
+.pf .ex-steps .ex-node svg { width: 16px; height: 16px; fill: currentColor; }
+.pf .ex-steps .ex-step[data-state="done"] .ex-node { border-color: var(--pf-fg); background: var(--pf-fg); color: var(--pf-bg); }
+.pf .ex-steps .ex-step[data-state="current"] .ex-node { border-color: var(--pf-state); background: var(--pf-state); color: var(--pf-state-fg); }
+.pf .ex-step-title { margin: 0; font: 700 var(--pf-text-16)/1.35 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .ex-step[data-state="todo"] .ex-step-title { color: var(--pf-mut); }
+.pf .ex-step-flag { margin-left: var(--pf-space-3); color: var(--pf-link); font: 600 var(--pf-text-12) var(--pf-font-ui); }
+.pf .ex-step-hours { grid-column: 2; margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-mono); }
+.pf .ex-step-detail { grid-column: 2; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.55; }
+.pf .ex-step-detail :is(ul, p) { margin: var(--pf-space-1) 0 0; }
+.pf .ex-step-detail ul { padding-inline-start: var(--pf-space-5); list-style: square; }
+.pf .ex-steps > li.ex-send { padding-bottom: 0; }
+/* With room for it, the hours sit at the end of the step's own line. */
+@media (min-width: 640px) {
+  .pf .ex-steps > li { grid-template-columns: 32px minmax(0, 1fr) auto; }
+  .pf .ex-steps .ex-step-hours { grid-column: 3; grid-row: 1; white-space: nowrap; }
+  .pf .ex-steps .ex-step-detail { grid-column: 2 / -1; }
+}
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .ex-steps > li { grid-template-columns: 32px minmax(0, 1fr); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .ex-steps :is(.ex-step-hours, .ex-step-detail) { grid-column: 2; grid-row: auto; white-space: normal; }
 
-/* ---- Toolbelt panel ---- */
-.pf .ex-project .ex-opts { list-style: none; margin: var(--pf-space-2) 0 0; padding: 0; }
-.pf .ex-opt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3) var(--pf-space-4); padding: var(--pf-space-3) 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .ex-opts > .ex-opt:first-child { border-top: 0; }
-.pf .ex-opt-main { display: grid; gap: var(--pf-space-1); min-width: 0; flex: 1 1 260px; }
-.pf .ex-opt-name { color: var(--pf-fg); font: 600 var(--pf-text-16)/1.25 var(--pf-font-ui); overflow-wrap: anywhere; }
-.pf .ex-opt-name:hover { color: var(--pf-link); }
-.pf .ex-opt-line { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
-.pf .ex-opt-facts { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-mono); }
-.pf .ex-opt[data-off="true"] .ex-opt-name { color: var(--pf-mut); }
-
-.pf .ex-choice-sheet { padding: var(--pf-space-4); }
-.pf .ex-choice { background: var(--pf-paper-sunk); }
-.pf .ex-card .ex-card-name a.ex-stretch { color: var(--pf-paper-title); font-family: var(--pf-font-display); }
-.pf .ex-card[data-state="locked"] .ex-card-name a.ex-stretch { color: var(--pf-mut); }
+/* ---- Toolbelt block on a project ---- */
+.pf .ex-belt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; scroll-margin-top: var(--pf-space-8); }
+.pf .ex-belt h2 { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); }
+.pf .ex-belt p.pf-hint, .pf .ex-all { margin: 0; }
+.pf .ex-all a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); font-size: var(--pf-text-14); text-decoration: underline; text-underline-offset: 3px; }

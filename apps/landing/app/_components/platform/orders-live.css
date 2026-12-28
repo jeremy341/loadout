@@ -1,6 +1,6 @@
-/* Orders, the wishlist and the order controls (prefixes ol- and ex-; workbench stage 4, brief .ulpi/design/shop-and-money.md). Each
-   order is a sheet: its number and facts, the first item's sticker and the order rail (order-rail.css). The order page has stat sheets, a rail sheet
-   and a table with alternating rows. Tokens only. */
+/* Orders, the wishlist and the order controls (prefixes ol- and ex-; brief .ulpi/design/expeditions-orders-layout.md). An order on
+   its way is a sheet: its number and facts, the first item's sticker and the order rail (order-rail.css). Past orders and saved items are
+   ruled rows. On the order page only the rail is a sheet. Tokens only. */
 
 /* ---- Controls on the item page ---- */
 .pf .ol-order { display: grid; gap: var(--pf-space-3); }
@@ -14,13 +14,16 @@
 .pf .ol-address { display: grid; font-style: normal; overflow-wrap: anywhere; }
 .pf .ol-code { overflow-wrap: anywhere; font-family: var(--pf-font-mono); user-select: all; }
 
-/* ---- The list: one sheet per order or saved item ---- */
+/* ---- The list: a sheet per order on its way; past orders and saved items are ruled rows ---- */
+.pf .ol-heading { margin: 0 0 var(--pf-space-3); }
 .pf .ol-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); list-style: none; margin: 0; padding: 0; }
 .pf .ol-list > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
 .pf .ol-list > li:has(a.ex-stretch:hover) .ex-name a { text-decoration: underline; text-underline-offset: 4px; }
 .pf .ol-list a.ex-stretch::after { content: ""; position: absolute; inset: 0; }
 .pf .ol-list > li:has(a.ex-stretch:focus-visible) { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: -2px; }
 .pf .ol-list a.ex-stretch:focus-visible { outline: none; }
+.pf .ol-list.ol-rows { gap: 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ol-list.ol-rows > li { padding: var(--pf-space-4) 0; border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .ex-name { margin: 0; font: 600 var(--pf-text-16)/1.25 var(--pf-font-display); overflow-wrap: anywhere; }
 .pf .ex-name a { color: var(--pf-paper-title); text-decoration: none; }
 .pf .ex-summary { margin: 0 0 var(--pf-space-2); max-width: 62ch; color: var(--pf-fg); font-size: var(--pf-text-14); line-height: 1.55; }
@@ -50,7 +53,7 @@
   .pf .ol-bar-facts dd { font-size: min(calc(22px * var(--reading-scale, 1)), max(36px, 11vw)); }
 }
 @media (min-width: 1024px) {
-  .pf .ol-list > li.ex-order { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--pf-space-6); padding-inline: var(--pf-space-5); }
+  .pf .ol-list > li.ex-order.pf-paper { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--pf-space-6); padding-inline: var(--pf-space-5); }
   .pf .ex-order > .ol-bar { grid-column: 1 / -1; }
   .pf .ex-order > .ol-rail { align-self: center; }
 }
@@ -76,8 +79,10 @@
   .pf .ex-wish-action .ui-btn { width: auto; }
 }
 @media (min-width: 1024px) {
-  .pf .ol-wishlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pf .ol-wishlist > li { grid-template-rows: auto 1fr; }
+  .pf .ol-list > li.ex-wish { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 200px) auto; }
+  .pf .ex-wish > .ex-main { grid-column: 2; }
+  .pf .ex-wish-price { grid-column: 3; align-self: center; }
+  .pf .ex-wish-action { grid-column: 4; align-self: center; }
 }
 .pf .ex-wish-lock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); margin: var(--pf-space-2) 0 0; font-size: var(--pf-text-14); }
 .pf .ex-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
@@ -115,12 +120,14 @@
 .pf .ol-head { display: grid; gap: var(--pf-space-4); min-width: 0; }
 .pf .ol-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); }
 .pf .ol-head h1.pf-z-title { margin: 0; }
-.pf .ol-head .ol-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--pf-space-4); margin: 0; }
-.pf .ol-head .ol-facts .ui-metric { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
-.pf .ol-head .ol-facts .pf-z-figure { display: block; }
-.pf .ol-head .ol-facts .ol-tracking .ui-metric-value { font-size: var(--pf-text-18); overflow-wrap: anywhere; }
-.pf .ol-head .ol-facts .ui-metric-hint { order: -1; }
-.pf .ol-section { container: ol-items / inline-size; min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); font-size: var(--pf-text-body); }
+.pf .ol-head .ol-facts { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-7); margin: 0; padding-block: var(--pf-space-4); border-block: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .ol-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--pf-space-1); min-width: 0; }
+.pf .ol-facts dt { color: var(--pf-mut); font: 500 var(--pf-text-12) var(--pf-font-ui); }
+.pf .ol-facts dd { margin: 0; color: var(--pf-fg); font: 600 var(--pf-text-22)/1.2 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .ol-carrier { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-ui); }
+.pf .ol-section { container: ol-items / inline-size; min-width: 0; font-size: var(--pf-text-body); }
+.pf .ol-section.pf-paper { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
+.pf .ol-section:not(.pf-paper) { padding-top: var(--pf-space-4); border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .ol-section h2 { margin: 0 0 var(--pf-space-4); }
 .pf .ol-section .ex-closed { margin: var(--pf-space-4) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .ol-lines :is(th, td) { vertical-align: middle; }
@@ -135,8 +142,9 @@
 }
 /* A narrow sheet (a small phone, or larger text): three columns leave the item's name a few letters wide, so each line stacks. The
    name takes the full width, and the quantity and the price sit under it. The query is in em, so it follows the reading size. The
-   header row stays for screen readers, and the table keeps its cells, so each value is still read with its column. */
-@container ol-items (max-width: 19em) {
+   header row stays for screen readers, and the table keeps its cells, so each value is still read with its column. The section has no
+   padding of its own since the redesign, so the line is 20em: a 320 px phone at the 15 px body size still stacks. */
+@container ol-items (max-width: 20em) {
   .pf .ol-lines thead {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrePrice } from "@/app/_components/platform/ShopCard";
+import { PageNote } from "@/app/_components/platform/PageNote";
 import { CustomOrderRequestForm } from "@/app/_components/platform/custom-orders/RequestForm";
 import { CustomOrderResponseForm } from "@/app/_components/platform/custom-orders/ResponseForm";
 import "@/app/_components/platform/custom-orders/custom-orders.css";
@@ -57,26 +58,11 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
           Back to Custom Orders
         </Link>
       </div>
-      <PageHeader title="Custom Orders" lead="Request details, status, and quote history." />
-      {!enabled ? <Callout title="Deferred until after the first run">{CUSTOM_ORDERS_CLOSED_NOTICE}</Callout> : null}
-      {enabled ? <Callout title="Staging workflow">An accepted quote records an Ore debit here. It does not place an external supplier order or guarantee delivery.</Callout> : null}
+      <PageHeader title={order.itemName ?? "Request details removed"} lead={labels[statusKey] ?? "Request status"} />
+      {!enabled ? <PageNote label="Deferred until after the first run">{CUSTOM_ORDERS_CLOSED_NOTICE}</PageNote> : null}
+      {enabled ? <PageNote label="Staging workflow">An accepted quote records an Ore debit here. It does not place an external supplier order or guarantee delivery.</PageNote> : null}
 
       <div className="pf-co-detail">
-        <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-request-heading">
-          <div className="pf-co-record-head">
-            <h2 id="custom-order-request-heading" className="pf-z-heading">{order.itemName ?? "Request details removed"}</h2>
-            <span className="pf-co-status">{labels[statusKey] ?? "Request status"}</span>
-          </div>
-          <dl className="pf-co-dl">
-            <div><dt>Supplier</dt><dd>{order.supplierUrl ? <a href={order.supplierUrl} target="_blank" rel="noopener noreferrer">Open supplier link</a> : "Removed"}</dd></div>
-            <div><dt>Key specifications</dt><dd>{order.specifications ?? "Removed"}</dd></div>
-            <div><dt>Technical use</dt><dd>{order.technicalUse ?? "Removed"}</dd></div>
-            {order.projectUrl ? <div><dt>Project link</dt><dd><a href={order.projectUrl} target={order.projectUrl.startsWith("https:") ? "_blank" : undefined} rel={order.projectUrl.startsWith("https:") ? "noopener noreferrer" : undefined}>{order.projectUrl}</a></dd></div> : null}
-            <div><dt>Country</dt><dd>{order.country ?? "Removed"}</dd></div>
-            <div><dt>Submitted</dt><dd><DateLabel value={order.createdAt} /></dd></div>
-          </dl>
-        </section>
-
         {order.status === "changes_requested" && enabled ? (
           <>
             <Callout title="Changes requested">{changesNote ?? "Staff asked you to update this request."}</Callout>
@@ -141,7 +127,7 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
         ) : null}
 
         {order.status === "accepted" ? (
-          <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-delivery-heading">
+          <section className="pf-co-section" aria-labelledby="custom-order-delivery-heading">
             <h2 id="custom-order-delivery-heading" className="pf-z-heading">Delivery</h2>
             <p>
               {order.deliveredAt
@@ -156,7 +142,19 @@ export default async function CustomOrderDetailPage({ params }: { params: Promis
           </section>
         ) : null}
 
-        <section className="pf-paper pf-z-sheet" aria-labelledby="custom-order-history-heading">
+        <section className="pf-co-section" aria-labelledby="custom-order-request-heading">
+          <h2 id="custom-order-request-heading" className="pf-z-heading">Your request</h2>
+          <dl className="pf-co-dl">
+            <div><dt>Supplier</dt><dd>{order.supplierUrl ? <a href={order.supplierUrl} target="_blank" rel="noopener noreferrer">Open supplier link</a> : "Removed"}</dd></div>
+            <div><dt>Key specifications</dt><dd>{order.specifications ?? "Removed"}</dd></div>
+            <div><dt>Technical use</dt><dd>{order.technicalUse ?? "Removed"}</dd></div>
+            {order.projectUrl ? <div><dt>Project link</dt><dd><a href={order.projectUrl} target={order.projectUrl.startsWith("https:") ? "_blank" : undefined} rel={order.projectUrl.startsWith("https:") ? "noopener noreferrer" : undefined}>{order.projectUrl}</a></dd></div> : null}
+            <div><dt>Country</dt><dd>{order.country ?? "Removed"}</dd></div>
+            <div><dt>Submitted</dt><dd><DateLabel value={order.createdAt} /></dd></div>
+          </dl>
+        </section>
+
+        <section className="pf-co-section" aria-labelledby="custom-order-history-heading">
           <h2 id="custom-order-history-heading" className="pf-z-heading">Status history</h2>
           <ol className="pf-co-history">
             {order.events.map((event) => (

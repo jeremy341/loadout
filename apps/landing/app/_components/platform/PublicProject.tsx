@@ -13,27 +13,35 @@ import { trackSlugOf } from "@/lib/platform/search-view";
 import { noOtherGuests } from "@/lib/platform/sponsor-login";
 import { ProjectComments } from "@/app/(platform)/dashboard/(shell)/projects/[id]/ProjectComments";
 import { Callout } from "@/components/ui/Callout";
-import { Panel } from "@/components/ui/Panel";
 import { KudosButton } from "./KudosButton";
 import { ProjectCover } from "./ProjectCover";
-import { HandleMark, ProjectTimeline } from "./ProjectTimeline";
+import { JournalCard } from "./JournalCard";
+import { HandleMark } from "./JournalEntryCard";
+import { JournalRail } from "./JournalRail";
 import { SaveButton, SavedStatus } from "./SaveButton";
 import "./explore.css";
 import "./profile.css";
 import "./project-stasis.css";
+import "./project-show.css";
 import "./public-project.css";
 
 const JOURNAL_SHOWN = 50;
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// The public project page: the back link, a title sheet (title, byline and description with the cover beside them), the facts as big
-// figures, the links beside the tools the project uses, and the journal as a timeline, newest first. Every project is
-// public, drafts included (owner, 16 Nov 2026); a project that is not approved carries a plain notice instead of a status tag.
-// Visitors see approved and pending hours and never Ore. The owner's Visitor view tab renders this same component (embedded: no back
-// link, and the title is a second level heading under the owner page's own title). Returns null for an unknown, banned or
-// banned-owner project, or another sponsor guest's, so the caller can answer 404.
+// Who may open a public project: the same rule for the project page and for its entry pages.
+export const publicProjectWhere = (id: string, viewerId: string) => ({
+  id, status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null, ...noOtherGuests(viewerId) },
+});
+
+// The public project page, laid out like the owner's: the cover large with the title beside it, the facts and the links between
+// rules, the journal as cards that open each entry, then the comments. Only the cover and the entries are sheets of paper. Every
+// project is public, drafts included (owner, 16 Nov 2026); a project that is not approved carries a plain notice instead of a
+// status tag. Visitors see approved and pending hours and never Ore. The owner's Visitor view tab renders this same component
+// (embedded: no back link, and the title is a second level heading under the owner page's own title). Returns null for an unknown,
+// banned or banned-owner project, or another sponsor guest's, so the caller can answer 404.
 export async function PublicProject({ id, viewerId, embedded = false }: Readonly<{ id: string; viewerId: string; embedded?: boolean }>) {
   const project = await db().project.findFirst({
-    where: { id, status: { not: "banned" }, ...LIVE_PROJECT, owner: { bannedAt: null, ...noOtherGuests(viewerId) } },
+    where: publicProjectWhere(id, viewerId),
     select: {
       id: true, title: true, description: true, track: true, status: true, repoUrl: true, demoUrl: true, createdAt: true, approvedMinutes: true,
       owner: { select: { id: true, handle: true } },
@@ -77,19 +85,12 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
         </div>
       ) : null}
 
-      <Panel
-        title={<span className="pf-spp-title pf-z-title" id={`${pre}spp-title`} data-long={project.title.length > 40 ? "true" : undefined}>{project.title}</span>}
-        as={Heading}
-        action={(
-          <div className="pf-spp-tools">
-            <KudosButton projectId={project.id} title={project.title} count={kudos[project.id] ?? 0} given={given[project.id] ?? false} own={project.owner.id === viewerId} variant="button" />
-            <SaveButton projectId={project.id} saved={saved} title={project.title} variant="button" />
-          </div>
-        )}
-        className="pf-spp-head"
-        bodyClassName="pf-spp-head-body"
-      >
-        <div className="pf-spp-id">
+      <div className="pf-spp-head">
+        <div className="pf-spp-cover pf-paper">
+          <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} />
+        </div>
+        <header className="pf-spp-id">
+          <Heading className="pf-spp-title pf-z-title" data-long={project.title.length > 40 ? "true" : undefined}>{project.title}</Heading>
           <p className="pf-spp-by">
             <HandleMark handle={handle} />
             {handle ? <Link className="pf-meta-link" href={`/dashboard/builders/${handle}`}>{handle}</Link> : <span>{handleLabel(null)}</span>}
@@ -108,14 +109,16 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
               </span>
             </p>
           ) : null}
-        </div>
-        <p className={project.description ? "pf-spp-desc" : "pf-spp-desc pf-muted"}>{project.description ?? "No description yet."}</p>
-        <div className="pf-spp-cover">
-          <ProjectCover status={project.status} track={project.track} hours={hours} large depth={false} badges={false} cover={cover} title={project.title} initial={Array.from(project.title.trim())[0]?.toUpperCase() ?? ""} />
-        </div>
-      </Panel>
+          <p className={project.description ? "pf-spp-desc" : "pf-spp-desc pf-muted"}>{project.description ?? "No description yet."}</p>
+          <div className="pf-spp-tools">
+            <KudosButton projectId={project.id} title={project.title} count={kudos[project.id] ?? 0} given={given[project.id] ?? false} own={project.owner.id === viewerId} variant="button" />
+            <SaveButton projectId={project.id} saved={saved} title={project.title} variant="button" />
+          </div>
+        </header>
+      </div>
 
-      <Panel title="Project facts" className="pf-spp-facts-panel" bodyClassName="pf-spp-section-body">
+      <section className="pf-spp-rule" aria-labelledby={`${pre}spp-facts`}>
+        <h2 id={`${pre}spp-facts`} className="pf-sr">Project facts</h2>
         <dl className="pf-spp-facts">
           <div>
             <dt className="pf-z-label">Approved hours</dt>
@@ -130,19 +133,21 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
             <dd className="pf-spp-fact-text">Not connected</dd>
           </div>
         </dl>
-      </Panel>
+      </section>
 
-      <div className="pf-spp-pair">
+      <div className="pf-spp-rule pf-spp-pair">
         {project.repoUrl || project.demoUrl ? (
-          <Panel title="Links" className="pf-spp-links-panel" bodyClassName="pf-spp-section-body">
+          <section className="pf-spp-links-section" aria-labelledby={`${pre}spp-links`}>
+            <h2 id={`${pre}spp-links`} className="pf-z-heading">Links</h2>
             <div className="pf-spp-links">
               {project.repoUrl ? <ExternalLink label="Source" url={project.repoUrl} /> : null}
               {project.demoUrl ? <ExternalLink label="Demo" url={project.demoUrl} /> : null}
             </div>
-          </Panel>
+          </section>
         ) : null}
 
-        <Panel title="Toolbelt" className="pf-spp-toolbelt" bodyClassName="pf-spp-section-body">
+        <section className="pf-spp-toolbelt" aria-labelledby={`${pre}spp-tools`}>
+          <h2 id={`${pre}spp-tools`} className="pf-z-heading">Toolbelt</h2>
           {equipped.length === 0 ? <p className="pf-muted" data-testid="project-tools-empty">No tools listed yet.</p> : (
             <ul className="pf-prof-tools" data-testid="project-tools">
               {equipped.map((row) => (
@@ -169,14 +174,27 @@ export async function PublicProject({ id, viewerId, embedded = false }: Readonly
               {moreUsers > 0 ? <span className="pf-muted">and {moreUsers} more</span> : null}
             </p>
           ) : null}
-        </Panel>
+        </section>
       </div>
 
-      <Panel title="Journal" className="pf-spp-journal" bodyClassName="pf-spp-section-body">
-        {journal.length === 0 ? <p className="pf-muted pf-spp-empty" data-testid="project-journal-empty">No journal entries on this project yet.</p> : null}
-        <ProjectTimeline projectId={project.id} entries={journal} handle={handle} startedAt={project.createdAt} limit={JOURNAL_SHOWN} photos={photos} idPrefix={pre} entryTestId={embedded ? "visitor-entry" : "journal-entry"} />
+      <section className="pf-spp-journal" aria-labelledby={`${pre}spp-journal`}>
+        {journal.length === 0 ? (
+          <>
+            <h2 id={`${pre}spp-journal`} className="pf-z-heading">Journal</h2>
+            <p className="pf-muted" data-testid="project-journal-empty">No journal entries on this project yet.</p>
+          </>
+        ) : (
+          <JournalRail head={<h2 id={`${pre}spp-journal`} className="pf-z-heading">Journal</h2>}>
+            {journal.slice(0, JOURNAL_SHOWN).map((entry) => (
+              <JournalCard key={entry.id} entry={entry} href={`/dashboard/explore/${project.id}/journal/${entry.id}`} photos={photos[entry.id]} />
+            ))}
+          </JournalRail>
+        )}
+        <p className="pf-spp-started" data-testid="project-started">
+          {handle ?? "A builder"} started this project on <time dateTime={project.createdAt.toISOString()}>{dateFormat.format(project.createdAt)}</time>.
+        </p>
         {journal.length > JOURNAL_SHOWN ? <p className="pf-muted pf-box-note">Showing the newest {JOURNAL_SHOWN} of {journal.length} entries.</p> : null}
-      </Panel>
+      </section>
 
       <ProjectComments projectId={project.id} viewerId={viewerId} idPrefix={pre} />
     </div>

@@ -25,3 +25,13 @@
 .pf .cm-event-rsvp .cm-rsvp { margin-top: 0; }
 .pf .cm-event-rsvp .cm-rsvp .ui-btn { width: auto; }
 .pf .cm-event-rsvp > .cm-closed { margin: 0; }
+
+@media (min-width: 900px) {
+  .pf .cm-detail:has(.cm-event-sheet) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); grid-template-rows: auto 1fr; grid-template-areas: "about facts" "about rsvp"; column-gap: var(--pf-space-7); max-width: var(--pf-wide); }
+  .pf .cm-detail > .cm-event-sheet { grid-area: about; margin: 0; }
+  .pf .cm-detail:has(.cm-event-sheet) > .cm-facts { grid-area: facts; flex-direction: column; border-inline-start: var(--pf-bw-2) dashed var(--pf-rule); padding-inline-start: var(--pf-space-5); }
+  .pf .cm-detail:has(.cm-event-sheet) > .cm-facts > .ui-data-row { flex: none; }
+  .pf .cm-detail > .cm-event-rsvp { grid-area: rsvp; margin: 0; padding-inline-start: var(--pf-space-5); border-inline-start: var(--pf-bw-2) dashed var(--pf-rule); }
+  .pf .cm-detail:has(.cm-event-sheet) > .cm-facts { margin: 0; padding-bottom: var(--pf-space-5); }
+}
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-detail:has(.cm-event-sheet) { display: block; }

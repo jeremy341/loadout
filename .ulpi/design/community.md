@@ -21,18 +21,15 @@ Builders cannot talk to each other. No forum, threads, discussion, comments, rep
 
 ## This Era (`/dashboard/community`)
 
-The layout is the 5 December 2026 owner-approved arrangement. Top to bottom:
+Layout of 27 December 2026: one main thing per page, and only real objects are paper sheets. Paper, faces, colours, sprites and the sidebar are unchanged. Top to bottom:
 
-1. **The Era panel** (`EraHero`). One paper sheet: "This Era", the Era's name, "n more to hit the goal", and "of n Era Points, from everyone". A provisional target adds "Provisional target". A **28-cell meter** fills with the Era's points. The cells light once per page load, 120ms each with a 45ms step from 150ms, so the last cell lands under 1.5 seconds. The power-on is off under reduced motion and paused motion. No earlier Era, next Era or stage count appears anywhere.
-2. **Side column** (`EraSide`). Beside the Era panel:
+1. **The Era panel** (`EraHero`), the main thing. One paper sheet: "This Era", the Era's name, "n more to hit the goal", and "of n Era Points, from everyone". A provisional target adds "Provisional target". A **28-cell meter** fills with the Era's points. The cells light once per page load, 120ms each with a 45ms step from 150ms, so the last cell lands under 1.5 seconds. The power-on is off under reduced motion and paused motion. No earlier Era, next Era or stage count appears anywhere.
+2. **Under it, between two rules** (`EraSide`), no sheets:
    - **Your part.** The viewer's Era Points from approved hours, the +10% Ore note, and a "Start a project" button.
-   - **When the goal is hit.** A sealed box that reveals nothing (`?` mark). Its copy must not name what the goal opens.
-   - **Latest power added.** The three projects that added Era Points most recently, newest first. It is a feed, not a ranking.
-3. Links: "How Eras work" and "Ideas" (`/dashboard/ideas`).
-4. **Next up** (`NextUp`) and **Shared goals** (`SharedGoals`, `id="goals"`, the target of the old goals redirect), top-aligned side by side from the 900px breakpoint, stacked on a phone.
-   - *Next up:* the soonest team event that is upcoming or happening now. Its title links to the event, with its status word and its time in UTC, its body, the count of builders going (never who), and the RSVP. The RSVP is the only filled button on the page. With no such event: "No team event is planned yet.", and a plain "All events" link.
-   - *Shared goals:* one sheet per goal with its title, the day it was met or its end day, the body, and a goal bar (`GoalBar`) with the figures written out beside it. A closed goal keeps its place and says it is closed. The Era's own goal is not repeated here, because the meter already shows it. With no goal: one plain sentence.
-5. **News.** The latest two notes as sheets, then "All news". With no note: "No news yet. The team writes a note here whenever there is something to tell builders."
+   - **When the goal is hit.** A dashed `?` mark and one line that reveals nothing, then "How Eras work" and "Ideas" (`/dashboard/ideas`).
+3. **Two columns** from 1100px, one below that and at 150% and 200% reading size.
+   - *Wide column.* **Next up** (`NextUp`): the soonest upcoming or running team event as a ticket sheet, with its status, UTC time, body, count going (never who) and the RSVP, the only filled button on the page. With no such event: one plain line and "All events". **Shared goals** (`SharedGoals`, `id="goals"`): ruled rows with title, met or end day, body and a `GoalBar` with figures written out. A closed goal keeps its place and says so. The Era's own goal is not repeated.
+   - *Side column.* **Latest power added** (`EraLatest`): the three projects that added Era Points most recently, newest first, as ruled rows. A feed, not a ranking. **News:** the latest two notes as ruled rows, then "All news".
 
 ### The Era rules
 
@@ -58,27 +55,27 @@ Reviewer: the Community Goals page (`/reviewer/community-goals`) shows the same 
 
 ## News (`/dashboard/community/news`, `/news/[id]`)
 
-- `news`: the notes newest first, one sheet each, each title linking to its note. No counter before the list.
-- `news/[id]`: one note in full, under "Back to News". Its day and author, then the text, with a blank line starting a new paragraph. An unknown id is a 404.
+- `news`: the notes newest first, one ruled row each, each title linking to its note. No counter before the list.
+- `news/[id]`: one note in full as a reading column under a rule, under "Back to News". Its day and author, then the text, with a blank line starting a new paragraph. An unknown id is a 404.
 - With no visible handle, the note shows "Team note", a content label rather than an invented author. A visible handle shows "By {handle}". Author IDs and banned handles are never shown.
 
 ## Events (`/dashboard/community/events`)
 
-- **Team events.** The database events, planned first and then past, each title linking to `events/[id]`. A stopped event is not listed.
-- **Show & Tell** (`id="show-and-tell"`). A visibly separate section below the team events, holding the sample sessions. Upcoming sessions have no dates; past ones are recaps. The sample note sits in this section, not above the real events. Sign-up is disabled with its sentence: "Showcase sign-up opens with the community release. Nothing here is saved."
-- `events/[id]`: one real event, with its kind, status, date and UTC times, body, the count going, the RSVP (the same rules as the list), and a back link. A stopped event is a 404. Banned builders' RSVPs are not counted. Only the count is shown, never who is going.
+- **Team events.** The database events, planned first and then past, each title linking to `events/[id]`. The next planned event is the one sheet; the rest are ruled rows. A stopped event is not listed.
+- **Show & Tell** (`id="show-and-tell"`). A visibly separate section below the team events, holding the sample sessions as ruled rows. Upcoming sessions have no dates; past ones are recaps. The sample note sits in this section, not above the real events. Sign-up is disabled with its sentence: "Showcase sign-up opens with the community release. Nothing here is saved."
+- `events/[id]`: one real event, with its kind, status, date and UTC times, body, the count going, the RSVP (the same rules as the list), and a back link, on one sheet: the text, with the facts and RSVP beside it from 900px. A stopped event is a 404. Banned builders' RSVPs are not counted. Only the count is shown, never who is going.
 - `show-and-tell/[id]` keeps its own address and carries a "Sample preview" label. Its back link goes to the Show & Tell section.
 - Redirects in `next.config.ts`: `/dashboard/community/show-and-tell` goes to `/dashboard/community/events#show-and-tell`, and `/dashboard/community/goals` goes to `/dashboard/community#goals`.
 
 ## Leaderboard (`/dashboard/community/leaderboard`)
 
-Approved hours, the weekly and all-time views, with ties shared (1, 2, 2, 4), and no Ore for anyone. It has no Era strip and no sample note, because its numbers are real.
+Approved hours, the weekly and all-time views, with ties shared (1, 2, 2, 4), and no Ore for anyone. The table sits on the page between two rules. It has no Era strip and no sample note, because its numbers are real.
 
 ## Shared rules
 
 - Numbers appear once per screen. A figure is not restated in a second sentence on the same page.
-- Empty states are one short sentence on one sheet, with at most one plain link. They do not apologise and do not show a number.
-- Every title is a heading at its level. A note, event or goal title inside a section is level 3.
+- Empty states are one short sentence (on a sheet only when it is all the page holds), with at most one plain link. They do not apologise and do not show a number.
+- Every title is a heading at its level. A note or goal title inside a section is level 3.
 - Plain text links for navigation inside a page. The page's one filled button is the RSVP.
 - No feed of builders, no reposts, no ranking by Era Points, and no Ore on the leaderboard. Suggestions are never shop requests.
 - Dates are written with the day, month and year in words. Event times are UTC, and the page says so.

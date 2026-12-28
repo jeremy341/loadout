@@ -5,7 +5,7 @@
 .pf .pf-track-page > .pf-back { align-self: flex-start; }
 
 /* ---- The level strip: level and hours to the next on the left, the discount on the right, twenty cells, the coupon levels ---- */
-.pf .pf-lvstrip { margin: var(--pf-space-5) 0 0; padding: var(--pf-space-5); }
+.pf .pf-lvstrip { margin: var(--pf-space-5) 0 0; padding-block: var(--pf-space-5); border-block: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-strip-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--pf-space-4) var(--pf-space-7); }
 .pf .pf-strip-level { display: grid; flex: 1 1 320px; max-width: 560px; gap: var(--pf-space-3); min-width: 0; }
 /* The track's zine drawing names the sheet; it sits on the stamp's baseline and wraps above it when the column is narrow. */
@@ -61,10 +61,10 @@
   .pf .pf-strip-tip[data-edge-m="end"] { right: 0; left: auto; transform: none; }
 }
 
-/* ---- Two links to the Docs, each on its own sheet ---- */
-.pf .pf-track-links { display: grid; gap: var(--pf-space-5); margin: var(--pf-space-5) 0 0; padding: 0; list-style: none; }
+/* ---- Two links to the Docs, as rows divided by rules ---- */
+.pf .pf-track-links { display: grid; gap: 0 var(--pf-space-6); margin: 0; padding: 0; list-style: none; }
 @media (min-width: 900px) { .pf .pf-track-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.pf .pf-track-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px var(--pf-space-4); padding: var(--pf-space-4) var(--pf-space-5); color: var(--pf-fg); text-decoration: none; }
+.pf .pf-track-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px var(--pf-space-4); padding-block: var(--pf-space-4); border-bottom: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); text-decoration: none; }
 .pf .pf-track-link .pf-z-icon { grid-row: 1 / span 2; }
 .pf .pf-track-link-title { grid-column: 2; color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
 .pf .pf-track-link-text { grid-column: 2; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-ui); }

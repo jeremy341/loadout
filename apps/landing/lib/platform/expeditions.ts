@@ -1,6 +1,5 @@
 import { communitySamplePreviewOn } from "./community";
-import { TRACKS, type Track } from "./progress";
-import { trackBySlug } from "./tracks";
+import type { Track } from "./progress";
 
 // Expeditions are LOADOUT's guided missions (plans/ROADMAP.md, Expeditions): a curated sequence of steps toward a defined project or
 // skill, with prerequisites where they help, a submission for review, and a configured achievement or Ore reward. They are
@@ -276,73 +275,6 @@ export function stepState(mission: Mission, progress: Progress, index: number, m
   return "todo";
 }
 
-export const EXPEDITIONS_PAGE_SIZE = 6;
-export const EXPEDITIONS_QUERY_MAX = 80;
-
-export type ExpeditionsQuery = { q: string; track: Track | null; page: number };
-
-const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? "") : (value ?? ""));
-
-// Reads the search, track and page from the address. Anything unknown is ignored, so the page shows everything. The old
-// ?status= filter no longer exists; the page sends an address that still carries it back to the list.
-export function parseExpeditionsQuery(raw: { q?: string | string[]; track?: string | string[]; page?: string | string[] }): ExpeditionsQuery {
-  const q = first(raw.q).replace(/\s+/g, " ").trim().slice(0, EXPEDITIONS_QUERY_MAX);
-  const page = Number.parseInt(first(raw.page), 10);
-  return {
-    q,
-    track: trackBySlug(first(raw.track).trim().toLowerCase()),
-    page: Number.isFinite(page) && page > 1 ? page : 1,
-  };
-}
-
-// The address for a view. The default view has no query at all, and page 1 is never written.
-export function expeditionsHref(query: Partial<ExpeditionsQuery> = {}): string {
-  const params = new URLSearchParams();
-  if (query.q) params.set("q", query.q);
-  if (query.track) params.set("track", query.track.toLowerCase());
-  if (query.page && query.page > 1) params.set("page", String(query.page));
-  const text = params.toString();
-  return text ? `/dashboard/shop/expeditions?${text}` : "/dashboard/shop/expeditions";
-}
-
-// The missions a view shows: every word of the search must appear in the name, the line, the track, the level or a step
-// title, and the track must match when one is chosen. Catalog order is kept.
-export function filterMissions(missions: readonly Mission[], query: Pick<ExpeditionsQuery, "q" | "track">): Mission[] {
-  const words = query.q.toLowerCase().split(" ").filter(Boolean);
-  return missions.filter((mission) => {
-    if (query.track && mission.track !== query.track) return false;
-    if (words.length === 0) return true;
-    const haystack = [mission.name, mission.summary, mission.track, mission.difficulty, ...mission.steps.map((step) => step.title)].join(" ").toLowerCase();
-    return words.every((word) => haystack.includes(word));
-  });
-}
-
-// Open work first: in progress, then available, locked and done. Catalog order holds inside each state, so the list reads
-// the same way every time. This replaces the old group headings and the status filter.
-export function sortByState(missions: readonly Mission[], progress: Progress, all: readonly Mission[] = MISSIONS): Mission[] {
-  const rank = (mission: Mission) => MISSION_STATUSES.indexOf(missionStatus(mission, progress, all));
-  return missions
-    .map((mission, index) => ({ mission, index, rank: rank(mission) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map((entry) => entry.mission);
-}
-
-export type MissionPage = { items: Mission[]; page: number; pages: number; total: number };
-
-// One page of the list. A page past the end shows the last page, and an empty list is one empty page.
-export function pageMissions(missions: readonly Mission[], page: number, size: number = EXPEDITIONS_PAGE_SIZE): MissionPage {
-  const pages = Math.max(1, Math.ceil(missions.length / size));
-  const current = Math.min(Math.max(1, Math.trunc(page) || 1), pages);
-  return { items: missions.slice((current - 1) * size, current * size), page: current, pages, total: missions.length };
-}
-
-// How many missions are in each state, for the one summary line above the list.
-export function statusCounts(missions: readonly Mission[], progress: Progress, all: readonly Mission[] = MISSIONS): Record<MissionStatus, number> {
-  const counts: Record<MissionStatus, number> = { "in-progress": 0, available: 0, locked: 0, done: 0 };
-  for (const mission of missions) counts[missionStatus(mission, progress, all)] += 1;
-  return counts;
-}
-
 // What to do next on one mission: the step to work on, the missions to finish first, or nothing (it is done).
 export type NextAction =
   | { kind: "step"; number: number; total: number; title: string; detail: string; started: boolean }
@@ -358,11 +290,6 @@ export function nextAction(mission: Mission, progress: Progress, all: readonly M
   const index = stepsDone(mission, progress);
   const step = mission.steps[index] as MissionStep;
   return { kind: "step", number: index + 1, total: mission.steps.length, title: step.title, detail: step.detail, started: index > 0 };
-}
-
-// One count per track for the filter chips and the page's own summary.
-export function countByTrack(missions: readonly Mission[]): Record<Track, number> {
-  return Object.fromEntries(TRACKS.map((track) => [track, missions.filter((mission) => mission.track === track).length])) as Record<Track, number>;
 }
 
 // "40 Ore and FIRST TOOL", "TOOLMAKER" or "30 Ore". Every reward is a draft, which the page labels once.
@@ -392,9 +319,9 @@ export function stepsFromHours(mission: Pick<Mission, "hours" | "steps">, hours:
   return Math.min(total, Math.floor((hours * total) / mission.hours));
 }
 
-// Approved hours still needed to finish, for the line on the detail page.
-export function hoursToFinish(mission: Pick<Mission, "hours" | "steps">, hours: number): number {
-  return Math.max(0, mission.hours - Math.max(0, Math.floor(hours)));
+// The whole approved hours at which one step (counted from 1) is done, for the mark beside each step.
+export function hoursForStep(mission: Pick<Mission, "hours" | "steps">, number: number): number {
+  return Math.ceil((number * mission.hours) / mission.steps.length);
 }
 
 export type EquippedRow = { expeditionId: string; projectTrack: string | null; approvedMinutes: number };

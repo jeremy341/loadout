@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { CommentForm, DeleteCommentButton } from "@/app/(platform)/dashboard/(shell)/projects/[id]/CommentForm";
-import { HandleMark } from "@/app/_components/platform/ProjectTimeline";
+import { HandleMark } from "@/app/_components/platform/JournalEntryCard";
 import { ANON_AUTHOR, commentCountLabel } from "@/lib/platform/comments";
 import { listProjectComments } from "@/lib/platform/comments-data";
 import { relativeTime } from "@/lib/platform/explore-feed";
-import { Panel } from "@/components/ui/Panel";
 import "@/app/_components/platform/project-comments.css";
 
 // The comment section of a public project: the list of builder comments (the writer's handle and when they wrote it),
@@ -16,7 +15,8 @@ export async function ProjectComments({ projectId, viewerId, idPrefix = "" }: Re
 
   return (
     <>
-      <Panel title={commentCountLabel(total)} className="pf-project-comments" bodyClassName="pf-project-comments-body">
+      <section className="pf-project-comments" aria-labelledby={`${idPrefix}comments-title`}>
+        <h2 id={`${idPrefix}comments-title`} className="pf-z-heading">{commentCountLabel(total)}</h2>
         {items.length === 0 ? (
           <p className="pf-muted" data-testid="project-comments-empty">
             No builder has commented on this project yet.
@@ -53,7 +53,7 @@ export async function ProjectComments({ projectId, viewerId, idPrefix = "" }: Re
           </ol>
         )}
         {total > shown ? <p className="pf-muted pf-box-note">Showing the newest {shown} of {total} comments.</p> : null}
-      </Panel>
+      </section>
       <CommentForm projectId={projectId} />
     </>
   );

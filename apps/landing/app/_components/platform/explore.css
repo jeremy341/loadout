@@ -18,6 +18,19 @@
 .pf .pf-explore-grid > li { display: flex; min-width: 0; }
 .pf .pf-explore-grid > li > * { flex: 1; min-width: 0; }
 
+.pf .pf-explore-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* The lead project: the first card of the unfiltered feed spans the row, its picture beside the words. */
+@media (min-width: 900px) {
+  .pf .pf-explore-grid[data-lead] > li:first-child { grid-column: 1 / -1; }
+  .pf .pf-explore-grid[data-lead] > li:first-child .pf-explore-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: var(--pf-space-3); }
+  .pf .pf-explore-grid[data-lead] > li:first-child .pf-explore-media { grid-row: 1 / span 2; }
+  .pf .pf-explore-grid[data-lead] > li:first-child .pf-explore-cover { height: 100%; min-height: 320px; }
+  .pf .pf-explore-grid[data-lead] > li:first-child .pf-explore-card-body { justify-content: center; }
+  .pf .pf-explore-grid[data-lead] > li:first-child .pf-explore-card-title.pf-z-heading { font-size: var(--pf-text-28); }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-explore-grid[data-lead] > li:first-child .pf-explore-card { display: flex; }
+}
+
 /* End of the grid: how many are shown, then Load more. The sentinel is this block, so it needs no height of its own. */
 .pf .pf-explore-more { display: flex; flex-direction: column; align-items: center; gap: var(--pf-space-3); margin: var(--pf-space-5) 0 var(--pf-space-2); text-align: center; }
 .pf .pf-explore-shown { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }

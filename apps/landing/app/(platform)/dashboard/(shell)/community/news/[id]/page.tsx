@@ -27,7 +27,7 @@ export default async function NewsItemPage({ params }: { params: Promise<{ id: s
     <>
       <CommunityHead title={item.title} back={<BackLink href={`${COMMUNITY_HOME}/news`}>Back to News</BackLink>} />
 
-      <article className="pf-paper pf-z-sheet cm-era-note">
+      <article className="cm-era-note">
         <p className="cm-when">
           <time dateTime={item.publishedAt.toISOString()}>{utcDay(item.publishedAt)}</time> &middot; {item.authorHandle ? `By ${item.authorHandle}` : "Team note"}
         </p>

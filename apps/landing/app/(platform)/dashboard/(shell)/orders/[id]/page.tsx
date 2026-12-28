@@ -5,10 +5,10 @@ import { OrderRail } from "@/app/_components/platform/expeditions/OrderRail";
 import { ShopPhoto } from "@/app/_components/platform/ShopCard";
 import "@/app/_components/platform/expeditions.css";
 import "@/app/_components/platform/orders-live.css";
-import { Metric, MetricStrip } from "@/components/ui/Data";
 import { Status } from "@/components/ui/Status";
 import { CancelOrder } from "@/app/_components/platform/expeditions/CancelOrder";
-import { nextStepText, statusDay } from "@/lib/platform/orders";
+import { PageNote } from "@/app/_components/platform/PageNote";
+import { nextStepText, ORDERS, statusDay } from "@/lib/platform/orders";
 import { isDeliveryLink } from "@/lib/platform/delivery-code";
 import { buyerCatalogue } from "@/lib/platform/shop-catalogue";
 import { viewCount, viewLines, viewTotal } from "@/lib/platform/orders-view";
@@ -23,7 +23,7 @@ const ore = (value: number) => `${value.toLocaleString("en-GB")} Ore`;
 
 // One order of the signed-in person (the address is the order number in lower case, as in /dashboard/orders/lo-1101): where it
 // is on its rail (Placed, Packed, Shipped, Delivered), what happens next, and its lines as paid. A cancelled order shows a
-// Cancelled status, where its rail stopped and that the Ore went back. The stat sheets show only what is stored: the day it was placed, the items, the total and, once
+// Cancelled status, where its rail stopped and that the Ore went back. The facts line shows only what is stored: the day it was placed, the items, the total and, once
 // it has shipped, the tracking or grant reference. A ship-to address is not shown here. An order with nothing to post shows its link
 // or code once it is sent (only to its buyer), and one staff cancelled shows their reason. Cancel order is offered only while it is
 // placed, nobody has claimed it and the shop-ordering flag is on. An unknown id,
@@ -39,6 +39,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!order) notFound();
   const { approved } = progress;
   const cancelled = order.cancelled === true;
+  const sample = ORDERS.some((fixture) => fixture === order);
   const cancellable = !cancelled && order.status === "placed" && order.paid !== undefined && (await shopOrderingOn());
   const canCancel = cancellable && !order.claimed && !order.sentBefore;
 
@@ -67,19 +68,30 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <h1 className="pf-z-title">Order {order.number}</h1>
           <Status status={cancelled ? "cancelled" : order.status} />
         </div>
-        <MetricStrip className="ol-facts">
-          <Metric className="pf-paper" label="Placed" value={<span className="pf-z-figure" data-size="md">{statusDay(order, "placed") ?? "-"}</span>} />
-          <Metric className="pf-paper" label="Items" value={<span className="pf-z-figure" data-size="md">{viewCount(order, approved)}</span>} />
-          <Metric className="pf-paper" label="Total" value={<span className="pf-z-figure" data-size="md">{ore(viewTotal(order, approved))}</span>} />
+        <dl className="ol-facts">
+          <div>
+            <dt>Placed</dt>
+            <dd>{statusDay(order, "placed") ?? "-"}</dd>
+          </div>
+          <div>
+            <dt>Items</dt>
+            <dd>{viewCount(order, approved)}</dd>
+          </div>
+          <div>
+            <dt>Total</dt>
+            <dd>{ore(viewTotal(order, approved))}</dd>
+          </div>
           {order.tracking ? (
-            <Metric
-              className="pf-paper ol-tracking"
-              label={order.tracking.carrier === "Grant" ? "Grant reference" : "Tracking"}
-              value={order.tracking.number}
-              hint={order.tracking.carrier && order.tracking.carrier !== "Grant" ? order.tracking.carrier : undefined}
-            />
+            <div className="ol-tracking">
+              <dt>{order.tracking.carrier === "Grant" ? "Grant reference" : "Tracking"}</dt>
+              <dd>
+                {order.tracking.number}
+                {order.tracking.carrier && order.tracking.carrier !== "Grant" ? <span className="ol-carrier"> {order.tracking.carrier}</span> : null}
+              </dd>
+            </div>
           ) : null}
-        </MetricStrip>
+        </dl>
+        {sample ? <PageNote label="Sample preview">This order is an example, not yours.</PageNote> : null}
       </header>
 
       <section className="ol-section pf-paper" aria-labelledby="progress-heading">
@@ -97,7 +109,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       </section>
 
       {order.delivery ? (
-        <section className="ol-section pf-paper" aria-labelledby="delivery-heading">
+        <section className="ol-section" aria-labelledby="delivery-heading">
           <h2 id="delivery-heading" className="pf-z-heading">{order.delivery.value ? "Your link or code" : "How it was sent"}</h2>
           {link ? (
             <p>
@@ -113,7 +125,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </section>
       ) : null}
 
-      <section className="ol-section pf-paper" aria-labelledby="items-heading">
+      <section className="ol-section" aria-labelledby="items-heading">
         <h2 id="items-heading" className="pf-z-heading">Items</h2>
         <table className="ol-lines pf-z-table">
           <caption className="pf-sr">Items in order {order.number}</caption>

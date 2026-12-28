@@ -46,7 +46,7 @@ export default async function ShipPage({ params }: { params: Promise<{ id: strin
   });
   const knownAiUses = new Set<string>(AI_USE_CATEGORIES);
   const aiUseCategories = project.aiUseCategories.filter((value): value is AiUseCategory => knownAiUses.has(value));
-  const back = `/dashboard/projects/${project.id}?tab=ship`;
+  const back = `/dashboard/projects/${project.id}#ship`;
 
   return (
     <div className="pf-ship-page">

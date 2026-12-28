@@ -4,6 +4,8 @@
 // API:
 //   mapProjectNamesInTransaction(tx, personId, names, projectId) -> a member's own projects, for project creation
 //   mapTeamProjects(personId, names, projectId)    -> a teammate maps theirs while the project is open
+//   setProjectHackatime(personId, projectId, names) -> the owner sets which of their Hackatime projects belong to an open project
+//   projectCodingTime(personId, projectId)     -> the owner's Hackatime projects and their time, for the project page
 //   syncPerson(personId, now)                      -> SyncResult     fetch, normalise, replace the 120 day window, update the link
 //   manualRefresh(personId, now)                   -> SyncResult     syncPerson behind a 10 minute limit (rate-limited, retryAt)
 //   listLinkedPersonIds()                          -> string[]       linked people who are not banned, oldest link first
@@ -105,6 +107,65 @@ export async function mapTeamProjects(personId: string, names: readonly string[]
     if (isLocked(project.status)) return { ok: false, code: "locked" };
     return mapProjectNamesInTransaction(tx, personId, names, projectId);
   });
+}
+
+// The owner's picker on the project page. The same lock as above: nothing changes while the project is in review or approved,
+// and a project with approved hours keeps what it has, because those names are the evidence for hours already counted.
+export async function setProjectHackatime(personId: string, projectId: string, names: readonly string[]): Promise<{ ok: true; added: number; removed: number } | { ok: false; code: "not-found" | "locked" }> {
+  const wanted = new Set(names.map((name) => name.trim()).filter(Boolean));
+  return db().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Person" WHERE "id" = ${personId} FOR NO KEY UPDATE`;
+    const project = await tx.project.findFirst({ where: { id: projectId, ownerId: personId, ...NOT_ARCHIVED }, select: { status: true, approvedMinutes: true } });
+    if (!project) return { ok: false, code: "not-found" };
+    if (isLocked(project.status)) return { ok: false, code: "locked" };
+    const current = await tx.hackatimeProject.findMany({ where: { personId, projectId }, select: { id: true, name: true } });
+    const drop = current.filter((row) => !wanted.has(row.name));
+    const add = [...wanted].filter((name) => !current.some((row) => row.name === name));
+    if (drop.length > 0 && project.approvedMinutes > 0) return { ok: false, code: "locked" };
+    // Adding first: it is the step that can refuse, and it writes nothing when it does.
+    if (add.length > 0) {
+      const mapped = await mapProjectNamesInTransaction(tx, personId, add, projectId);
+      if (!mapped.ok) return mapped;
+    }
+    for (const row of drop) {
+      await tx.hackatimeProject.update({ where: { id: row.id }, data: { projectId: null } });
+      await recordAudit(tx, {
+        actorId: personId,
+        action: "hackatime.unmap-project",
+        targetType: "hackatime-project",
+        targetId: row.id,
+        reason: "Removed a Hackatime project from a LOADOUT project",
+        before: { projectId },
+        after: { projectId: null },
+      });
+    }
+    return { ok: true, added: add.length, removed: drop.length };
+  });
+}
+
+export type ProjectCodingTime = {
+  /** New projects can be added: the link is on and was consented to. */
+  connected: boolean;
+  /** The figures did not come from a live Hackatime connection. */
+  sample: boolean;
+  totalHours: number;
+  projects: { name: string; hours: number; here: boolean; elsewhere: string | null }[];
+};
+
+const tenths = (seconds: number) => Math.round(seconds / 360) / 10;
+
+export async function projectCodingTime(personId: string, projectId: string): Promise<ProjectCodingTime> {
+  const [link, rows] = await Promise.all([
+    db().hackatimeLink.findUnique({ where: { personId }, select: { hackatimeUserId: true, consentedAt: true, consentVersion: true } }),
+    db().hackatimeProject.findMany({ where: { personId }, orderBy: [{ totalSeconds: "desc" }, { name: "asc" }], select: { name: true, totalSeconds: true, projectId: true, project: { select: { title: true } } } }),
+  ]);
+  const enabled = hackatimeLinkEnabled();
+  return {
+    connected: enabled && Boolean(link?.consentedAt) && link?.consentVersion === HACKATIME_CONSENT_VERSION,
+    sample: rows.length > 0 && (!enabled || link?.hackatimeUserId.startsWith("sample") === true),
+    totalHours: tenths(rows.filter((row) => row.projectId === projectId).reduce((sum, row) => sum + row.totalSeconds, 0)),
+    projects: rows.map((row) => ({ name: row.name, hours: tenths(row.totalSeconds), here: row.projectId === projectId, elsewhere: row.projectId && row.projectId !== projectId ? (row.project?.title ?? null) : null })),
+  };
 }
 
 // Project totals and per-day seconds for the window, one account at a time.

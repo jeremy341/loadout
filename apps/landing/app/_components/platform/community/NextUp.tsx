@@ -9,7 +9,7 @@ import type { EventRow } from "@/lib/platform/community-data";
 export function NextUp({ event }: Readonly<{ event: EventRow | null }>) {
   if (!event) {
     return (
-      <section className="pf-paper pf-z-sheet cm-era-next" aria-labelledby="cm-era-next-title">
+      <section className="cm-era-next" aria-labelledby="cm-era-next-title">
         <h2 id="cm-era-next-title" className="pf-z-heading">Next up</h2>
         <p className="cm-era-next-text">No team event is planned yet.</p>
         <p className="cm-era-next-link"><Link href={`${COMMUNITY_HOME}/events`}>All events</Link></p>

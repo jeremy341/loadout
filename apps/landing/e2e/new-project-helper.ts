@@ -46,16 +46,28 @@ export async function createProjectViaWizard(
 }
 
 export type ProjectTab = "journal" | "ship" | "toolbelt" | "settings";
-const TAB_LABEL: Record<ProjectTab, string> = { journal: "Journal", ship: "Ship", toolbelt: "Toolbelt", settings: "Settings" };
+const TAB_LABEL: Record<Exclude<ProjectTab, "ship">, string> = { journal: "Journal", toolbelt: "Toolbelt", settings: "Settings" };
 
 // Opens a tab of the project page you are on by its address (?tab=), so it works before the page has loaded its script.
+// "ship" is the ship checklist beside the tabs, not a tab.
 export async function openProjectTab(page: Page, tab: ProjectTab) {
   const url = new URL(page.url());
   url.pathname = url.pathname.replace(/\/ship$/, "");
   url.searchParams.delete("created");
+  if (tab === "ship") {
+    url.searchParams.delete("tab");
+    await page.goto(`${url.pathname}${url.search}#ship`);
+    await expect(page.locator("#ship")).toBeVisible({ timeout: 30000 });
+    return;
+  }
   if (tab === "journal") url.searchParams.delete("tab");
   else url.searchParams.set("tab", tab);
   await page.goto(url.pathname + url.search);
+  if (tab === "settings") {
+    // Edit is a page of its own, not a tab in the row.
+    await expect(page.getByTestId("project-edit")).toBeVisible({ timeout: 30000 });
+    return;
+  }
   await expect(page.getByRole("tab", { name: TAB_LABEL[tab], exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 30000 });
 }
 
@@ -82,6 +94,8 @@ export async function saveProjectSettings(page: Page, fields: Parameters<typeof 
 // Writes one journal entry on the full page writer (/dashboard/projects/[id]/journal/new) and ends back on the project page.
 // hours may be a decimal in quarter hours, such as 2.5. Starts on the project page, where the New journal entry link lives.
 export async function addJournalEntryViaPage(page: Page, entry: { title: string; body: string; hours: number }) {
+  // Settings are saved on the Edit page; the writer's link is on the project page.
+  if (new URL(page.url()).searchParams.get("tab") === "settings") await openProjectTab(page, "journal");
   await page.getByRole("link", { name: "New journal entry" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
   const whole = Math.floor(entry.hours);
@@ -112,5 +126,5 @@ export async function submitFromShipPage(page: Page) {
   await page.getByLabel(SHIP_ATTESTATION).check();
   await review.click();
   await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+\?tab=ship$/, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+#ship$/, { timeout: 15000 });
 }

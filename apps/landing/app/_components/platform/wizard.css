@@ -18,15 +18,15 @@
 .pf .pf-wiz-callout-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); margin-top: var(--pf-space-2); }
 /* One question in one column, in the middle of the room. Auto margins centre it and still let a tall step scroll from its top. */
 .pf .pf-wiz-body { display: flex; flex: none; flex-direction: column; gap: var(--pf-space-4); width: 100%; max-width: 640px; min-width: 0; margin: auto; padding: 0; }
-.pf .pf-wiz-h1.pf-z-title { width: auto; margin: 0; text-align: left; text-wrap: balance; font-size: min(clamp(calc(38px * var(--reading-scale, 1)), 7vw, calc(64px * var(--reading-scale, 1))), max(40px, 12vw)); line-height: 1.05; }
-.pf .pf-wiz-sub { max-width: 52ch; margin: 0; font-size: var(--pf-text-body); line-height: 1.6; color: var(--pf-mut); }
+.pf .pf-wiz-h1.pf-z-title { width: auto; margin: 0; text-align: center; text-wrap: balance; font-size: min(clamp(calc(38px * var(--reading-scale, 1)), 7vw, calc(64px * var(--reading-scale, 1))), max(40px, 12vw)); line-height: 1.05; }
+.pf .pf-wiz-sub { max-width: 52ch; margin: 0 auto; font-size: var(--pf-text-body); line-height: 1.6; color: var(--pf-mut); text-align: center; text-wrap: balance; }
 .pf .pf-wiz-pane { display: flex; flex-direction: column; gap: var(--pf-space-4); min-width: 0; }
 .pf .pf-wiz-pane > :last-child { margin-bottom: 0; }
 .pf .pf-wiz .pf-hint { font-size: var(--pf-text-body); }
 .pf .pf-wiz-server-note:focus-visible { outline-offset: var(--pf-space-1); }
 .pf .pf-wiz-server { margin: var(--pf-space-4) 0 0; }
 .pf .pf-wiz-body[data-step="track"] .pf-wiz-pane { gap: var(--pf-space-3); }
-.pf .pf-wiz-pane > .pf-hint { margin: 0; }
+.pf .pf-wiz-pane > .pf-hint { margin: 0; text-align: center; }
 .pf .pf-wiz-server-note:empty { display: none; }
 
 .pf .pf-wiz-footer { flex: none; padding: var(--pf-space-4) var(--pf-space-4) calc(var(--pf-space-4) + env(safe-area-inset-bottom, 0px)); }

@@ -19,12 +19,12 @@
 .pf .pf-wiz-links .ui-input[aria-invalid="true"] { border-color: var(--pf-err); }
 .pf .pf-wiz-hours-panel { margin-top: var(--pf-space-2); min-width: 0; }
 
-.pf .pf-wiz-review { gap: var(--pf-space-5); align-items: flex-start; }
-/* The card, then both addresses in one box: label over value, so a long one and an empty one read the same way. */
-.pf .pf-wiz-addresses { box-sizing: border-box; width: min(340px, 100%); gap: var(--pf-space-3); padding: var(--pf-space-4) var(--pf-space-5); }
+.pf .pf-wiz-review { gap: var(--pf-space-5); align-items: center; text-align: center; }
+/* The card, then both addresses side by side on one sheet as wide as the card: label over value, so a long one and an empty one read the same way. */
+.pf .pf-wiz-addresses { box-sizing: border-box; width: min(400px, 100%); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-3); padding: var(--pf-space-4) var(--pf-space-5); }
 .pf .pf-wiz-review .pf-wiz-addresses > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .pf .pf-wiz-addresses .pf-wiz-val { overflow-wrap: anywhere; }
-.pf .pf-wiz-review .pf-wiz-final { width: min(340px, 100%); margin: 0; transform: none; }
+.pf .pf-wiz-review .pf-wiz-final { width: min(400px, 100%); align-self: center; margin: 0; transform: none; text-align: left; }
 .pf .pf-wiz-final .pf-wiz-preview { background: transparent; box-shadow: none; }
 .pf .pf-wiz-final .pf-card-text { overflow-wrap: anywhere; }
 .pf .pf-wiz .pf-wiz-body:is([data-step="links"], [data-step="check"]) .pf-paper.pf-paper:hover::before { animation: none; }
@@ -57,6 +57,7 @@
 .pf .pf-wiz-hk-mapping { grid-column: 2 / -1; min-width: 0; color: var(--pf-mut); font-size: var(--pf-text-14); overflow-wrap: anywhere; }
 
 @media (max-width: 639px) {
+  .pf .pf-wiz-addresses { grid-template-columns: minmax(0, 1fr); }
   .pf .pf-wiz-links { grid-template-columns: minmax(0, 1fr); }
   .pf .pf-wiz-build-check, .pf .pf-wiz-hk { padding: var(--pf-space-4); }
   .pf .pf-wiz-checks > li { padding-inline: var(--pf-space-2); }

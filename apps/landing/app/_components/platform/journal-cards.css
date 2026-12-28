@@ -6,7 +6,7 @@
 /* A row that fits has nowhere to go. The space stays, so nothing jumps once the row is measured. */
 .pf .pf-jc-arrows:not(:has(button:enabled)) { visibility: hidden; }
 .pf .pf-jc-arrow { display: grid; place-items: center; width: var(--pf-control); height: var(--pf-control); padding: 0; border: var(--pf-bw-1) solid var(--pf-fg); border-radius: var(--pf-radius-0); background: var(--pf-paper); color: var(--pf-fg); cursor: pointer; }
-.pf .pf-jc-arrow svg { fill: currentColor; }
+.pf .pf-jc-arrow svg { width: 16px; height: 16px; fill: currentColor; }
 .pf .pf-jc-arrow:hover:enabled { background: var(--pf-field); }
 .pf .pf-jc-arrow:disabled { border-style: dashed; border-color: var(--pf-field-bd); background: transparent; color: var(--pf-mut); cursor: not-allowed; }
 

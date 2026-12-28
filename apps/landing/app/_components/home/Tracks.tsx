@@ -24,8 +24,7 @@ export function Tracks() {
           </li>
         ))}
       </ul>
-      <p className="znote">{ANY_SHAPE_NOTE}</p>
-      <p className="znote">One track per project. All of its approved hours level up that track.</p>
+      <p className="znote">{ANY_SHAPE_NOTE} One track per project. All of its approved hours level up that track.</p>
     </section>
   );
 }

@@ -61,7 +61,7 @@ html[data-hide-markings="true"] .pf .pf-sg-hatch { background: none; }
    track's colour down the left edge. The card keeps its one set of elements; the wrappers step aside (display: contents) so their
    parts can sit in the row. ---- */
 @media (max-width: 639px) {
-  .pf .pf-sg-head .pf-lead, .pf .pf-sg-hatch, .pf .pf-sg-new { display: none; }
+  .pf .pf-sg-head .pf-lead, .pf .pf-sg-hatch, .pf .pf-sg-grid > li.pf-sg-new { display: none; }
   /* "+ New": the rest of the name stays for screen readers. */
   .pf .pf-sg-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .pf .pf-sg-line { justify-content: space-between; }

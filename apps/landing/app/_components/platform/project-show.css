@@ -1,8 +1,7 @@
 /* The owner project page (.ulpi/design/platform-plates.md): the header with its actions, the cover beside the hours and the loadout,
    then the journal as cards. Only the cover is a sheet of paper; the hours are a plate and an entry is a plate that opens. */
 .pf .pf-show { gap: var(--pf-space-5); }
-.pf .pf-show-back { display: inline-flex; align-items: center; align-self: start; justify-self: start; min-height: var(--pf-control); margin-block: calc(-1 * var(--pf-space-3)); color: var(--pf-link); font-size: var(--pf-text-14); text-decoration: none; }
-.pf .pf-show-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pf .pf-show > .pf-crumbs { margin-bottom: calc(-1 * var(--pf-space-3)); }
 .pf .pf-column > .pf-head { min-width: 0; margin: 0; }
 .pf .pf-show-head .ui-page-header-action { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .pf .pf-show-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); scroll-margin-top: var(--pf-space-8); }
@@ -54,10 +53,12 @@ html:not([data-display-theme="light"]) .pf .pf-lo .pf-px { filter: hue-rotate(17
 /* ---- Tabs: the journal is the page, so its tab row only shows for Toolbelt, Settings and Hardware, or to the keyboard ---- */
 .pf .pf-show .pf-op-tabs:has([role="tab"][id$="-journal"][aria-selected="true"]) .pf-op-tabs-head:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---- Edit: its own page. Each part is a name, its controls and a rule, with no paper ---- */
-.pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 960px; }
+/* ---- Edit: its own page across the page well. Each part is a name, its controls and a rule, with no paper, in the two columns of
+   Settings. Every control ends on the page's right edge ---- */
+.pf .pf-edit-page { display: grid; grid-template-columns: minmax(0, 1fr); }
 .pf .pf-edit-page.pf-column { gap: 0; }
-.pf .pf-edit-page > .pf-head { padding-block: var(--pf-space-4) var(--pf-space-6); }
+.pf .pf-edit-page > .pf-crumbs { margin-bottom: var(--pf-space-3); }
+.pf .pf-edit-page > .pf-head { padding-bottom: var(--pf-space-5); }
 .pf .pf-edit-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); padding-block: var(--pf-space-6); border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-edit-part h2 { margin: 0 0 var(--pf-space-2); color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
 .pf .pf-edit-part[data-tone="error"] h2 { color: var(--pf-err); }
@@ -66,7 +67,7 @@ html:not([data-display-theme="light"]) .pf .pf-lo .pf-px { filter: hue-rotate(17
 .pf .pf-edit-body .pf-op-cover { max-width: 360px; }
 .pf .pf-edit-body .pf-cover-frame { display: none; }
 @media (min-width: 900px) {
-  .pf .pf-edit-part { grid-template-columns: 220px minmax(0, 1fr); gap: var(--pf-space-8); }
+  .pf .pf-edit-part { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--pf-space-6); }
 }
 html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-edit-part { grid-template-columns: minmax(0, 1fr); }
 
@@ -90,12 +91,20 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-edit-part 
 .pf .pf-ct-row input:focus-visible { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 2px; }
 .pf .pf-ct-name { overflow-wrap: anywhere; font-family: var(--pf-font-display); color: var(--pf-mut); }
 .pf .pf-ct-row:hover .pf-ct-name, .pf .pf-ct-row:has(input:checked) .pf-ct-name { color: var(--pf-fg); }
-.pf .pf-ct-name small { display: block; color: var(--pf-mut); font-size: var(--pf-text-12); }
+.pf .pf-ct-name small { display: block; color: var(--pf-mut); font-family: var(--pf-font-ui); font-size: var(--pf-text-12); }
 .pf .pf-ct-hours { color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .pf-ct-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3); }
 .pf .pf-ct-picker p { margin: 0; }
-/* One width for every control on Edit; the ghost buttons line up with the text above them. */
-.pf .pf-edit-body { max-width: 680px; }
+/* One width for every control on Edit; the ghost buttons line up with the edges of the text around them. */
+.pf .pf-edit-body :is(.pf-op-form, .pf-op-invite) { max-width: none; }
+.pf .pf-edit-body .pf-cover-up { margin: 0; }
+.pf .pf-edit-body .pf-op-rows li:nth-child(n) { padding-inline: 0; background: transparent; }
+.pf .pf-edit-body .pf-op-rows li + li:nth-child(n) { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-edit-body .pf-op-rows .ui-btn[data-variant="ghost"] { padding-inline-end: 0; }
+.pf .pf-edit-body .pf-op-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); }
+.pf .pf-edit-body .pf-op-section > h2 { margin: 0; padding: 0; }
+/* Out of the flow while it is empty, so it leaves no gap; it stays a live region. */
+.pf .pf-edit-body .pf-op-section > .pf-op-saved:empty { position: absolute; }
 .pf .pf-form-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); margin-top: var(--pf-space-4); }
 .pf .pf-form-group h3 { margin: 0; padding-bottom: var(--pf-space-2); border-bottom: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-mut); font: 700 var(--pf-text-14)/1.3 var(--pf-font-display); }
 .pf .pf-edit-body .pf-cover-actions .ui-btn[data-variant="ghost"] { padding-inline-start: 0; }

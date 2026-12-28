@@ -9,6 +9,7 @@ import type { MediaPhoto } from "@/lib/platform/media-data";
 import { normalizeStatus } from "@/lib/platform/profile";
 import { projectTabHref, type ProjectTabKey } from "@/lib/platform/project-tabs";
 import { projectStatusLabel } from "@/lib/platform/projects";
+import { BackLink } from "./BackLink";
 import { ProjectCover } from "./ProjectCover";
 import { ProjectJournal } from "./ProjectJournal";
 import { ProjectLoadout } from "./ProjectLoadout";
@@ -64,7 +65,7 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
 
   return (
     <div className="pf-column pf-wb pf-show" data-track={track}>
-      <Link className="pf-show-back" href="/dashboard/projects">← Projects</Link>
+      <BackLink href="/dashboard/projects">Back to Projects</BackLink>
       <PageHeader
         className="pf-show-head"
         title={project.title}

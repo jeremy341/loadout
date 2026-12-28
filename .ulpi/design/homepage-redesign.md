@@ -27,7 +27,7 @@ A 13 to 18 year old who has never heard of LOADOUT, usually arriving from a Slac
 | # | Anchor | Section | Words (target) |
 | --- | --- | --- | --- |
 | 1 | `#top` | Hero: eyebrow, h1 "Build your own loadout.", accent line "Ship projects, earn the gear.", the fixed support line, RSVP and Read the docs, one status line. Prize photos as a fanned sticker stack on the right (one column on phones). | 45 |
-| 2 | `#tracks` | Pick your track: four paper tiles (sprite, name, what the work is and the kinds of thing it takes, as tags), then two lines under them: apps, games and websites count when you built the hard part, and one track per project. | 50 |
+| 2 | `#tracks` | Pick your track: four paper tiles (sprite, name, what the work is and the kinds of thing it takes, as tags), then one note under them: apps, games and websites count when you built the hard part, and one track per project. | 50 |
 | 3 | `#process` | How it works: the owner's flow chart, cut on 20 Dec 2026 to three steps (Pick, Ship, Spend), two outcomes (Ore, Track XP), the 49 h → 490 Ore example and a dashed line back to the start. Journalling, review rules and the profile stay in the Docs. | 100 |
 | 4 | `#loop` | Your track levels up: six milestone cards and the "Up to 30% off" bar, with a link to the Pricing doc. | 70 |
 | 5 | `#shop` | Prizes: the existing belt, each card also showing the approximate hours (Ore ÷ 10). | 25 |

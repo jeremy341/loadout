@@ -28,7 +28,7 @@
   .pf .pf-ledger-totals > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
 }
 @container pf-ledger-balance (min-width: 60em) {
-  .pf .pf-ledger-tally { grid-template-columns: auto minmax(0, 1fr); }
+  .pf .pf-ledger-tally { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .pf .pf-ledger-totals > div:first-child { padding-inline-start: var(--pf-space-5); border-inline-start: var(--pf-bw-1) solid var(--pf-rule); }
 }
 
@@ -57,7 +57,8 @@ html[data-hide-markings="true"] .pf .pf-ledger-month::after { background: none; 
 .pf .pf-ledger-reason { overflow-wrap: anywhere; }
 .pf .pf-ledger-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-4); color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
 .pf .pf-ledger-meta time { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
-.pf .pf-ledger-meta a { display: inline-flex; align-items: center; min-width: 0; min-height: var(--pf-control); color: var(--pf-link); overflow-wrap: anywhere; }
+/* The target is taller than its line; the margin keeps a row with a link as close as one without. */
+.pf .pf-ledger-meta a { display: inline-flex; align-items: center; min-width: 0; min-height: var(--pf-control); margin-block: calc((1.6em - var(--pf-control)) / 2); color: var(--pf-link); overflow-wrap: anywhere; }
 .pf .pf-ledger-status[data-status="pending"] { color: var(--pf-warn); font-weight: 600; }
 .pf .pf-ledger-sum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--pf-space-3); }
 .pf .pf-ledger-direction { color: var(--pf-mut); font-size: var(--pf-text-14); }
@@ -89,13 +90,15 @@ html[data-hide-markings="true"] .pf .pf-ledger-month::after { background: none; 
 .pf .pf-ledger-pager-pos { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); text-align: center; }
 
 /* ---- Phones ---- */
+@media (max-width: 560px) {
+  .pf .pf-ledger-balance { padding: var(--pf-space-4); }
+}
 @media (max-width: 700px) {
   .pf .pf-ledger-filter, .pf .pf-ledger-filter .ui-paper-select { width: 100%; }
   .pf .pf-ledger-filter .ui-paper-select-box { flex: 1 1 11em; }
   .pf .pf-ledger-filter .ui-paper-select .ui-paper-select-input { width: 100%; min-width: 0; }
 }
 @media (max-width: 360px) {
-  .pf .pf-ledger-balance { padding: var(--pf-space-4); }
   .pf .pf-ledger-pager .ui-btn, .pf .pf-ledger-pager-off { min-width: 88px; }
   /* Too narrow for a stamp column: the text takes the whole width under the stamp. */
   .pf .pf-ledger-row > .pf-ledger-stamp { grid-row: auto; }

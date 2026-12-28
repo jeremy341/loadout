@@ -60,11 +60,11 @@ export function PlatformAccountMenu({ handle = null, avatar = null, onNavigate }
         {avatar && broken !== avatar ? (
           // The picture is a Slack address already checked against the allowed hosts (lib/platform/avatar.ts).
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="pf-account-avatar" src={avatar} alt="" width={36} height={36} decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(avatar)} />
+          <img className="pf-account-avatar" src={avatar} alt="" width={32} height={32} decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(avatar)} />
         ) : (
-          <svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
-            <rect x="5" y="2" width="6" height="6" />
-            <rect x="3" y="9" width="10" height="5" />
+          <svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
+            <rect x="5" y="3" width="6" height="6" />
+            <rect x="3" y="10" width="10" height="6" />
           </svg>
         )}
         <span className="pf-account-name">{handle ?? "Account"}</span>

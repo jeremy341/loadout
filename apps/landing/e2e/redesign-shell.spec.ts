@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { SHOTS } from "./shots";
 
@@ -72,6 +72,40 @@ test("at 1440 the rail holds three groups of links, and Account, the bell, Ore a
   await expect(page.locator(".ui-page-header-row").first()).toHaveCSS("padding-right", "0px");
   await page.screenshot({ path: join(SHOTS, "shell-fu-1440-dark.png") });
 });
+
+for (const size of ["100", "150", "200"]) {
+  test(`the foot of the rail is one row: the account with Ore under the handle, the bell and the theme on one line, reading size ${size}`, async ({ page }) => {
+    await setup(page, 1280, 800);
+    await page.addInitScript((value) => localStorage.setItem("loadout-reading-size", value), size);
+    await openProjects(page);
+    await page.evaluate(() => document.fonts.ready);
+    const foot = page.locator(".pf-side-foot");
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    const [account, ore, bell, theme] = await Promise.all([
+      box(foot.getByRole("button", { name: "Account" })),
+      box(foot.locator("a.pf-ore")),
+      box(foot.getByRole("link", { name: /^Notifications/ })),
+      box(foot.getByRole("switch", { name: "Light mode" })),
+    ]);
+    const middle = (item: typeof bell) => item.y + item.height / 2;
+    for (const item of [bell, theme]) {
+      expect(item.width).toBe(44);
+      expect(item.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(middle(item) - middle(account))).toBeLessThanOrEqual(1);
+    }
+    expect(account.width).toBeGreaterThanOrEqual(44);
+    expect(ore.width).toBeGreaterThanOrEqual(44);
+    expect(ore.height).toBeGreaterThanOrEqual(44);
+    expect(ore.y).toBeGreaterThanOrEqual(middle(account) - 1);
+    expect(ore.y + ore.height).toBeLessThanOrEqual(800);
+    expect(ore.x + ore.width).toBeLessThanOrEqual(bell.x + 0.5);
+    expect(await foot.locator(".pf-ore-value").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    // The plate has the same edges as the links.
+    const link = await box(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects" }));
+    expect(Math.abs(account.x - link.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(theme.x + theme.width - link.x - link.width)).toBeLessThanOrEqual(1);
+  });
+}
 
 for (const [width, height] of [[1440, 900], [1280, 640]] as const) {
   test(`the account menu opens beside the rail inside the window at ${width}x${height} and Escape returns focus to its button`, async ({ page }) => {

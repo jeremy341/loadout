@@ -113,7 +113,6 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
 .pf .pf-side-scroll { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 0 var(--pf-space-2) var(--pf-space-2); overflow-y: auto; overscroll-behavior: contain; }
 .pf .pf-side-scroll > * { flex: none; }
 .pf .pf-side-foot { position: relative; flex: none; padding: var(--pf-space-2); border-top: 1px solid var(--pf-rule); }
-.pf .pf-side-row { display: flex; align-items: center; gap: var(--pf-space-1); }
 .pf .pf-side-theme { width: 100%; justify-content: flex-start; text-align: start; }
 @media not all and (min-width: 900px) {
   /* The bottom bar has these already. */
@@ -130,31 +129,52 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
   .pf :is(.pf-strip, .pf-tabbar, .pf-scrim, .pf-side-close, .pf-side-you) { display: none; }
   .pf .pf-side { position: sticky; top: 0; z-index: 10; inset-inline: auto; bottom: auto; grid-column: 1; grid-row: 1; height: 100dvh; max-height: none; border-top: 0; border-right: 1px solid var(--pf-rule); transform: none; visibility: visible; }
   .pf .pf-has-side > .pf-main { grid-column: 2; grid-row: 1; }
-  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-6); }
+  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-7); }
   .pf .lg-text { font-size: 36px; }
   .pf .pf-side-scroll { flex: 1 1 0; padding-bottom: 0; }
 
-  /* The foot: who you are and what is new, then Ore and the theme. */
-  .pf .pf-side-row + .pf-side-row { margin-top: var(--pf-space-1); }
-  .pf .pf-side .pf-account { position: static; flex: 1 1 0; min-width: 0; }
-  .pf .pf-side .pf-account-button { justify-content: flex-start; gap: var(--pf-space-2); width: 100%; min-width: 0; padding: 0 var(--pf-space-1); border-color: transparent; border-width: 1px; background: transparent; }
-  .pf .pf-side .pf-account-button[data-current="true"] { border-color: var(--pf-fg); background: var(--pf-fg); }
-  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 var(--pf-text-14)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
-  .pf .pf-side .pf-ore { flex: 1 1 auto; min-width: 0; gap: var(--pf-space-2); padding: 0 var(--pf-space-3); }
-  .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; }
-  .pf .pf-side .pf-ore-value { overflow: hidden; font-size: var(--pf-text-16); line-height: 1.2; text-overflow: ellipsis; }
-  .pf .pf-side .pf-side-theme { flex: none; width: auto; }
-  .pf .pf-side-theme .pf-theme-label { display: none; }
+  /* The foot is one plate on the links' edges: picture, handle over Ore, then the bell and the theme on the same centre line. The
+     account button is the whole left cell and Ore is its own link over the lower half of the text, so each keeps a 44px target. */
+  .pf .pf-side-foot {
+    --pf-foot-line: calc(var(--pf-text-14) * 1.4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+    grid-template-rows: repeat(2, minmax(calc(var(--pf-foot-line) + var(--pf-space-3)), auto));
+    margin-inline: var(--pf-space-2);
+    padding: var(--pf-space-2) 0 var(--pf-space-3);
+  }
+  .pf .pf-side .pf-account { position: static; grid-area: 1 / 1 / span 2 / auto; min-width: 0; }
+  .pf .pf-side .pf-account-button { justify-content: flex-start; gap: var(--pf-space-2); width: 100%; height: 100%; min-width: 0; padding: 0 0 0 var(--pf-space-3); border: 0; background: transparent; }
+  .pf .pf-side .pf-account-button[data-current="true"] { border: 0; background: var(--pf-fg); }
+  .pf .pf-side .pf-account-button:not([data-current="true"]):hover { background: var(--pf-ln); color: var(--pf-fg); }
+  .pf .pf-account-name { align-self: flex-start; min-width: 0; margin-top: var(--pf-space-3); overflow: hidden; font: 500 var(--pf-text-14)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
+  /* The start margin is the account button's padding, picture and gap, so the gem stands under the handle. The target runs on into the
+     foot's own padding (the negative margin), which leaves the row's height alone. */
+  .pf .pf-side .pf-ore { grid-area: 2 / 1; align-items: flex-start; align-self: stretch; justify-self: start; gap: 6px; min-width: 44px; max-width: calc(100% - 52px); min-height: 44px; margin: 0 0 calc(-1 * var(--pf-space-3)) 52px; padding: 0; }
+  .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; margin-top: calc((var(--pf-foot-line) - 16px) / 2); }
+  .pf .pf-side .pf-ore-value { overflow: hidden; font-size: var(--pf-text-14); line-height: 1.4; text-overflow: ellipsis; }
+  .pf .pf-side .pf-account:has(> .pf-account-button[data-current="true"]) + .pf-ore .pf-ore-value { color: var(--pf-paper); }
+  .pf .pf-side a.pf-ore:hover .pf-ore-value { text-decoration: underline; text-underline-offset: 3px; }
+  .pf .pf-side :is(.pf-bell, .pf-bell[aria-current="page"], .pf-side-theme) { grid-row: 1 / span 2; align-self: center; justify-content: center; width: 44px; padding: 0; border: 0; }
+  .pf .pf-side :is(.pf-bell:not([aria-current="page"]), .pf-side-theme):hover { background: var(--pf-ln); color: var(--pf-fg); }
+  /* One picture for the theme here, the one that is on. The sheet keeps both, with the words. */
+  .pf .pf-side .pf-side-theme :is(.pf-theme-label, .mo) { display: none; }
+  .pf .pf-side .pf-side-theme[aria-checked="false"] .mo { display: inline-block; }
+  .pf .pf-side .pf-side-theme[aria-checked="false"] .su { display: none; }
   /* The account menu opens beside the rail, so it never leaves half a link showing above it, and never past the top of the window. */
-  .pf .pf-side .pf-account-menu { inset: auto auto var(--pf-space-2) calc(100% + var(--pf-space-2)); width: max-content; min-width: 220px; max-width: min(360px, 60vw); max-height: calc(100dvh - var(--pf-space-4)); overflow-y: auto; background: var(--pf-paper); }
+  .pf .pf-side .pf-account-menu { inset: auto auto var(--pf-space-2) calc(100% + 2 * var(--pf-space-2) + 1px); width: max-content; min-width: 220px; max-width: min(360px, 60vw); max-height: calc(100dvh - var(--pf-space-4)); overflow-y: auto; background: var(--pf-paper); }
   .pf .pf-side .pf-account-menu .pf-signout button { font-family: var(--pf-font-display); }
 }
 /* Short windows: the labels give up their air so the depth box still fits. */
 @media (min-width: 900px) and (max-height: 760px) {
   .pf .pf-side .pf-tabs-label { padding-block: var(--pf-space-1) 0; }
 }
-.pf .pf-account-avatar { display: block; flex: none; width: 36px; height: 36px; object-fit: cover; }
-.pf .pf-account-button svg { flex: none; width: 24px; height: 24px; }
+.pf .pf-account-avatar { display: block; flex: none; width: 32px; height: 32px; object-fit: cover; }
+.pf .pf-account-button svg { flex: none; width: 32px; height: 32px; background: var(--pf-paper-sunk); color: var(--pf-fg); }
+/* The bell's dots are 2px in the rail and 3px beside the larger gem in the phone bar. The count sits at its upper right. */
+.pf .pf-bell svg { flex: none; width: 14px; height: 16px; }
+.pf .pf-strip .pf-bell svg { width: 21px; height: 24px; }
+.pf .pf-side .pf-bell .pf-unread { top: 2px; right: auto; left: calc(50% + 3px); min-width: 18px; font-size: min(var(--pf-text-12), 16px); }
 
 @media (forced-colors: active) {
   .pf :is(.pf-side, .pf-strip, .pf-tabbar) { border-color: CanvasText; }

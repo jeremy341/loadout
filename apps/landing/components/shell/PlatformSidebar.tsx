@@ -34,7 +34,7 @@ function OreLink({ ore, title }: Readonly<{ ore: number; title: string }>) {
 }
 
 // The participant navigation. From 900px up it is a flush rail that is always there: the wordmark, the grouped links, the depth box and a
-// foot with the account menu, notifications, Ore and the theme switch. Below 900px there is a slim top bar (wordmark, Ore, bell) and a
+// foot in one row: the account menu with Ore under the handle, then notifications and the theme switch. Below 900px there is a slim top bar (wordmark, Ore, bell) and a
 // bottom bar of five; its More button opens the same element as a sheet with the links the bar does not have, the account links and the
 // theme switch. While the sheet is open everything behind it is inert, Tab stays inside, Escape or the Close button or a press on the
 // scrim closes it, and focus goes back to More.
@@ -126,14 +126,10 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
           <PlatformAccountLinks links={accountLinks} onNavigate={() => close(false)} />
         </div>
         <div className="pf-side-foot">
-          <div className="pf-side-row">
-            <PlatformAccountMenu handle={handle} avatar={avatar} />
-            <PlatformBell unread={unread} />
-          </div>
-          <div className="pf-side-row">
-            <OreLink ore={ore} title={oreTitle} />
-            <PlatformThemeToggle className="pf-side-theme" showLabel />
-          </div>
+          <PlatformAccountMenu handle={handle} avatar={avatar} />
+          <OreLink ore={ore} title={oreTitle} />
+          <PlatformBell unread={unread} />
+          <PlatformThemeToggle className="pf-side-theme" showLabel />
         </div>
       </aside>
       <PlatformTabBar current={current} open={open} sheetId={id} moreRef={more} onMore={() => setOpen(true)} />

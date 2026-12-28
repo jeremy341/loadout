@@ -22,13 +22,14 @@
   .pf .pf-side-scroll > .pf-corebox-slot { flex: 1 1 0; min-height: 0; }
 }
 
-/* Part of the rail, not a box in it: the same fill, with one dashed rule above. The sides put its text on the links' line. */
-.pf .pf-corebox { display: block; flex: none; min-height: var(--pf-control); margin-block: 5px; padding: var(--pf-space-2) var(--pf-space-3) var(--pf-space-1); border-top: var(--pf-bw-1) dashed var(--pf-rule); color: var(--pf-fg); text-decoration: none; }
+/* Part of the rail, not a box in it: the same fill, with one rule above on the links' edges, like the foot under it. The sides put its
+   text on the links' line, and it fills on hover as they do. */
+.pf .pf-corebox { display: block; flex: none; min-height: var(--pf-control); margin-block: 5px; padding: var(--pf-space-2) var(--pf-space-3) var(--pf-space-1); border-top: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); text-decoration: none; }
 .pf .pf-corebox-body { display: flex; flex-direction: column; gap: var(--pf-space-1); font: 400 var(--pf-text-14)/1.35 var(--pf-font-ui); }
 .pf .pf-corebox-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--pf-space-2); }
 /* Like page titles, the heading and figure are capped by width (cqi is of the slot), so they keep to one line at 200%. */
 .pf .pf-corebox-label { color: var(--pf-paper-title); font: 700 min(var(--pf-text-16), 11cqi)/1.2 var(--pf-font-display); }
-.pf .pf-corebox:hover .pf-corebox-label { text-decoration: underline; text-underline-offset: 3px; }
+.pf .pf-corebox:hover { background: var(--pf-ln); }
 .pf .pf-corebox-figure { font: 400 min(var(--pf-text-28), 20cqi)/0.9 var(--pf-font-wordmark); white-space: nowrap; }
 
 /* The core: a lit top edge and a shaded underside make each layer a round of drilled rock, not a progress bar. The gaps are the

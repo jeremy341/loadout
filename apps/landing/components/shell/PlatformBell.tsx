@@ -36,12 +36,13 @@ export function PlatformBell({ unread }: Readonly<{ unread: number }>) {
       aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
       aria-current={pathname === NOTIFICATIONS_HREF ? "page" : undefined}
     >
-      <svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
-        <rect x="7" y="1" width="2" height="2" />
-        <rect x="5" y="3" width="6" height="2" />
-        <rect x="4" y="5" width="8" height="5" />
-        <rect x="3" y="10" width="10" height="2" />
-        <rect x="7" y="13" width="2" height="2" />
+      {/* Seven dots across, like the pixel moon and sun of the theme switch. */}
+      <svg viewBox="0 0 7 8" width="14" height="16" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
+        <rect x="3" y="0" width="1" height="1" />
+        <rect x="2" y="1" width="3" height="1" />
+        <rect x="1" y="2" width="5" height="3" />
+        <rect x="0" y="5" width="7" height="1" />
+        <rect x="3" y="7" width="1" height="1" />
       </svg>
       {unread > 0 ? <span className="pf-unread" aria-hidden="true">{unread > 99 ? "99+" : unread}</span> : null}
     </Link>

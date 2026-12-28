@@ -16,7 +16,6 @@
 .pf .cm-show-cols { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-6) var(--pf-space-5); }
 .pf .cm-show-cols > section { min-width: 0; }
 .pf .cm-show-cols h3.pf-z-heading { margin: 0 0 var(--pf-space-3); }
-.pf .cm-show-cols .cm-next-line { margin: 0 0 var(--pf-space-3); }
 @media (min-width: 1100px) {
   .pf .cm-show-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf .cm-show-cols .cm-session { grid-template-columns: minmax(0, 1fr) auto; gap: var(--pf-space-2) var(--pf-space-4); }

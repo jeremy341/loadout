@@ -35,7 +35,7 @@ export function LevelStrip({ track, hours, xp }: Readonly<{ track: string; hours
   });
 
   return (
-    <section className="pf-lvstrip" aria-labelledby="strip-heading">
+    <section className="pf-lvstrip pf-paper" aria-labelledby="strip-heading">
       <h2 id="strip-heading" className="pf-sr">
         Level and discount
       </h2>

@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { createProjectViaWizard, openProjectTab, type WizardTrack } from "./new-project-helper";
 import { removeOwnedTestProjects } from "./test-data";
 
-// The own projects page, laid out after Stasis: header, stage and track rows as plain links, a grid with the dashed New project
-// tile first, cards that are one link each. Local development opens as the builder test account. Every project made here is
+// The own projects page: a header with the one filled button, a section line, then a grid of cards that are one link each, ending in
+// the dashed New project slot. Under 640px the same cards are plate rows. Local development opens as the builder test account. Every project made here is
 // made through the wizard and deleted through the project page, so no rows are left behind.
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const createdTestProjects: string[] = [];
@@ -56,7 +56,10 @@ test("the dashed New project tile is the last tile and the card follows the Stas
     await expect(card).not.toContainText("Pinned");
     await expect(card).not.toContainText("Private until approved");
     await expect(page.getByText("Only approved projects are public")).toHaveCount(0);
-    // The page is the title, one line of copy and the cards: no filters or tabs and no hours strip.
+    // The page is the title, one line of copy, one button and the cards: no filters or tabs and no hours strip.
+    await expect(page.locator("#platform-main").getByRole("link", { name: "New project", exact: true })).toHaveCount(2);
+    await expect(page.locator("#platform-main .ui-btn[data-variant=primary]")).toHaveText("+ New project");
+    await expect(page.getByRole("heading", { level: 2, name: "Your projects" })).toBeVisible();
     await expect(page.getByText("Hours approved")).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Your projects by status" })).toHaveCount(0);
     await expect(card.locator(".pf-cover-mark")).toHaveText("G");
@@ -93,6 +96,33 @@ for (const [width, height] of [
     }
   });
 }
+
+test("on a phone the cards are rows with one status, and only the button beside the title starts a project", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = `Row check ${Date.now()}`;
+  await makeProject(page, name, "Systems");
+  try {
+    const card = page.locator(".pf-sg-grid").getByRole("link", { name: new RegExp(name) });
+    // One set of cards, never a second list for phones.
+    await expect(page.locator("a.pf-sg-card", { hasText: name })).toHaveCount(1);
+    await expect(card.locator(".ui-status")).toBeVisible();
+    await expect(card.locator(".pf-sg-track")).toBeVisible();
+    await expect(card.locator(".pf-sg-hours")).toBeVisible();
+    await expect(card.locator(".pf-cover-art")).toBeVisible();
+    await expect(card.locator(".pf-sg-next")).toBeHidden();
+    await expect(page.getByTestId("new-project")).toBeHidden();
+    await expect(page.locator("#platform-main").getByRole("link", { name: "New project", exact: true })).toHaveCount(1);
+    for (const width of [320, 390, 639]) {
+      await page.setViewportSize({ width, height: 844 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `overflow at ${width}px`).toBeLessThanOrEqual(0);
+      const box = await card.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+  } finally {
+    await deleteProject(page, name);
+  }
+});
 
 // A builder with no projects sees one calm empty state with one action, and no grid or tile.
 test("the empty Projects state is one EmptyState with one action", async ({ page, baseURL }) => {

@@ -68,10 +68,10 @@ export function EventsView({ events, now, sessions }: Readonly<Props>) {
             <Callout tone="info" title="Sample preview">
               <p>These session titles, builder handles, and projects are examples, not live event records.</p>
             </Callout>
+            <p className="cm-next-line">{NEXT_SESSION_LINE}</p>
             <div className="cm-show-cols">
               <section className="cm-next" aria-labelledby="show-and-tell-upcoming">
                 <h3 id="show-and-tell-upcoming" className="pf-z-heading">Upcoming</h3>
-                <p className="cm-next-line">{NEXT_SESSION_LINE}</p>
                 <ul className="cm-sessions pf-plate">
                   {sessions.upcoming.map((session) => (
                     <SessionRow key={session.id} session={session} level={4} />

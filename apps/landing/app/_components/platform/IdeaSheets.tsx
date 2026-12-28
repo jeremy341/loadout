@@ -29,16 +29,19 @@ export function IdeaByline({ handle, own, createdAt, status }: Readonly<{ handle
   );
 }
 
-function IdeaSheet({ idea, own }: Readonly<{ idea: IdeaRow; own: boolean }>) {
+// One idea as a row: the words on the left, the votes and the way to apply on the right (under the words on a phone).
+function IdeaRowItem({ idea, own }: Readonly<{ idea: IdeaRow; own: boolean }>) {
   const href = `/dashboard/ideas/${idea.id}`;
   const titleId = `idea-${idea.id}`;
   const body = excerpt(idea.body);
   return (
-    <li className="pf-id-row pf-paper">
-      <IdeaByline handle={idea.authorHandle} own={own} createdAt={idea.createdAt} status={idea.status} />
-      <h2 id={titleId} className="pf-id-title pf-z-heading"><Link href={href}>{idea.title}</Link></h2>
-      <p className="pf-id-body">{body.text}</p>
-      {body.cut ? <Link className="pf-id-more" href={href} aria-describedby={titleId}>Read all</Link> : null}
+    <li className="pf-id-row">
+      <div className="pf-id-main">
+        <h2 id={titleId} className="pf-id-title pf-z-heading"><Link href={href}>{idea.title}</Link></h2>
+        <IdeaByline handle={idea.authorHandle} own={own} createdAt={idea.createdAt} status={idea.status} />
+        <p className="pf-id-body">{body.text}</p>
+        {body.cut ? <Link className="pf-id-more" href={href} aria-describedby={titleId}>Read all</Link> : null}
+      </div>
       <div className="pf-id-foot">
         <IdeaVote ideaId={idea.id} ideaTitle={idea.title} score={idea.score} up={idea.up} down={idea.down} myVote={idea.myVote} own={own} />
         {idea.status === "open" && !own ? <IdeaApply ideaId={idea.id} applied={idea.applied} /> : null}
@@ -49,8 +52,8 @@ function IdeaSheet({ idea, own }: Readonly<{ idea: IdeaRow; own: boolean }>) {
 
 export function IdeaList({ ideas, viewerId }: Readonly<{ ideas: readonly IdeaRow[]; viewerId: string }>) {
   return (
-    <ol className="pf-id-list" aria-label="Ideas">
-      {ideas.map((idea) => <IdeaSheet key={idea.id} idea={idea} own={idea.authorId === viewerId} />)}
+    <ol className="pf-id-list pf-plate" aria-label="Ideas">
+      {ideas.map((idea) => <IdeaRowItem key={idea.id} idea={idea} own={idea.authorId === viewerId} />)}
     </ol>
   );
 }

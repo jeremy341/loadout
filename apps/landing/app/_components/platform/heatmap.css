@@ -1,13 +1,19 @@
 /* Activity heatmap: 12 weeks of cells with a 2px gap, month labels above, Mon, Wed
-   and Fri at the left, five levels, a Less to More legend and a dark tooltip on hover and focus. The grid scrolls sideways inside
+   and Fri at the left, five levels, the streak and hours beside it, a Less to More legend and a dark tooltip on hover and focus. The grid scrolls sideways inside
    its card if it ever overflows. Existing tokens only; the levels mix the accent into the panel colour so both themes work.
    Nothing animates. */
-.pf .pf-hm { --hm-cell: 18px; --hm-gap: 4px; }
-@media (min-width: 1080px) { .pf .pf-hm { --hm-cell: 22px; --hm-gap: 4px; } }
 .pf .pf-hm-panel { margin: 0; }
-.pf .pf-hm-panel .ui-panel-action { min-width: 0; max-width: 100%; }
-.pf .pf-hm-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
-.pf .pf-hm-stats strong { font: 600 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-fg); }
+/* The squares grow with the panel (12 of them, 13 gaps and the weekday column fill a narrow one), and from 700px of panel the figures
+   and the key stand beside the grid instead of under it. */
+.pf .pf-hm-panel-body { container-type: inline-size; }
+.pf .pf-hm { --hm-gap: 4px; --hm-cell: clamp(18px, calc((100cqw - 104px) / 12), 32px); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); }
+.pf .pf-hm-side { display: grid; align-content: space-between; gap: var(--pf-space-4); min-width: 0; }
+@container (min-width: 700px) {
+  .pf .pf-hm { --hm-cell: 36px; grid-template-columns: auto minmax(0, 1fr); gap: var(--pf-space-6); }
+  .pf .pf-hm-side { padding-left: var(--pf-space-6); border-left: var(--pf-bw-1) solid var(--pf-rule); }
+}
+.pf .pf-hm-stats { display: flex; flex-wrap: wrap; gap: var(--pf-space-4) var(--pf-space-6); margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }
+.pf .pf-hm-stats strong { display: block; overflow-wrap: anywhere; color: var(--pf-paper-title); font: 400 min(calc(36px * var(--reading-scale, 1)), max(36px, 11vw))/1 var(--pf-font-wordmark); }
 .pf .pf-hm-stats strong.pf-hm-hot { color: var(--pf-link); }
 
 .pf .pf-hm-frame { position: relative; }
@@ -34,8 +40,8 @@
 .pf .pf-hm-tip strong { font-weight: 600; }
 .pf .pf-hm-tip-none { opacity: 0.8; }
 
-.pf .pf-hm-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; font: 400 var(--pf-text-12) var(--pf-font-mono); color: var(--pf-mut); }
+.pf .pf-hm-legend { display: flex; align-items: center; gap: 4px; font: 400 var(--pf-text-12) var(--pf-font-mono); color: var(--pf-mut); }
 .pf .pf-hm-legend > span:first-child { margin-right: 4px; }
 .pf .pf-hm-legend > span:last-child { margin-left: 4px; }
 .pf .pf-hm-key-cell { --hm-cell: 10px; }
-.pf .pf-hm-empty { margin: 12px 0 0; text-align: center; font: 400 var(--pf-text-12) var(--pf-font-mono); color: var(--pf-mut); }
+.pf .pf-hm-empty { margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); color: var(--pf-mut); }

@@ -1,0 +1,22 @@
+# Plates: Explore, Ideas, Community and a builder's page
+
+**Status:** building, 28 Dec 2026. Follows [platform-plates.md](platform-plates.md), after the owner approved the shell, Projects, Ship,
+New project and Shop and asked for the rest of the platform to match.
+
+## What changes
+- **Explore:** the Builders and Ideas tabs and the find line share one row. A line names the list ("All projects", "Saved projects",
+  "Search results") and counts it. The cards and their covers do not change.
+- **Ideas:** Share idea is the one filled button, in the page header. The status choices sit on the line over the list. Ideas are ruled rows
+  of one plate: the words at the left, the votes and the way to apply at the right. An open form takes the row's whole width.
+- **One idea:** the text on the sheet, with a plate beside it for the votes and the one action. Its author sees the applications under it.
+- **This Era:** the Era is the one torn sheet. Your part and the sealed line stand beside it, then the next event and Shared goals with the
+  latest Era Points and News at the side. "Next up" is now "Next event".
+- **Events:** the next event is the torn sheet, the others are rows of a plate. Show & Tell has what is coming beside what was held.
+- **Leaderboard:** the range and the snapshot day share the line over the table. From 800px a bar repeats the hours as a share of the most
+  hours on the board; it is hidden from assistive technology.
+- **News:** the day, the title and the start of the note stand side by side from 1100px. One note is a sheet with its date and author beside it.
+- **A builder's page:** the identity stays the torn sheet, without the box around the Ore balance. Track levels are one strip of four.
+
+## Limits
+Nothing new is counted, stored or claimed. Copy, server actions and addresses stay as they were. At the 150% and 200% reading sizes the
+two-column layouts go back to one column.

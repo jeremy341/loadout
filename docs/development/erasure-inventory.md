@@ -33,7 +33,7 @@ The schema requires a `Person` row for ledger, order, and fulfiller foreign keys
 | `ToolbeltBlock` | Delete rows where the person is maker or blocked account. | Personal block relationships. **Backup retention: OWNER TO DECIDE.** |
 | `Block` | Delete rows where the person is blocker or blocked account. | Personal block relationships. **Backup retention: OWNER TO DECIDE.** |
 | `Follow` | Delete rows where the person follows or is followed. | Personal social graph. **Backup retention: OWNER TO DECIDE.** |
-| `Idea` | Delete ideas authored by the person; their votes and applications cascade. | Removes personal idea content and linked participation. **Backup retention: OWNER TO DECIDE.** |
+| `Idea` | The board is gone (28 Dec 2026) but rows may remain. Delete ideas authored by the person; their votes and applications cascade. | Removes personal idea content and linked participation. **Backup retention: OWNER TO DECIDE.** |
 | `IdeaVote` | Delete rows made by the person. | Personal voting history. **Backup retention: OWNER TO DECIDE.** |
 | `IdeaCollabApplication` | Delete applications made by the person. | Removes application text and status tied to the account. **Backup retention: OWNER TO DECIDE.** |
 | `Referral` | Delete rows where the person is referrer or referred. | Removes personal referral edges. **Backup retention: OWNER TO DECIDE.** |

@@ -12,7 +12,7 @@ const first = (value: string | string[] | undefined): string => (Array.isArray(v
 
 export const COMMUNITY_HOME = "/dashboard/community";
 
-// The three tabs of the Community section. Ideas live on their own board (/dashboard/ideas), linked from This Era.
+// The three tabs of the Community section.
 export const COMMUNITY_TABS: readonly { href: string; label: string }[] = [
   { href: COMMUNITY_HOME, label: "This Era" },
   { href: `${COMMUNITY_HOME}/events`, label: "Events" },

@@ -218,7 +218,7 @@ For the adjustment pass (not changed):
 - Not seen in a browser (see the report): no dev server was running when this was made.
 - `app/(reviewer)/reviewer/projects/page.tsx`: the export link is an `<a download>` (a file download; the `download` attribute keeps the Next link rule quiet, so no disable comment is needed). New route
   `app/api/projects/export/route.ts` answers with a CSV of the approved sample projects (owner, review host only); entry added to `lib/reviewer/route-matrix.ts`.
-- `reviewer-dash/app/actions-people.ts` also holds `warnPlayer`, `banPlayer`, `liftBan`, `banIdea`, `unbanIdea` (the forms in `Moderate.tsx`), writing to the moderation and content in-memory stores.
+- `reviewer-dash/app/actions-people.ts` also holds `warnPlayer`, `banPlayer`, `liftBan` (the forms in `Moderate.tsx`), writing to the moderation and content in-memory stores.
 
 ## R roles (role model and access levels)
 
@@ -584,3 +584,8 @@ These copied files had been edited here but were not in `ADJUSTED.txt`, so a re-
 - `OptionsEditor.tsx`: accessible names on its controls.
 - `bklitTheme.ts`, `components/charts/grid-lines.tsx`: chart colours come from the desk tokens.
 - `lib/endingScore.ts`: the scoring window comes from LOADOUT's environment variables.
+
+## Ideas removed (owner decision, 28 Dec 2026)
+
+- The Ideas board is gone, and with it the staff Ideas page, its Moderation tab, its actions and its sample posts. The database tables stay,
+  so saved posts are still exported and erased with their author's account.

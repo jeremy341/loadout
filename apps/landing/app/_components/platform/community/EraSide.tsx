@@ -27,7 +27,6 @@ export function EraSide({ yours, state }: Readonly<{ yours: number; state: EraSu
         </p>
         <p className="cm-sealed-links">
           <Link href="/docs/eras">How Eras work</Link>
-          <Link href="/dashboard/ideas">Ideas</Link>
         </p>
       </section>
     </div>

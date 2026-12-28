@@ -54,7 +54,7 @@ describe("dataScopeFor", () => {
   test("pages that carry their own notice get none", () => {
     expect(dataScopeFor("/notify")).toBeNull();
     expect(dataScopeFor("/review/guidelines")).toBeNull();
-    for (const path of ["/admins", "/reviewers", "/reviewers/lintel", "/ideas"]) expect(dataScopeFor(path), path).toBeNull();
+    for (const path of ["/admins", "/reviewers", "/reviewers/lintel"]) expect(dataScopeFor(path), path).toBeNull();
   });
 
   test("the fulfilment desk and roster say their data is in the database", () => {

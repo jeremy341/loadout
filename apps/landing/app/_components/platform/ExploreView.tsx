@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Tabs } from "@/components/ui/Tabs";
 import { emptyResultsKind, exploreHref, isFiltered, projectCountLine } from "@/lib/platform/explore";
 import { encodeCursor, prevCursor, type FeedCard } from "@/lib/platform/explore-feed";
-import { EXPLORE_TABS } from "@/lib/platform/nav";
 import { ExploreFeed } from "./ExploreFeed";
 import { ExploreSearch } from "./ExploreSearch";
 import { SavedStatus } from "./SaveButton";
@@ -57,7 +55,6 @@ export function ExploreView({ filter, savedCount, feed, offset }: Readonly<Props
 
       <div className="pf-rows">
         <div className="pf-find-bar">
-          <Tabs className="pf-section-tabs" label="Explore sections" items={EXPLORE_TABS.map((tab) => ({ key: tab.href, label: tab.label, href: tab.href }))} value="/dashboard/explore" />
           <ExploreSearch q={q} track={track} saved={saved} savedCount={savedCount} />
         </div>
 

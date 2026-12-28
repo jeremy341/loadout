@@ -13,7 +13,6 @@ const LABELS: Record<NotificationKind, string> = {
   follow: "Someone follows you",
   "collab-invite": "You are invited to a project",
   "collab-accepted": "Someone accepts your invite to a project",
-  "idea-application": "Someone offers to build your idea",
   "ship-approved": "A ship of yours is approved",
   "ship-needs-changes": "A ship of yours needs changes",
   "order-update": "An order of yours changes",

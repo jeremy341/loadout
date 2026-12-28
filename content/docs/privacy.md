@@ -48,7 +48,7 @@ This is a draft rule: deleted data can stay for a while in database backups, whe
 
 ### What is removed {#removed}
 
-Your projects, journal entries and photos, comments, kudos, ideas and votes, bookmarks, wishlist, follows and blocks, notifications, sessions, API keys, Toolbelt uses, event RSVPs, poll votes, referrals, collaborator links, and any linked tracker data such as synced Hackatime time.
+Your projects, journal entries and photos, comments, kudos, anything you posted on the old Ideas board, bookmarks, wishlist, follows and blocks, notifications, sessions, API keys, Toolbelt uses, event RSVPs, poll votes, referrals, collaborator links, and any linked tracker data such as synced Hackatime time.
 
 If your approved hours were on a project someone else owns, those hours stop counting toward that project. Pending Ore you were due from that project is reversed.
 

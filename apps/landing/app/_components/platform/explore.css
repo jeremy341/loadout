@@ -1,4 +1,4 @@
-/* Explore: the sections and the find line in one row (pf-find-bar, filter-rows.css), a line that names and counts the list, and ONE grid of cards with infinite scroll. Tokens only (--pf-*, --tk-*),
+/* Explore: the find line, a line that names and counts the list, and ONE grid of cards with infinite scroll. Tokens only (--pf-*, --tk-*),
    inset covers on hand-cut sheets, with title colour and a direction arrow on hover. The header, the Builders and
    Ideas tabs, the buttons, the empty states and the Status tags come from components/ui. Nothing here animates. */
 

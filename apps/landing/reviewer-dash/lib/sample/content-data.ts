@@ -1,5 +1,5 @@
 // Sample data and the in-memory store for the Content pages of the reviewer site (shop, item details, events, forms,
-// Show & Tell, community goals, referrals, ideas). Rows keep Pixl's shapes (snake_case, numeric ids). The content comes from
+// Show & Tell, community goals, referrals). Rows keep Pixl's shapes (snake_case, numeric ids). The content comes from
 // LOADOUT's own fixtures: lib/platform/shop.ts (the proposed catalogue at draft Ore prices, the same everywhere), community.ts
 // (sessions, goals, eras) and the review ships' builders. Every price is in Ore. Nothing here is a real person, address or
 // product listing. Handles stand in for account ids.
@@ -471,43 +471,6 @@ function buildVault(): VaultLevelRow[] {
   }));
 }
 
-// ---- Ideas ----
-export interface IdeaSeed {
-  id: number;
-  user_id: string;
-  title: string;
-  body: string;
-  created_at: string;
-  banned_at: string | null;
-  ban_reason: string;
-  ban_by: string;
-  users: { id: string; display_name: string; real_name: string };
-}
-
-function buildIdeas(): IdeaSeed[] {
-  const titles = [
-    "A pocket air-quality meter", "A command-line photo renamer", "A split keyboard from spare switches", "A sync engine for offline notes",
-    "A plant watering board", "A tiny Git history viewer", "A bike light that reads braking", "A bitmap font editor",
-    "A local weather station dashboard", "A music box driven by punched cards", "A packet sniffer for a home lab", "A robot arm that sorts screws",
-    "A static site generator in 500 lines", "An e-paper bus timetable", "A chess engine for a microcontroller", "A macro pad with a rotary dial",
-    "A ray tracer that runs in the terminal", "A battery tester for old cells", "A flashcard app that works offline", "A pen plotter from old printer parts",
-    "A compiler for a toy language", "A door sensor with a week of battery", "A maze solver on an LED matrix", "A colour picker for hardware screens",
-    "A tool that finds duplicate files",
-  ];
-  const seeds = titles.map((title, i) => ({ title, body: `Sample idea: ${title.toLowerCase()}. Posted to the ideas board by a builder.`, handle: handle(i + 3) }));
-  return seeds.map((seed, i) => ({
-    id: 25 - i,
-    user_id: `u-${seed.handle}`,
-    title: seed.title,
-    body: seed.body,
-    created_at: at(6 + i * 19),
-    banned_at: i === 4 || i === 13 ? at(3 + i) : null,
-    ban_reason: i === 4 ? "Duplicate of an existing idea." : i === 13 ? "Off topic." : "",
-    ban_by: i === 4 || i === 13 ? staff(i) : "",
-    users: { id: `u-${seed.handle}`, display_name: seed.handle, real_name: "" },
-  }));
-}
-
 // ---- The store ----
 type Store = {
   shop: ShopItemRow[];
@@ -520,7 +483,6 @@ type Store = {
   entries: ShowNTellEntry[];
   referrals: ReferralRow[];
   vault: VaultLevelRow[];
-  ideas: IdeaSeed[];
   nextId: number;
 };
 
@@ -543,8 +505,6 @@ function seed(): Store {
     entries: show.entries,
     referrals: buildReferrals(),
     vault: buildVault(),
-    // Sample ideas stay absent in production because their current moderation actions are process-local.
-    ideas: process.env.NODE_ENV === "production" ? [] : buildIdeas(),
     nextId: 10_000,
   };
 }

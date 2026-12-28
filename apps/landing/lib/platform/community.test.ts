@@ -70,7 +70,6 @@ describe("tabs", () => {
       "/dashboard/community/events/a/b",
       "/dashboard/communityx",
       "/dashboard/community/nope",
-      "/dashboard/ideas",
     ];
     for (const pathname of unknown) {
       expect(communityTabFor(pathname)).toBeNull();

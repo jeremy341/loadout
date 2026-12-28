@@ -7,8 +7,6 @@ import EventsScreen from "./events";
 import ExpeditionScreen from "./expedition";
 import ExpeditionsScreen from "./expeditions";
 import ExploreScreen from "./explore";
-import IdeaScreen from "./idea";
-import IdeasScreen from "./ideas";
 import JournalEditScreen from "./journal-edit";
 import JournalEntryScreen from "./journal-entry";
 import JournalNewScreen from "./journal-new";
@@ -43,8 +41,6 @@ export const SCREENS: Record<string, ComponentType> = {
   ship: ShipScreen,
   "new-project": NewProjectScreen,
   explore: ExploreScreen,
-  ideas: IdeasScreen,
-  idea: IdeaScreen,
   community: CommunityScreen,
   events: EventsScreen,
   leaderboard: LeaderboardScreen,

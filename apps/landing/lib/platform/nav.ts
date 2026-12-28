@@ -1,7 +1,7 @@
 // The participant navigation: eight links in three groups, the same for everyone (brief .ulpi/design/platform-plates.md). Build is what you
 // make and how, Crew is other people, Kit is what you get. From 900px they are the rail; below it four of them are the bottom bar
 // (PHONE_LINKS) and the rest open under More. Ore, notifications and the account menu (Profile, Ledger, Notifications, Orders,
-// Referrals, Settings) sit at the foot of the rail. Explore is a section with its own tab row (EXPLORE_TABS) so Ideas is one step inside.
+// Referrals, Settings) sit at the foot of the rail.
 // Community owns every page under its own address (the tab row on those pages is its own).
 // There is no staff group, ever: reviewer and admin pages are a separate site on their own host (see lib/reviewer/host.ts).
 export type NavItem = { href: string; label: string };
@@ -58,18 +58,12 @@ export const NOTIFICATIONS_HREF = "/dashboard/notifications";
 // is its own tab and Items is only the rest of the shop. Wishlist is a tab inside Orders (?tab=wishlist), not a route of its own.
 export type SectionTab = NavItem & { owns: readonly string[] };
 
-// Builders is Explore itself (the project feed and builder pages). Ideas is the builder idea board: it keeps its own address and
-// Explore links to it.
-export const EXPLORE_TABS: readonly SectionTab[] = [
-  { href: "/dashboard/explore", label: "Builders", owns: ["/dashboard/explore", "/dashboard/builders"] },
-  { href: "/dashboard/ideas", label: "Ideas", owns: ["/dashboard/ideas"] },
-];
 
-// Pages a link owns beyond its own address. A track page belongs to Projects, a builder page and the idea board to Explore, Orders and
+// Pages a link owns beyond its own address. A track page belongs to Projects, a builder page to Explore, Orders and
 // Expeditions and Orders are links of their own. Docs owns the whole public documentation. The longest matching address wins.
 const OWNS: Record<string, readonly string[]> = {
   "/dashboard/projects": ["/dashboard/projects", "/dashboard/tracks"],
-  "/dashboard/explore": ["/dashboard/explore", "/dashboard/builders", "/dashboard/ideas"],
+  "/dashboard/explore": ["/dashboard/explore", "/dashboard/builders"],
   "/dashboard/community": ["/dashboard/community"],
   "/dashboard/shop": ["/dashboard/shop"],
   "/dashboard/shop/expeditions": ["/dashboard/shop/expeditions"],

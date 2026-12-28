@@ -16,7 +16,6 @@ Below the meter you'll find:
 
 - **Shared goals.** A goal counts the whole community's work toward one shared reward, for example “1,200 of 5,000”. The team writes the figures, so a goal reads exactly as it was last updated. It doesn't count up by itself.
 - **News.** Short program notes from the team.
-- **Ideas.** A link to the [Ideas board](/docs/ideas).
 
 ## Events {#events}
 

@@ -173,7 +173,7 @@ Start every page with the title block, then pick what the content needs. Keep on
 
 **Docs article.** One paper sheet per H2 section (`.doc-sheet` in `app/docs.css`). Code blocks stay dark in both themes, for contrast on paper (`.doc-content pre`). The Docs search is a quiet boxed field with the word Search inside it (owner decision, 5 December 2026).
 
-**Find line.** `FindLine` is the one search row (Explore, Shop, Ideas, Expeditions; owner, 5 December 2026): a labelled 16px box, a quiet paper Search button (never the filled one), then any extra controls on the same line, an underlined "Saved N" link with a pixel star, and the result count below. It is a GET form with `role="search"`, so Enter works without script. It wraps on phones and never scrolls sideways.
+**Find line.** `FindLine` is the one search row (Explore, Shop, Expeditions; owner, 5 December 2026): a labelled 16px box, a quiet paper Search button (never the filled one), then any extra controls on the same line, an underlined "Saved N" link with a pixel star, and the result count below. It is a GET form with `role="search"`, so Enter works without script. It wraps on phones and never scrolls sideways.
 
 **Sort.** `PaperSelect`: the native select in a square paper box, with a Pixelify label beside it, a cut-paper arrow and the shared focus ring. No custom listbox.
 

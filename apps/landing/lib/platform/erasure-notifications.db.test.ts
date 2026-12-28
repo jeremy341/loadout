@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inviteCollaborator, respondToInvite } from "./collaborators-data";
 import { db } from "./db";
 import { followBuilder } from "./follows-data";
-import { applyToIdea, createIdea } from "./ideas-data";
 import { completeErasureRequest } from "./privacy-erasure";
 
 const RUN = Date.now().toString(36);
@@ -28,17 +27,16 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
     friend = await builder(`friend_${RUN}`);
     const friendProject = (await db().project.create({ data: { ownerId: friend, title: "Friend project", track: "Tools" } })).id;
     const leavingProject = (await db().project.create({ data: { ownerId: leaving, title: "Leaving project", track: "Tools" } })).id;
-    const idea = await createIdea(friend, { title: "Friend idea", body: "A long enough body for an idea post, written for this test." });
-    if (!idea.ok) throw new Error(idea.message);
 
     for (const result of [
       await followBuilder(leaving, `friend_${RUN}`),
       await followBuilder(lookalike, `friend_${RUN}`),
-      await applyToIdea(leaving, idea.id, "I would like to help with this one."),
       await inviteCollaborator(leaving, leavingProject, `friend_${RUN}`),
       await inviteCollaborator(friend, friendProject, HANDLE),
       await respondToInvite(leaving, friendProject, "accept"),
     ]) expect(result).toEqual({ ok: true });
+    // A row left from the removed Ideas board: erasure still has to take the handle out of it.
+    await db().notification.create({ data: { personId: friend, kind: "idea-application", title: `${HANDLE} wants to help with "Friend idea"` } });
     expect((await titles()).filter((title) => title.startsWith(HANDLE))).toHaveLength(4);
 
     const request = await db().erasureRequest.create({ data: { personId: leaving, status: "requested", requestedAt: PAST, scheduledFor: PAST } });

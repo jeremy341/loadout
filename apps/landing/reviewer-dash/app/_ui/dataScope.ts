@@ -41,8 +41,6 @@ const SCOPES: readonly (readonly [RegExp, DataScope | null])[] = [
   [/^\/ore(\/|$)/, null],
   // Program stats only reads real counts, and shows nothing without a database.
   [/^\/program-stats(\/|$)/, null],
-  // The ideas list draws its own note when its posts are samples; the real ones need none.
-  [/^\/ideas(\/|$)/, null],
   [/^\/mcp(\/|$)/, { ...SAVED, text: "Tokens are saved to the database. Only a hash of each token is kept, and every MCP call is recorded in the audit history." }],
   // Team and roles, Reviewers and a reviewer's page carry the team notice beside their own edit controls (TeamDataNote), so the layout adds none.
   [/^\/(admins|reviewers)(\/|$)/, null],

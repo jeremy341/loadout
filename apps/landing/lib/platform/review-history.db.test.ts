@@ -15,8 +15,6 @@ mock.module("./session", () => ({ ...realSession, requireAccess: async () => vie
 
 const extras = await import("./desk-extras");
 const actions = await import("./review-actions");
-const ideas = await import("./ideas-data");
-const views = await import("./ideas-view-data");
 const desk = await import("@/reviewer-dash/lib/db");
 
 const RUN = `hist${Date.now().toString(36)}`;
@@ -177,20 +175,6 @@ describe.skipIf(!process.env.DATABASE_URL)("review site real data", () => {
     expect(after.find((row) => row.id === parked.id)).toMatchObject({ status: "second-pass", bannedAt: null, firstPassBy: ids.first });
     expect(after.find((row) => row.id === proposed.id)).toMatchObject({ status: "submitted", bannedAt: null, firstPassBy: null });
     expect((await desk.listReviewAuditsForProject(parked.seq))[0]?.verdict).toBe("ban_lifted");
-  });
-
-  test("a removed idea is hidden from builders until it is restored", async () => {
-    const idea = await db().idea.create({ data: { authorId: ids.builder, title: `${RUN} idea`, body: "A body for the idea." }, select: { id: true } });
-    const listed = async () => (await ideas.listIdeas(ids.other, { query: RUN })).some((row) => row.id === idea.id);
-    expect(await listed()).toBe(true);
-    expect((await ideas.removeIdea(ids.owner, idea.id, "")).ok).toBe(false);
-    expect((await ideas.removeIdea(ids.owner, idea.id, "Off topic")).ok).toBe(true);
-    expect(await listed()).toBe(false);
-    expect(await views.getIdea(ids.other, idea.id)).toBeNull();
-    expect((await ideas.voteIdea(ids.other, idea.id, 1)).ok).toBe(false);
-    expect((await ideas.pageStaffIdeas(RUN)).rows.find((row) => row.id === idea.id)?.removeReason).toBe("Off topic");
-    expect((await ideas.restoreIdea(ids.owner, idea.id)).ok).toBe(true);
-    expect(await listed()).toBe(true);
   });
 
   test("a note keeps its screenshot", async () => {

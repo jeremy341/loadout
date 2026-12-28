@@ -118,9 +118,16 @@ Keep fills on sheets. The track name is always written out; colour is never the 
 - Widths: `--pf-wide` 1080px for the page, `--pf-narrow` 760px for reading and forms.
 - Targets: 44px, or 52px with Larger controls.
 
+## Boxes
+
+- A plate (`pf-plate`, and every `Panel`) is the default box: flat fill, 1px edge, square. A box that opens something adds `pf-plate-open` for the hard shadow.
+- An empty place is a slot (`pf-slot`, and every `EmptyState`): dashed until something fills it.
+- Ink fill marks what is selected: the current page, tab, filter or step.
+- One filled button per screen.
+
 ## Paper sheets
 
-- Use `Panel`, or add `pf-paper` to the card or section that already exists. Add `pf-z-sheet` for the standard inner space and the 24px gap below.
+- The torn sheet (`pf-paper`) is for project cards and for the one thing a screen is about, not for every box. Add `pf-z-sheet` for the standard inner space and the 24px gap below.
 - The sheet draws its own fill, edge and one soft shadow. Remove old borders, fills and clipping from the same element.
 - A sheet inside a sheet becomes a flat tint with no edge or shadow. Do not go three deep.
 - Controls, tabs, sticky bars and fixed overlays are not sheets. A dialog is one: the platform modal has the sheet's wavy edges and shadow, a pixel rust title and no rules inside (owner, 3 December 2026).

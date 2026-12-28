@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useCallback, useEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useActionState, useEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { TRACK_BUILDS } from "@/app/_components/home/tracks-data";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
@@ -34,9 +34,9 @@ import type { HackatimePanelData } from "@/lib/platform/hackatime/oauth-data";
 import { PfModal } from "./PfModal";
 import { ProjectPreviewCard } from "./ProjectPreviewCard";
 import { TrackIcon } from "./TrackIcon";
-import "./track-rows.css";
-import { RAIL_TICK, WizardRailArt } from "./WizardRail";
 import "./wizard.css";
+import "./wizard-steps.css";
+import "./wizard-kinds.css";
 import "./wizard-write.css";
 import "./wizard-finish.css";
 import "./wizard-states.css";
@@ -44,6 +44,8 @@ import "./wizard-states.css";
 const STORAGE_KEY = "loadout-new-project";
 const idle: FormState = { status: "idle" };
 const DESCRIPTION_SHIP_MIN = 40;
+// How long a clicked track stays on screen before the idea step, so the pick is seen landing.
+const PICK_BEAT_MS = 380;
 // What a builder reads when the request itself failed (it threw, timed out or the browser is offline), as opposed to an answer from the server.
 const REQUEST_FAILED = "Could not create the project. Nothing was saved, and what you typed is still here. Check your connection and try again.";
 
@@ -68,6 +70,9 @@ function reduce(draft: WizardDraft, action: Action): WizardDraft {
   if (action.type === "restore") return action.draft;
   return EMPTY_DRAFT;
 }
+
+// Motion can be turned off by the system or by the Display choice.
+const holdStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motionPaused === "true";
 
 // Storage can be blocked or full, so every access is wrapped.
 function readStorage(): string | null {
@@ -115,6 +120,8 @@ export function NewProjectWizard({
   const router = useRouter();
   const [draft, dispatch] = useReducer(reduce, EMPTY_DRAFT);
   const [step, setStep] = useState(0);
+  // Which way the last move went, so the new step comes in from that side. Zero until the builder moves: nothing slides on load.
+  const [direction, setDirection] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sparkIndex, setSparkIndex] = useState(0);
   const [undo, setUndo] = useState<string | null>(null);
@@ -138,6 +145,7 @@ export function NewProjectWizard({
   // True once the builder has actually moved step. A restored draft is not a move, so it must not pull focus.
   const userMoved = useRef(false);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [state, action, pending] = useActionState(async (previous: FormState, data: FormData): Promise<FormState> => {
     try {
@@ -230,6 +238,7 @@ export function NewProjectWizard({
   useEffect(
     () => () => {
       if (undoTimer.current) clearTimeout(undoTimer.current);
+      if (pickTimer.current) clearTimeout(pickTimer.current);
     },
     [],
   );
@@ -245,11 +254,12 @@ export function NewProjectWizard({
     setErrors((current) => (current[key] ? { ...current, [key]: "" } : current));
   };
 
-  const go = useCallback((target: number) => {
+  const go = (target: number) => {
     setErrors({});
     userMoved.current = true;
+    setDirection(target < step ? -1 : 1);
     setStep(target);
-  }, []);
+  };
 
   const next = () => {
     if (step >= steps.length - 1) return;
@@ -268,6 +278,22 @@ export function NewProjectWizard({
     set("track", name);
     setPreselected(false);
     setSparkIndex(0);
+  };
+
+  // A click on a track is the whole first step, so it moves on. Keys do not: arrowing through a radio group, and Space on a part,
+  // send a click with no pointer count, and leaving mid-choice is not choosing. Enter or Next moves on from the keyboard.
+  const moveOnAfterClick = (event: MouseEvent<HTMLInputElement>) => {
+    if (event.detail === 0) return;
+    if (pickTimer.current) clearTimeout(pickTimer.current);
+    pickTimer.current = setTimeout(
+      () => {
+        userMoved.current = true;
+        setErrors({});
+        setDirection(1);
+        setStep((current) => (current === 0 ? 1 : current));
+      },
+      holdStill() ? 0 : PICK_BEAT_MS,
+    );
   };
 
   const applySpark = (line: string) => {
@@ -323,6 +349,7 @@ export function NewProjectWizard({
     setUndo(null);
     setRestored(false);
     userMoved.current = true;
+    setDirection(-1);
     setStep(0);
     requestAnimationFrame(() => heading.current?.focus());
   };
@@ -365,34 +392,31 @@ export function NewProjectWizard({
             <p className="pf-sr">
               Step {step + 1} of {steps.length}: {current.label}
             </p>
-            <WizardRailArt count={steps.length} at={step} />
-            <ol className="pf-wiz-rail-steps" aria-label="Steps" style={{ "--n": steps.length } as CSSProperties}>
+            <ol className="pf-wiz-steps" aria-label="Steps">
               {steps.map((item, index) => {
                 const state = index < step ? "done" : index === step ? "current" : "todo";
                 return (
-                  <li key={item.key}>
+                  <li key={item.key} data-state={state}>
                     <button
                       type="button"
-                      className="pf-wiz-rail-step"
+                      className="pf-wiz-step"
                       data-state={state}
                       aria-current={index === step ? "step" : undefined}
                       aria-label={`${item.label}, ${stateWord(index)}`}
                       disabled={index > reachable && index !== step}
                       onClick={() => go(index)}
                     >
-                      {state === "done" ? (
-                        <span className="pf-wiz-rail-mark" aria-hidden="true">
-                          <svg viewBox="0 0 12 12" shapeRendering="crispEdges" focusable="false"><path d={RAIL_TICK} /></svg>
-                        </span>
-                      ) : null}
-                      <span className="pf-wiz-rail-name">{item.label}</span>
+                      <span className="pf-wiz-step-line" aria-hidden="true" />
+                      <span className="pf-wiz-step-label">
+                        <span className="pf-wiz-step-num">{String(index + 1).padStart(2, "0")}</span>
+                        <span className="pf-wiz-step-name">{item.label}</span>
+                      </span>
                     </button>
                   </li>
                 );
               })}
             </ol>
           </div>
-          <span className="pf-wiz-top-spacer" aria-hidden="true" />
         </div>
       </header>
 
@@ -418,7 +442,7 @@ export function NewProjectWizard({
         {...(stepKey === "check" ? { tabIndex: 0, role: "region", "aria-label": "Check your project" } : {})}
       >
         {restored ? (
-          <Callout tone="info" title="Draft restored" live className="pf-wiz-callout pf-wiz-state-notice pf-wiz-restored pf-paper">
+          <Callout tone="info" title="Draft restored" live className="pf-wiz-callout pf-wiz-state-notice pf-wiz-restored">
             <div className="pf-wiz-callout-actions">
               <Button variant="ghost" onClick={startOver}>Start over</Button>
               <Button variant="ghost" onClick={() => setRestored(false)}>Dismiss</Button>
@@ -426,15 +450,15 @@ export function NewProjectWizard({
           </Callout>
         ) : null}
 
-        <div className="pf-wiz-body" key={step} data-step={stepKey}>
+        <div className="pf-wiz-body" key={step} data-step={stepKey} data-direction={direction || undefined} style={{ "--dir": direction } as CSSProperties}>
           <h1 className="pf-wiz-h1 pf-z-title" ref={heading} tabIndex={-1}>{current.heading}</h1>
 
           {stepKey === "track" ? (
             <div className="pf-wiz-pane">
               <p className="pf-wiz-sub">Approved hours count toward the one track you pick. You can change it until you submit.</p>
-              <fieldset className="pf-choices pf-wiz-kinds pf-wiz-tracks pf-track-rows" aria-describedby="wiz-next-hint wiz-track-error">
+              <fieldset className="pf-wiz-kinds pf-wiz-tracks" aria-describedby="wiz-next-hint wiz-track-error">
                 <legend className="pf-sr">Track</legend>
-                <div className="pf-choice-grid pf-wiz-track-grid">
+                <div className="pf-wiz-track-grid">
                   {TRACK_BUILDS.map((build) => {
                     const id = `wiz-track-${build.name.toLowerCase()}`;
                     const chosen = draft.track === build.name;
@@ -449,6 +473,7 @@ export function NewProjectWizard({
                           aria-describedby={`${id}-text ${id}-last`}
                           checked={chosen}
                           onChange={() => pickTrack(build.name)}
+                          onClick={moveOnAfterClick}
                         />
                         <span className="pf-track-art" aria-hidden="true"><TrackIcon track={build.name} /></span>
                         <span className="pf-choice-name">{build.name}</span>
@@ -562,7 +587,7 @@ export function NewProjectWizard({
             {kind === "hardware" ? (
               <>
                 <p className="pf-wiz-sub">{CHECKLIST_COPY.hardwareIntro}</p>
-                <div className="pf-wiz-build-files pf-paper">
+                <div className="pf-wiz-build-files">
                   <BuildChecklist items={hardwareChecklist()} label="Build files" />
                 </div>
               </>
@@ -604,7 +629,7 @@ export function NewProjectWizard({
               </div>
             </div>
             {/* The connection panel is hidden for hardware. The step body is keyed by step, so it remounts on every step change. */}
-            <div className="pf-wiz-hours-panel pf-paper" hidden={kind === "hardware"}>
+            <div className="pf-wiz-hours-panel" hidden={kind === "hardware"}>
               {showsWaitingRow(hackatime) ? <CodingHoursRow notice={hackatimeNotice} /> : <HackatimeProjects data={hackatime} notice={hackatimeNotice} picked={picked} onPick={pickHackatime} />}
             </div>
           </div>
@@ -623,7 +648,7 @@ export function NewProjectWizard({
 
           {/* Errors without a field, and a request that failed. The wrapper takes focus after a failed request. */}
           <div ref={serverNote} tabIndex={-1} className="pf-wiz-server-note">
-            {serverMessage ? <Callout tone="error" live className="pf-wiz-server pf-wiz-state-notice pf-paper">{serverMessage}</Callout> : null}
+            {serverMessage ? <Callout tone="error" live className="pf-wiz-server pf-wiz-state-notice">{serverMessage}</Callout> : null}
           </div>
         </div>
       </div>

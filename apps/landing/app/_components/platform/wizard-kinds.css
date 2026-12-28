@@ -1,0 +1,49 @@
+/* The first step: four tracks as cards, each a whole target with its own radio over it (brief .ulpi/design/focus-and-sign-in.md).
+   A card lifts when pointed at; the picked one takes a full edge, says so in words, and the other drawings step back. */
+.pf .pf-wiz-kinds { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pf .pf-wiz-track-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: var(--pf-space-3); }
+.pf .pf-wiz-tracks .pf-wiz-kind { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: var(--pf-space-2); margin: 0; padding: var(--pf-space-4) var(--pf-space-5); border: var(--pf-bw-1) solid var(--wz-edge); border-radius: var(--wz-radius-card); background: var(--wz-box); }
+.pf .pf-wiz-tracks .pf-wiz-kind:hover { border-color: var(--wz-edge-strong); }
+.pf .pf-wiz-tracks .pf-wiz-kind:has(input:checked) { border-color: var(--pf-fg); background: var(--wz-box-on); box-shadow: inset 0 0 0 1px var(--pf-fg); }
+.pf .pf-wiz-tracks .pf-wiz-kind:has(input:focus-visible) { outline: var(--pf-bw-2) solid var(--pf-focus); outline-offset: 2px; }
+.pf .pf-track-art { display: grid; place-items: center; width: 56px; height: 56px; border: var(--pf-bw-1) solid var(--wz-edge); border-radius: var(--wz-radius-card); background: var(--wz-weave), color-mix(in srgb, var(--pf-paper) 55%, var(--pf-page-mid)); }
+.pf .pf-track-art .pf-z-icon { width: 32px; height: 32px; image-rendering: pixelated; }
+html:not([data-display-theme="light"]) .pf .pf-track-art .pf-z-icon { filter: hue-rotate(170deg) saturate(0.95); }
+.pf .pf-wiz-tracks:has(input:checked) .pf-wiz-kind:not(:has(input:checked)) .pf-track-art { opacity: 0.45; }
+.pf .pf-wiz-kind:is(:hover, :has(input:checked)) .pf-track-art { rotate: -6deg; scale: 1.06; }
+.pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name { min-width: 0; font: 700 var(--pf-text-28)/1.15 var(--pf-font-display); color: var(--tk-ink, var(--pf-fg)); overflow-wrap: anywhere; }
+html .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name::before, html .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name::after { content: none; }
+.pf .pf-wiz-tracks .pf-wiz-kind > .pf-hint { margin: 0; font-size: var(--pf-text-14); line-height: 1.5; }
+/* The line keeps its height when it is empty, so picking or remembering a track moves nothing. */
+.pf .pf-track-state { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-3); min-height: 1.4em; color: var(--pf-mut); font-size: var(--pf-text-12); line-height: 1.4; }
+.pf .pf-wiz-tstate { color: var(--pf-fg); font-weight: 700; }
+.pf .pf-wiz .pf-track-state .pf-wiz-last { margin: 0 0 0 auto; font-size: var(--pf-text-12); line-height: 1.4; font-weight: 600; }
+
+/* A phone lays each card on its side, so the four fit with little scrolling. */
+@media (max-width: 560px) {
+  .pf .pf-wiz-tracks .pf-wiz-kind { grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto auto auto; grid-template-areas: "art name" "art text" "art state"; column-gap: var(--pf-space-3); row-gap: 2px; padding: var(--pf-space-3); }
+  .pf .pf-track-art { grid-area: art; width: 48px; height: 48px; align-self: center; }
+  .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name { grid-area: name; font-size: var(--pf-text-22); }
+  .pf .pf-wiz-tracks .pf-wiz-kind > .pf-hint { grid-area: text; }
+  .pf .pf-wiz-tracks .pf-track-state { grid-area: state; }
+}
+html[data-reading-size="200"] .pf .pf-wiz-tracks .pf-wiz-kind { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "text" "state"; }
+html[data-reading-size="200"] .pf .pf-track-art { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-tracks .pf-wiz-kind { transition: translate 260ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  html:not([data-motion-paused="true"]) .pf .pf-track-art { transition: rotate 300ms cubic-bezier(0.3, 1.5, 0.5, 1), scale 300ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 200ms ease; }
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-tracks .pf-wiz-kind:hover { translate: 0 -4px; }
+  /* A new step comes in from the side the builder moved towards, each part a beat after the one above it. */
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-body[data-direction] > .pf-wiz-h1,
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-body[data-direction] > .pf-wiz-pane > * { animation: pf-wiz-arrive 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-body[data-direction] > .pf-wiz-pane > :nth-child(1) { animation-delay: 50ms; }
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-body[data-direction] > .pf-wiz-pane > :nth-child(2) { animation-delay: 100ms; }
+  html:not([data-motion-paused="true"]) .pf .pf-wiz-body[data-direction] > .pf-wiz-pane > :nth-child(n+3) { animation-delay: 150ms; }
+}
+/* The travel stays inside the column's side padding, so a phone never gains a sideways scroll. */
+@keyframes pf-wiz-arrive { from { opacity: 0; translate: calc(var(--dir, 1) * 14px) 0; } }
+
+@media (forced-colors: active) {
+  .pf .pf-wiz-tracks .pf-wiz-kind:has(input:checked) { outline: var(--pf-bw-2) solid Highlight; outline-offset: -2px; }
+}

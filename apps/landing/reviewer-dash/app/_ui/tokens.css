@@ -104,6 +104,13 @@
   --chart-3: light-dark(#c4491f, #e58a63);
   --chart-4: light-dark(#7f5f0c, #e3c26b);
   --chart-5: var(--fg-faint);
+  /* Series colours, for the charts where the five above are too close to tell apart (Program stats, Budget, Ore log). Checked with
+     the dataviz palette validator on --surface in both themes. `bun run staff-palette` allows these values on --series-* only. */
+  --series-blue: light-dark(#1f6fd0, #338ced);
+  --series-orange: light-dark(#d35a17, #e76624);
+  --series-green: light-dark(#008f73, #00a888);
+  --series-gold: light-dark(#a87200, #d28e05);
+  --series-violet: light-dark(#6a4ce2, #9887ef);
   --chart-background: var(--surface);
   --chart-foreground: var(--fg);
   --chart-foreground-muted: var(--fg-faint);

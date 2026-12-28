@@ -1,11 +1,11 @@
 /* Program stats (.ulpi/design/staff-program-stats.md). Scoped to .ps-page. */
 .ps-page {
-  /* Series colours, checked with the dataviz palette validator on --surface in both themes. */
-  --ps-tools: light-dark(#1f6fd0, #338ced);
-  --ps-systems: light-dark(#d35a17, #e76624);
-  --ps-compute: light-dark(#008f73, #00a888);
-  --ps-hardware: light-dark(#a87200, #d28e05);
-  --ps-signups: light-dark(#6a4ce2, #9887ef);
+  /* Series colours, from the staff tokens. */
+  --ps-tools: var(--series-blue);
+  --ps-systems: var(--series-orange);
+  --ps-compute: var(--series-green);
+  --ps-hardware: var(--series-gold);
+  --ps-signups: var(--series-violet);
   --ps-other: var(--fg-faint);
   display: flex;
   flex-direction: column;

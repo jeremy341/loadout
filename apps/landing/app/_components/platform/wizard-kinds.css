@@ -28,6 +28,12 @@ html .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name::before, html .pf .pf-wiz-t
 .pf .pf-wiz-tstate { color: var(--pf-fg); font-weight: 700; }
 .pf .pf-wiz .pf-track-state .pf-wiz-last { margin: 0 0 0 auto; font-size: var(--pf-text-12); line-height: 1.4; font-weight: 600; }
 
+/* A wide screen sets the four in one row, as the homepage does, so the whole step shows without scrolling. */
+@media (min-width: 1100px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-body[data-step="track"] { max-width: 1040px; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-wiz-body[data-step="track"] .pf-wiz-track-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--pf-space-5) var(--pf-space-4); }
+}
+
 @media (max-width: 560px) {
   .pf .pf-wiz-tracks .pf-wiz-kind { padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-2); gap: var(--pf-space-1); }
   .pf .pf-wiz-tracks .pf-wiz-kind .pf-choice-name { font-size: var(--pf-text-22); }

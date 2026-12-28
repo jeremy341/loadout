@@ -133,7 +133,7 @@ This list is the homepage and the Docs. Participant surfaces are in [Field Zine]
 
 - The film grain is one full-screen canvas (`NoiseGrain`) at opacity 0.33 (`grain.css`). It is redrawn every 100ms from a 512px noise tile and never takes pointer input.
 - Under reduced motion the grain draws one still frame.
-- On the homepage the grain is the only texture; do not add paper images or gradients there. The Docs add their paper sheets and the engineering page behind them (`app/docs.css`, `app/docs/docs-embedded.css`). The participant platform also has hand-cut paper sheets and one page layer (shade and rock layers), as defined in [Field Zine](ui-theme.md).
+- On the homepage the grain is the only texture; do not add paper images or gradients there. The Docs add their paper sheets and the engineering page behind them (`app/docs.css`, `app/docs/docs-embedded.css`). The participant platform also has hand-cut paper sheets and one page layer (shade, gold glow, 24px grid), as defined in [Field Zine](ui-theme.md).
 
 ## Corner brackets
 

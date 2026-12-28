@@ -105,7 +105,6 @@ html[data-display-theme="light"] .pf {
   --pf-page-end: #1c2021;
   --pf-page-glow: rgb(227 194 107 / 7%);
   --pf-page-line: rgb(233 235 231 / 4.5%);
-  --pf-page-strata: url("/loadout/platform/strata-dark.svg");
   --pf-figure: #f1ae89;
   --pf-sticker-edge: #fbf3e4;
 }
@@ -115,7 +114,6 @@ html[data-display-theme="light"] .pf {
   --pf-page-end: #cfc4ac;
   --pf-page-glow: rgb(227 194 107 / 38%);
   --pf-page-line: rgb(26 23 20 / 5.5%);
-  --pf-page-strata: url("/loadout/platform/strata-light.svg");
   --pf-figure: #c4491f;
 }
 /* One accent: on the participant surfaces, titles, tab marks and big figures follow --pf-ac in dark, as on the homepage.
@@ -131,9 +129,6 @@ html:is([data-color-vision="protanopia"], [data-color-vision="deuteranopia"], [d
   --pf-figure: var(--pf-link);
 }
 html[data-hide-grid="true"] .pf { --pf-page-line: transparent; }
-html[data-hide-grid="true"] .pf, html[data-hide-grid="true"][data-display-theme="light"] .pf { --pf-page-strata: none; }
-/* Focus pages are one form in the middle of the screen: a layer edge would run through it as one more rule. Shade only. */
-html .pf.pf.pf-focus { --pf-page-strata: none; }
 /* Light zine surfaces: the flat ground under the page layer, controls in a second paper tone, and status and track inks
    deep enough for 4.5:1 on the darkest corner of the page. */
 html[data-display-theme="light"] .pf:is(.pf-workbench, .pf-focus, .pf-signin) {

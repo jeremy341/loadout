@@ -79,7 +79,6 @@ export function ShopItemView({ item, approved, sale, requisitions, wanted, saved
         <div className="pf-shop-item-side">
           <section className="pf-shop-buy pf-paper" aria-labelledby="price-heading">
             <h2 id="price-heading" className="pf-z-heading">Your price</h2>
-            <span className="pf-shop-kind">{kindLabel(item)}</span>
             {item.limited || lock || soldOut ? (
               <span className="pf-shop-states">
                 {soldOut ? <Status status="sold-out" /> : item.limited ? <Status status="limited" /> : null}
@@ -165,7 +164,7 @@ export function ShopItemView({ item, approved, sale, requisitions, wanted, saved
             <h2 id="about-heading" className="pf-z-heading">About</h2>
             <p className="pf-project-lead">{item.blurb}</p>
             <DataList className="pf-shop-facts">
-              <DataRow label="Kind">{item.kind}</DataRow>
+              <DataRow label="Kind">{kindLabel(item)}</DataRow>
               <DataRow label="Tags">
                 <ShopTags item={item} />
               </DataRow>

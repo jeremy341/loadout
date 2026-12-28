@@ -3,6 +3,8 @@
    pf-plate, pf-z-*); this file only places them. */
 
 /* ---- Small shared parts ---- */
+/* The leads here are one short line; none leaves a word or two on a second row of a wide screen. */
+.pf .cm-head.ui-page-header .pf-lead { max-width: 90ch; }
 .pf .cm-note,.pf .cm-closed { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-closed a { color: var(--pf-link); }
 .pf .cm-empty { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.55; }
@@ -20,7 +22,7 @@
 
 /* ---- The line over the leaderboard: the range, then which snapshot this is ---- */
 .pf .cm-tool { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; margin: 0 0 var(--pf-space-4); }
-.pf .cm-tool > .cm-note { margin: 0; }
+.pf .cm-tool > .cm-note { max-width: none; margin: 0; }
 .pf .cm-list-note { margin-top: var(--pf-space-3); }
 
 /* ---- One event or session on its own page ---- */

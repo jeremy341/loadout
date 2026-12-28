@@ -2,6 +2,7 @@ import { NoiseGrain } from "@/app/_components/NoiseGrain";
 import { AmbientKoi } from "@/components/brand/AmbientKoi";
 import "@/styles/platform/tokens.css";
 import "@/styles/platform/paper.css";
+import "@/styles/platform/plate.css";
 import "@/styles/platform/zine.css";
 import "@/styles/platform/base.css";
 

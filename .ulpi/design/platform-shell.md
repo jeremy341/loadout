@@ -41,7 +41,7 @@ Changed 28 Dec 2026 on the owner's choice of the grouped rail and the drawn phon
 - The account menu holds the links that are not in the sidebar: Profile, Ledger, Orders, Referrals and Settings (`ACCOUNT_MENU`). The Ore link leads to the Ledger.
 - Explore has a tab row (`EXPLORE_TABS`): Builders (the feed and builder pages) and Ideas (the idea board, which keeps its own address).
 - `/dashboard` redirects permanently to `/dashboard/projects`. The Overview was removed on 16 Nov 2026 (owner, per the comment in `app/(platform)/dashboard/(shell)/page.tsx`). Its Next up strip and the four track levels now sit at the top of Projects. Earlier briefs that describe a live Overview are superseded.
-- The current link carries `aria-current` and one visible signal. In the rail and the More sheet it is a torn paper tag, set 1.6 degrees crooked, with a dot screen on its free side (29 Dec 2026, owner); strong contrast and forced colours keep a plain fill there. In the bottom bar it is an ink fill (light on dark or dark on light, Highlight in forced colours). `PlatformShell` takes an optional `current` address that marks a link in place of the page's own.
+- The current link carries `aria-current` and one visible signal. In the rail and the More sheet it is a torn paper tag, set 1.6 degrees crooked, with a dot screen on its free side (29 Dec 2026, owner); strong contrast and forced colours keep a plain fill there. Pointing at or focusing another link there previews the tag, faint (29 Dec 2026, owner). In the bottom bar it is an ink fill (light on dark or dark on light, Highlight in forced colours). `PlatformShell` takes an optional `current` address that marks a link in place of the page's own.
 
 ### Core box (sidebar)
 

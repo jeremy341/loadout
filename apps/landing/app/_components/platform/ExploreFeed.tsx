@@ -75,8 +75,8 @@ export function ExploreFeed({ initial, next, total, offset, filter, nextHref, pr
 
   return (
     <div className="pf-explore-feed">
-      {/* The first project of the unfiltered feed is shown large. */}
-      <ul className="pf-explore-grid" data-lead={offset === 0 && filter.q === "" && filter.track === null && !filter.saved ? "true" : undefined}>
+      {/* The unfiltered feed shows its first project large when that project is a Flagship. The server puts Flagships first. */}
+      <ul className="pf-explore-grid" data-lead={offset === 0 && filter.q === "" && filter.track === null && !filter.saved && cards[0]?.flagship ? "true" : undefined}>
         {cards.map((card) => (
           <li key={card.id}>
             <ExploreCard card={card} />

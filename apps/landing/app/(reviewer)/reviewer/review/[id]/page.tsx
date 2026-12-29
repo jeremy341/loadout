@@ -718,7 +718,7 @@ export default async function ReviewDetail({
           </form>
         </div>
       </div>
-      <p className="hc-caption mt-2 text-xs">A cosmetic mark that never changes Ore or Track XP.</p>
+      <p className="hc-caption mt-2 text-xs">Puts the project at the top of Explore. It never changes Ore or Track XP.</p>
     </Card>
   );
 

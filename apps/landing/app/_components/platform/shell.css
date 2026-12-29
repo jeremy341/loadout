@@ -27,7 +27,7 @@ html:not([data-display-theme="light"]) .pf .pf-nav-sprite { filter: hue-rotate(1
 
 /* The links: sentence case, no tracking, a sprite and a word. The block padding only shows when a label wraps. */
 .pf .pf-tabs ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.pf .pf-tabs-label { margin: 0; padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-1); color: var(--pf-mut); font: 600 var(--pf-text-14)/1.2 var(--pf-font-ui); }
+.pf .pf-tabs-label { margin: 0; padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-1); color: var(--pf-mut); font: 600 max(var(--pf-text-12), 14px)/1.2 var(--pf-font-ui); }
 .pf .pf-tabs :is(a, .pf-signout button) {
   display: flex;
   align-items: center;
@@ -38,7 +38,7 @@ html:not([data-display-theme="light"]) .pf .pf-nav-sprite { filter: hue-rotate(1
   border: 0;
   background: transparent;
   color: var(--pf-fg);
-  font: 500 var(--pf-text-18)/1.2 var(--pf-font-display);
+  font: 500 max(var(--pf-text-16), 18px)/1.2 var(--pf-font-display);
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -144,14 +144,14 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
   }
   .pf .pf-side .pf-ore { grid-area: 1 / 1 / auto / -1; justify-content: flex-start; gap: var(--pf-space-2); width: 100%; min-width: 0; min-height: 44px; padding: 0 var(--pf-space-3); border: 0; border-bottom: 1px solid var(--pf-rule); background: transparent; }
   .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; }
-  .pf .pf-side .pf-ore-value { min-width: 0; overflow: hidden; font-size: var(--pf-text-18); line-height: 1.4; text-overflow: ellipsis; }
-  .pf .pf-side .pf-ore-value::after { content: " Ore"; color: var(--pf-mut); font-size: var(--pf-text-16); font-weight: 400; }
+  .pf .pf-side .pf-ore-value { min-width: 0; overflow: hidden; font-size: max(var(--pf-text-16), 18px); line-height: 1.4; text-overflow: ellipsis; }
+  .pf .pf-side .pf-ore-value::after { content: " Ore"; color: var(--pf-mut); font-size: max(var(--pf-text-14), 16px); font-weight: 400; }
   .pf .pf-side a.pf-ore:hover { background: var(--pf-ln); }
   .pf .pf-side .pf-account { position: static; grid-area: 2 / 1; min-width: 0; }
   .pf .pf-side .pf-account-button { justify-content: flex-start; gap: var(--pf-space-2); width: 100%; height: 100%; min-width: 0; padding: 0 0 0 var(--pf-space-3); border: 0; background: transparent; }
   .pf .pf-side .pf-account-button[data-current="true"] { border: 0; background: var(--pf-fg); }
   .pf .pf-side .pf-account-button:not([data-current="true"]):hover { background: var(--pf-ln); color: var(--pf-fg); }
-  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 var(--pf-text-16)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
+  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 max(var(--pf-text-14), 16px)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
   .pf .pf-side .pf-side-theme { grid-row: 2; align-self: center; justify-content: center; width: 44px; padding: 0; border: 0; }
   .pf .pf-side .pf-side-theme:hover { background: var(--pf-ln); color: var(--pf-fg); }
   /* One picture for the theme here, the one that is on. The sheet keeps both, with the words. */
@@ -164,7 +164,8 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
 }
 /* Short windows: the labels give up their air so the depth box still fits. */
 @media (min-width: 900px) and (max-height: 760px) {
-  .pf .pf-side .pf-tabs-label { padding-block: var(--pf-space-1) 0; }
+  .pf .pf-side .pf-tabs-label { padding-block: 0; }
+  .pf .pf-side-head { padding-top: var(--pf-space-1); }
 }
 .pf .pf-account-avatar { display: block; flex: none; width: 32px; height: 32px; object-fit: cover; }
 .pf .pf-account-button svg { flex: none; width: 32px; height: 32px; background: var(--pf-paper-sunk); color: var(--pf-fg); }

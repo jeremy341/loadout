@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { ART } from "@/app/_components/home/art";
 import { cx } from "./cx";
 import "./page-header.css";
 
@@ -16,8 +15,6 @@ type Props = {
   // The page's one primary action, for example a Button variant="primary". At most one.
   action?: ReactNode;
   className?: string;
-  // A drawing from the homepage's ASCII set, shown faintly beside the title on wide screens. Decoration only.
-  art?: keyof typeof ART;
 };
 
 // Titles past this many characters (usually ones a builder wrote) step down one size.
@@ -25,12 +22,10 @@ const LONG_TITLE = 40;
 
 // The opening of a participant page: the zine title, one lead line, an optional stats strip and one primary action. The same
 // size and spacing everywhere, so no page starts with a bare tab strip or grid. It replaces PageHead (same classes).
-export function PageHeader({ title, accent, lead, stats, action, className, art }: Readonly<Props>) {
+export function PageHeader({ title, accent, lead, stats, action, className }: Readonly<Props>) {
   const long = title.length + (accent ? accent.length + 1 : 0) > LONG_TITLE;
   return (
     <header className={cx("pf-head", "ui-page-header", className)}>
-      {/* The drawings are fixed strings in this repository, written with HTML entities. */}
-      {art ? <pre className="pf-title-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[art] }} /> : null}
       <div className="ui-page-header-row">
         <h1 className="pf-z-title" data-long={long ? "true" : undefined}>
           {title}

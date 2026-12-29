@@ -28,7 +28,6 @@ export function ProjectsView({
   return (
     <>
       <PageHeader
-        art="tracks"
         className="pf-sg-head"
         title="Projects"
         lead={leadLine(total, waitingHours)}

@@ -39,7 +39,6 @@ export function ProjectCover({
           </span>
         </>
       )}
-      <span className="pf-screen" aria-hidden="true" />
       {badges ? <span className="pf-badge pf-badge-status">{projectStatusLabel(status)}</span> : null}
       {badges && track ? <span className="pf-badge pf-badge-track">{track}</span> : null}
       {depth ? (

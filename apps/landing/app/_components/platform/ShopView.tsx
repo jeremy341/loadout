@@ -96,7 +96,6 @@ export function ShopView({ items: catalogue, query, page, approved, available, p
   return (
     <div className="pf-shop">
       <PageHeader
-        art="rewards"
         title="Shop"
         lead={<ShopNote tag="Provisional">Items and prices are drafts. Stock and fulfilment are not confirmed.</ShopNote>}
         action={<ShopBalance available={available} pending={pending} />}

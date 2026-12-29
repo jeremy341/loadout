@@ -14,7 +14,6 @@ export function ReferralsView({ builders }: Readonly<{ builders: readonly Referr
   return (
     <div className="pf-ref">
       <PageHeader
-        art="hero-left"
         title="Referrals"
         lead={<ShopNote tag="Not open yet">Referrals open with the platform release. This page shows how they will work.</ShopNote>}
       />

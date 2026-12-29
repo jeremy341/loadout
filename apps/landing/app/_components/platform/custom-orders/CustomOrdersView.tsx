@@ -64,7 +64,7 @@ export function CustomOrdersView({ enabled, permission, requests }: Readonly<Pro
   const open = enabled && permission.ok;
   return (
     <div className="pf-co-page">
-      <PageHeader art="process" title="Custom Orders" lead={<>Request a technical item that is not in the <Link href="/dashboard/shop">Shop</Link>.</>} />
+      <PageHeader title="Custom Orders" lead={<>Request a technical item that is not in the <Link href="/dashboard/shop">Shop</Link>.</>} />
       {enabled ? (
         <PageNote label="Staging workflow">
           Accepting a quote records an Ore debit here. It does not place an external supplier order or guarantee delivery.

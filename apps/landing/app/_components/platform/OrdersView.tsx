@@ -77,7 +77,7 @@ export function OrdersView({ tab, orders, wishlist, approved, find, sample = fal
   const counts = { orders: orders.length, wishlist: wishlist.length };
   return (
     <>
-      <PageHeader art="rewards" title="Orders" lead="Your Shop orders, and the items you are saving." />
+      <PageHeader title="Orders" lead="Your Shop orders, and the items you are saving." />
       <div className="pf-rows">
         <Tabs
           className="pf-section-tabs"

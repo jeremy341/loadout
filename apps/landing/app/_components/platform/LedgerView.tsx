@@ -167,7 +167,7 @@ export function LedgerView({ balances, totals, rows, balanceAfter, kind, kinds, 
   const { page, pages } = paging;
   return (
     <>
-      <PageHeader art="progression" title="Ledger" lead="Every Ore you have earned or spent, newest first." />
+      <PageHeader title="Ledger" lead="Every Ore you have earned or spent, newest first." />
       <Balance balances={balances} totals={totals} />
 
       <section className="pf-ledger-entries" aria-labelledby="ledger-entries-heading">

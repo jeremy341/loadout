@@ -31,7 +31,6 @@ export function ExploreCard({ card }: Readonly<{ card: FeedCard }>) {
           ) : (
             <CoverArt track={card.track} title={card.title} initial={Array.from(card.title.trim())[0]?.toUpperCase() ?? ""} />
           )}
-          <span className="pf-screen" />
         </span>
         <span className="pf-explore-kudos">
           <KudosButton projectId={card.id} title={card.title} count={card.kudos} given={card.kudosGiven} own={card.own} variant="card" />

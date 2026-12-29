@@ -9,6 +9,13 @@
 .pf .pf-co-muted { color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
 .pf .pf-co-num { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 
+/* The button that opens the form, and the form under it. */
+.pf .pf-co-new { min-width: 0; max-width: 56em; }
+.pf .pf-co-new > summary { list-style: none; }
+.pf .pf-co-new > summary::-webkit-details-marker { display: none; }
+.pf .pf-co-new > summary[hidden] { display: none; }
+.pf .pf-co-new > summary:not([hidden]) + .pf-co-form { margin-top: var(--pf-space-5); }
+
 /* The form: short fields in pairs where the plate is wide enough. */
 .pf .pf-co-form { container: pf-co-form / inline-size; font-size: var(--pf-text-body); }
 .pf .pf-co-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; gap: var(--pf-space-5); margin: var(--pf-space-5) 0; }

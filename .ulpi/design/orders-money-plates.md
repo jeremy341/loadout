@@ -15,10 +15,10 @@ two say "sheet", this file says which boxes are plates now.
 | --- | --- | --- |
 | Orders | none | An openable plate for each order on its way, with its rail across the foot. Past orders and saved items are rows in one plate |
 | One order | Progress | Progress, then link or code, then items; placed, items, total and tracking beside them |
-| Custom Orders | none | The form with short fields in pairs, the requests beside it. With no form the requests take the page |
+| Custom Orders | none | The requests across the page, newest first. A button above them opens the form (short fields in pairs, 56em at most); with no request yet the form is open (29 Dec 2026, owner) |
 | One request | The current quote | Quote, or the form when changes are asked for, then the request; delivery and history beside them |
 | Ledger | The balance | One strip: what can be spent, earned, spent, pending. Then the entries, one plate for each month with ruled day groups |
-| Notifications | none | The list beside the switches |
+| Notifications | none | The list beside the switches. Reviewer switches show only to reviewers, and the staff pay switch only to reviewers and fulfillers (29 Dec 2026, owner) |
 | Shop item | The price | Name in the page header. Photo and About left, price right |
 | Expeditions | none | Openable plates, one row for each track, as wide as the page. No sideways scroll; compact rows on a phone |
 | One expedition | The next move | Steps left, picture, reward and next move right. The next move comes first on a phone |

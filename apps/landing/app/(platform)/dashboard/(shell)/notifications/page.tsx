@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { NotificationsView } from "@/app/_components/platform/NotificationsView";
+import { switchableKinds } from "@/lib/platform/notifications";
 import { getPrefs, listNotifications } from "@/lib/platform/notifications-data";
 import { requireViewer } from "@/lib/platform/session";
 
@@ -11,5 +12,5 @@ export default async function NotificationsPage() {
   const [page, prefs] = await Promise.all([listNotifications(viewer.id), getPrefs(viewer.id)]);
   const items = page.items.map((row) => ({ id: row.id, title: row.title, body: row.body, href: row.href, read: row.read, createdAt: row.createdAt.toISOString() }));
 
-  return <NotificationsView items={items} nextCursor={page.nextCursor} prefs={prefs} />;
+  return <NotificationsView items={items} nextCursor={page.nextCursor} prefs={prefs} kinds={switchableKinds(viewer.access)} />;
 }

@@ -235,7 +235,8 @@ export async function toggleRsvp(viewerId: string, eventId: string): Promise<Rsv
 
 // ---- Leaderboard ----
 
-export type LeaderboardView = { range: LeaderboardRange; asOf: string | null; rows: LeaderRow[] };
+// `you` is the viewer's own handle when their row is on the board.
+export type LeaderboardView = { range: LeaderboardRange; asOf: string | null; rows: LeaderRow[]; you: string | null };
 
 // The leaderboard, from the nightly snapshot that /api/v1/leaderboards/hours serves. Only people who turned statsVisible on
 // and still have a handle are listed, checked on every read, so turning stats off takes effect at once even though the
@@ -251,5 +252,5 @@ export async function leaderboard(range: LeaderboardRange, viewerId?: string): P
     for (const id of [...visible.keys()]) if (!kept.has(id)) visible.delete(id);
   }
   const rows = visibleSnapshotRows(stored, visible, LEADERBOARD_SIZE);
-  return { range, asOf: row ? row.day.toISOString().slice(0, 10) : null, rows };
+  return { range, asOf: row ? row.day.toISOString().slice(0, 10) : null, rows, you: (viewerId ? visible.get(viewerId) : undefined) ?? null };
 }

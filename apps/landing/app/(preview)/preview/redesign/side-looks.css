@@ -45,4 +45,41 @@ html[data-display-theme="light"] .side-look .pf { --side-cut: url("data:image/sv
   }
   .side-look[data-look="c"] .pf .pf-has-side::before { top: 24dvh; left: -80px; width: 372px; height: 190px; border: 2px dashed var(--pf-mut); rotate: -16deg; }
   .side-look[data-look="c"] .pf .pf-has-side::after { top: 46dvh; left: -40px; width: 330px; height: 250px; border: 2px dotted var(--pf-mut); rotate: 14deg; }
+
+  /* D: no block at all. The page grid runs through, the hero's two dashed orbits are the sidebar's edge, and the dot screen
+     sits in the lower corner. */
+  .side-look[data-look="d"] .pf .pf-side::before {
+    inset: auto;
+    top: -40dvh;
+    left: -420px;
+    width: 660px;
+    height: 180dvh;
+    border: 0;
+    border-right: 2px dashed var(--pf-mut);
+    border-radius: 50%;
+    border-image: none;
+    filter: none;
+    opacity: 0.75;
+  }
+  .side-look[data-look="d"] .pf .pf-side::after {
+    inset: 45% 40px 0 0;
+    mask-image: radial-gradient(circle at 0% 100%, black, transparent 70%);
+    background: radial-gradient(circle at center, var(--pf-mut) 0 1px, transparent 1.6px) 0 0 / 8px 8px;
+    opacity: 0.5;
+  }
+  .side-look[data-look="d"] .pf .pf-has-side::after {
+    content: "";
+    position: fixed;
+    z-index: 0;
+    top: -20dvh;
+    left: -440px;
+    width: 710px;
+    height: 135dvh;
+    border-right: 2px dotted var(--pf-mut);
+    border-radius: 50%;
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  .side-look[data-look="d"] .pf .pf-side :is(.pf-side-foot, .pf-ore, .pf-corebox) { border-color: var(--pf-mut); border-style: dashed; }
+  .side-look[data-look="d"] .pf .pf-tabs-group + .pf-tabs-group { border-top: 2px dotted var(--pf-mut); }
 }

@@ -4,14 +4,14 @@ import { isMandatory, NOTIFICATION_KINDS, switchableKinds } from "./notification
 const staffOnly = ["review-reshipped", "review-assignment", "staff-pay"];
 
 describe("switchableKinds", () => {
-  test("a builder sees no staff switch and no switch that is always on", () => {
+  test("a builder sees no staff switch, no switch that is always on and no switch for kudos", () => {
     const kinds = switchableKinds(null);
     for (const kind of staffOnly) expect(kinds).not.toContain(kind);
-    expect(kinds).toEqual(NOTIFICATION_KINDS.filter((kind) => !isMandatory(kind) && !staffOnly.includes(kind)));
+    expect(kinds).toEqual(NOTIFICATION_KINDS.filter((kind) => !isMandatory(kind) && kind !== "kudos" && !staffOnly.includes(kind)));
   });
 
   test("a reviewer sees all of them", () => {
-    expect(switchableKinds({ isReviewer: true, isFulfiller: false })).toEqual(NOTIFICATION_KINDS.filter((kind) => !isMandatory(kind)));
+    expect(switchableKinds({ isReviewer: true, isFulfiller: false })).toEqual(NOTIFICATION_KINDS.filter((kind) => !isMandatory(kind) && kind !== "kudos"));
   });
 
   test("a fulfiller sees the pay switch but not the reviewer ones", () => {

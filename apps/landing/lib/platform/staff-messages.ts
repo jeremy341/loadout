@@ -1,5 +1,5 @@
 // A message staff type themselves: the Notify page (one builder or everyone), the Builders page's mass Notify and the message to a
-// reviewer. Pixl writes the Notify ones to its in-app list only; here each also goes out as a DM from Hannes. The recipient's
+// reviewer. Each goes out as a DM from Hannes and leaves a notification row (notifications-data.ts). The recipient's
 // "team-message" switch is honoured and banned people are left out. The action that calls this has already checked the role.
 //
 // Every send is rate limited per sender and writes one audit row with the title and the counts, never the message text.
@@ -7,7 +7,7 @@
 // API:
 //   STAFF_MESSAGE_LIMITS                         one person: 30 a minute. Several or everyone: 5 an hour
 //   sendStaffMessage({ actorId, recipients, title, body, now? }) -> { ok: true, count, dms } | { ok: false, message }
-//       recipients: a list of person ids, or "everyone". count is who got the in-app row, dms how many DMs were queued.
+//       recipients: a list of person ids, or "everyone". count is who it was recorded for, dms how many DMs were queued.
 //   findRecipients(refs) -> person ids           for the ids and handles the staff pages post
 import { randomUUID } from "crypto";
 import { recordAudit } from "./audit";

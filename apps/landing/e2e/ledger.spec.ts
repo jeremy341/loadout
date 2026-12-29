@@ -25,7 +25,7 @@ test("the account menu lists Ledger with Profile, Orders, Referrals and Settings
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Account" }).click();
   const menu = page.getByRole("navigation", { name: "Account" });
-  await expect(menu.getByRole("link")).toHaveText(["Profile", "Ledger", "Notifications", "Orders", "Referrals", "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["Profile", "Ledger", "Orders", "Referrals", "Settings"]);
 });
 
 test("the balance block shows what you can spend, what is pending and what pending means", async ({ page }) => {

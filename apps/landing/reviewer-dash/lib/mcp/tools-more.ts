@@ -514,10 +514,10 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       return { hours_by_track: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 10) / 10])) };
     });
 
-  tool("notification_stats", "Notification counts", "owner", "Unread notices and how many were sent in the last 7 days.", none,
+  tool("notification_stats", "Notification counts", "owner", "How many notices were sent in the last 7 days.", none,
     async (_a, _access, src) => {
-      const [unread, week] = await Promise.all([db().notification.count({ where: { readAt: null } }), db().notification.groupBy({ by: ["kind"], where: { createdAt: { gte: since(src.now(), 7) } }, _count: { _all: true } })]);
-      return { unread, sent_last_7d: week.reduce((n, r) => n + r._count._all, 0), by_kind: Object.fromEntries(week.map((r) => [r.kind, r._count._all])) };
+      const week = await db().notification.groupBy({ by: ["kind"], where: { createdAt: { gte: since(src.now(), 7) } }, _count: { _all: true } });
+      return { sent_last_7d: week.reduce((n, r) => n + r._count._all, 0), by_kind: Object.fromEntries(week.map((r) => [r.kind, r._count._all])) };
     });
 
   // ---- community ------------------------------------------------------------

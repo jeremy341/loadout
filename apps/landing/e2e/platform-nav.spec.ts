@@ -30,7 +30,6 @@ const PATHS: [string, RegExp, Step[]][] = [
   ["Orders", /\/dashboard\/orders$/, [SIDEBAR("Orders")]],
   ["Docs", /\/docs\/start$/, [SIDEBAR("Docs")]],
   ["Ledger (Ore link)", /\/dashboard\/ledger$/, [{ region: "foot", name: /Ore/ }]],
-  ["Notifications (bell)", /\/dashboard\/notifications$/, [{ region: "foot", name: /^Notifications/ }]],
   ["Profile", /\/dashboard\/profile$/, [{ region: "account", name: "Account" }, { region: "account", name: "Profile" }]],
   ["Referrals", /\/dashboard\/referrals$/, [{ region: "account", name: "Account" }, { region: "account", name: "Referrals" }]],
   ["Settings", /\/dashboard\/settings$/, [{ region: "account", name: "Account" }, { region: "account", name: "Settings" }]],
@@ -121,9 +120,6 @@ for (const width of [1440, 700, 390]) {
     await openProjects(page);
     await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveCount(0);
-    // The bell is a full 44px target.
-    const bell = await page.getByRole("link", { name: /^Notifications/ }).boundingBox();
-    expect(bell && bell.width >= 44 && bell.height >= 44).toBe(true);
     await page.goto("/dashboard/settings?tab=display");
     const open = page.getByRole("button", { name: "Open display settings" });
     // The button is server-rendered disabled until the client has mounted the dialog, so a key press before then does nothing.

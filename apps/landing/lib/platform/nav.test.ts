@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { COMMUNITY_TABS } from "./community";
-import { ACCOUNT_MENU, currentLink, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, NOTIFICATIONS_HREF, PHONE_LINKS, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "./nav";
+import { ACCOUNT_MENU, currentLink, isBarePath, isLinkCurrent, LEDGER_HREF, legacyTarget, PHONE_LINKS, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "./nav";
 
 describe("participant sidebar", () => {
   test("has eight links in three groups, Projects first", () => {
@@ -55,14 +55,13 @@ describe("participant sidebar", () => {
     expect(new Set(SIDEBAR_LINKS.map((link) => link.href)).size).toBe(SIDEBAR_LINKS.length);
   });
 
-  test("the account menu holds Profile, Ledger, Notifications, Orders, Referrals and Settings", () => {
-    expect(ACCOUNT_MENU.map((item) => item.label)).toEqual(["Profile", "Ledger", "Notifications", "Orders", "Referrals", "Settings"]);
+  test("the account menu holds Profile, Ledger, Orders, Referrals and Settings", () => {
+    expect(ACCOUNT_MENU.map((item) => item.label)).toEqual(["Profile", "Ledger", "Orders", "Referrals", "Settings"]);
     for (const item of ACCOUNT_MENU) expect(item.href.startsWith("/dashboard/")).toBe(true);
   });
 
-  test("the Ore link leads to the Ledger and the bell to Notifications", () => {
+  test("the Ore link leads to the Ledger", () => {
     expect(LEDGER_HREF).toBe("/dashboard/ledger");
-    expect(NOTIFICATIONS_HREF).toBe("/dashboard/notifications");
   });
 });
 
@@ -77,7 +76,6 @@ describe("current link", () => {
     ["/dashboard/tracks/tools", "Projects"],
     ["/dashboard/explore", "Explore"],
     ["/dashboard/explore/abc", "Explore"],
-    ["/dashboard/notifications", null],
     ["/dashboard/builders/jolt", "Explore"],
     ["/dashboard/shop", "Shop"],
     ["/dashboard/shop/raspberry-pi-5", "Shop"],
@@ -117,7 +115,7 @@ describe("current link", () => {
 });
 
 // Every participant destination with a fixed address stays within two interactions of any page that
-// has the shell. One interaction is a click on a sidebar link, the Ore link or the bell. Two is a sidebar link then a tab in its
+// has the shell. One interaction is a click on a sidebar link, or the Ore link. Two is a sidebar link then a tab in its
 // section, the account menu then a link, Community's tab row, or the All news link on This Era. Addresses with an id are reached from a
 // list page and are covered by the browser test (e2e/platform-nav.spec.ts).
 describe("every fixed destination is reachable within two interactions", () => {
@@ -125,7 +123,6 @@ describe("every fixed destination is reachable within two interactions", () => {
   const note = (href: string, count: number) => clicks.set(href, Math.min(clicks.get(href) ?? Infinity, count));
   for (const link of SIDEBAR_LINKS) note(link.href, 1);
   note(LEDGER_HREF, 1);
-  note(NOTIFICATIONS_HREF, 1);
   for (const item of ACCOUNT_MENU) note(item.href, 2);
   for (const tab of COMMUNITY_TABS) note(tab.href, 2);
   note("/dashboard/community/news", 2); // the All news link on This Era
@@ -144,7 +141,6 @@ describe("every fixed destination is reachable within two interactions", () => {
     "/dashboard/orders",
     "/dashboard/profile",
     "/dashboard/ledger",
-    "/dashboard/notifications",
     "/dashboard/referrals",
     "/dashboard/settings",
     "/docs/start",

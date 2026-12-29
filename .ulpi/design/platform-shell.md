@@ -16,8 +16,8 @@ A working surface for builders, on a laptop or a phone. It keeps LOADOUT's field
 
 Changed 28 Dec 2026 on the owner's choice of the grouped rail and the drawn phone screen ([platform-plates.md](platform-plates.md)). It replaces the owner's 5 December decision to keep the sidebar as it was.
 
-- **Rail** (900px and up, `PlatformSidebar.tsx`). Flush left, 232px, flat plate fill, one 1px right edge. The wordmark, three labelled groups of links, the core box (below), then a foot on the links' edges: the Ore balance on its own line, then in one row the account (a 32px picture with the handle), the bell (`PlatformBell.tsx`) and the theme switch as two equal 44px icon buttons without boxes, all on one centre line. The account button fills the left cell (its menu opens beside the rail, inside the window); the Ore line links to the Ledger. The head and foot stay put; the links scroll between them if the window is too short. There is no top bar.
-- **Phone bars** (under 900px). A slim top bar: wordmark, Ore, bell. A fixed bottom bar (`PlatformTabBar.tsx`): Projects, Explore, Shop, Community, More. The page keeps the bar's height free at its end, and scroll padding keeps the focused control clear of both bars. More is filled on a page only the sheet leads to.
+- **Rail** (900px and up, `PlatformSidebar.tsx`). Flush left, 232px, flat plate fill, one 1px right edge. The wordmark, three labelled groups of links, the core box (below), then a foot on the links' edges: the Ore balance on its own line, then in one row the account (a 32px picture with the handle) and the theme switch as a 44px icon button without a box, on one centre line. The account button fills the left cell (its menu opens beside the rail, inside the window); the Ore line links to the Ledger. The head and foot stay put; the links scroll between them if the window is too short. There is no top bar.
+- **Phone bars** (under 900px). A slim top bar: wordmark, Ore. A fixed bottom bar (`PlatformTabBar.tsx`): Projects, Explore, Shop, Community, More. The page keeps the bar's height free at its end, and scroll padding keeps the focused control clear of both bars. More is filled on a page only the sheet leads to.
 - **More sheet** (under 900px). The rail's element, opened from the bottom with a scrim. It holds the links the bottom bar does not have, the core box, the account links, Sign out and the theme switch. It closes on Close, a press on the scrim, Escape, or following a link. While it is open the page and both bars are inert, Tab stays inside, and focus goes back to More on close. If the window grows past 900px while it is open, it closes.
 - **Docs** use the same rail and bars; the guide list takes the place of the groups.
 - **Focus frame** (`FocusFrame.tsx`). A focused task page (the project wizard, the ship page, the form page, sign-in) has no sidebar and no top bar: the LOADOUT grid, the film grain, one centred column, and a Display button in a short row above it. See [focus-and-sign-in.md](focus-and-sign-in.md).
@@ -38,7 +38,7 @@ Changed 28 Dec 2026 on the owner's choice of the grouped rail and the drawn phon
 | Docs | `/docs/start` | the whole public Docs |
 
 - The longest matching address wins. `currentLink(pathname)` returns the current link, or none for pages no link owns.
-- The account menu holds the links that are not in the sidebar: Profile, Ledger, Notifications, Orders, Referrals and Settings (`ACCOUNT_MENU`). The Ore link and the bell lead to the Ledger and Notifications.
+- The account menu holds the links that are not in the sidebar: Profile, Ledger, Orders, Referrals and Settings (`ACCOUNT_MENU`). The Ore link leads to the Ledger.
 - Explore has a tab row (`EXPLORE_TABS`): Builders (the feed and builder pages) and Ideas (the idea board, which keeps its own address).
 - `/dashboard` redirects permanently to `/dashboard/projects`. The Overview was removed on 16 Nov 2026 (owner, per the comment in `app/(platform)/dashboard/(shell)/page.tsx`). Its Next up strip and the four track levels now sit at the top of Projects. Earlier briefs that describe a live Overview are superseded.
 - The current link carries `aria-current` and one visible signal, an ink fill (light on dark or dark on light, Highlight in forced colours). `PlatformShell` takes an optional `current` address that marks a link in place of the page's own.
@@ -99,9 +99,9 @@ Page-top rules, current on this base:
 5. Phone (390px): no horizontal page scroll. Tab strips scroll inside themselves on one line. Filter choices wrap beside their label.
 6. Reduced motion: the top has no motion of its own.
 
-The pages the rule applies to: Projects, one project, Profile, Ledger, Orders, Notifications, Settings. Profile and project tabs keep their plain labels.
+The pages the rule applies to: Projects, one project, Profile, Ledger, Orders, Settings. Profile and project tabs keep their plain labels.
 
-The Ledger's kind filter is a `PaperSelect` labelled "Show". The Notifications page has no separate views.
+The Ledger's kind filter is a `PaperSelect` labelled "Show".
 
 ## Data states
 

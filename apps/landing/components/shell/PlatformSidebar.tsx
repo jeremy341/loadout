@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ACCOUNT_MENU, LEDGER_HREF, SIDEBAR_GROUPS, SIDEBAR_LINKS } from "@/lib/platform/nav";
 import { PlatformAccountLinks, PlatformAccountMenu } from "./PlatformAccountMenu";
-import { PlatformBell, useUnread } from "./PlatformBell";
 import { PlatformNav } from "./PlatformNav";
 import { PlatformTabBar } from "./PlatformTabBar";
 import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeToggle";
@@ -34,7 +33,7 @@ function OreLink({ ore, title }: Readonly<{ ore: number; title: string }>) {
 }
 
 // The participant navigation. From 900px up it is a flush rail that is always there: the wordmark, the grouped links, the depth box and a
-// foot in one row: the account menu with Ore under the handle, then notifications and the theme switch. Below 900px there is a slim top bar (wordmark, Ore, bell) and a
+// foot in one row: the account menu with Ore under the handle, then the theme switch. Below 900px there is a slim top bar (wordmark, Ore) and a
 // bottom bar of five; its More button opens the same element as a sheet with the links the bar does not have, the account links and the
 // theme switch. While the sheet is open everything behind it is inert, Tab stays inside, Escape or the Close button or a press on the
 // scrim closes it, and focus goes back to More.
@@ -43,7 +42,6 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
   const more = useRef<HTMLButtonElement>(null);
   const side = useRef<HTMLElement>(null);
   const id = useId();
-  const unread = useUnread();
   // In the documentation the logo goes back to where the reader came from: the homepage, or else the projects list.
   const docsOrigin = useDocsOrigin();
   const brandHref = docs && docsOrigin === "home" ? "/" : "/dashboard";
@@ -103,7 +101,6 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
         <Link className="pf-brand" href={brandHref}><span className="lg-text">LOADOUT</span></Link>
         <div className="pf-strip-end">
           <OreLink ore={ore} title={oreTitle} />
-          <PlatformBell unread={unread} />
         </div>
       </div>
       <div className="pf-scrim" data-open={open} aria-hidden="true" onClick={() => close(true)} />
@@ -128,7 +125,6 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
         <div className="pf-side-foot">
           <OreLink ore={ore} title={oreTitle} />
           <PlatformAccountMenu handle={handle} avatar={avatar} />
-          <PlatformBell unread={unread} />
           <PlatformThemeToggle className="pf-side-theme" showLabel />
         </div>
       </aside>

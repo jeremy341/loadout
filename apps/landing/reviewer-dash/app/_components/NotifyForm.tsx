@@ -184,7 +184,7 @@ export function NotifyForm() {
             <Button type="submit" icon="send-fill">
               Send
             </Button>
-            <Muted className="text-sm">Goes to the in-app list and, for linked Slack accounts, as a DM from Hannes.</Muted>
+            <Muted className="text-sm">Goes as a Slack DM from Hannes. Builders with no linked Slack account won’t get it.</Muted>
           </div>
         </form>
       </Card>

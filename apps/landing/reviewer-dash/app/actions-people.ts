@@ -139,7 +139,7 @@ export async function messageReviewer(formData: FormData): Promise<void> {
   if (recipients.length !== 1) redirect(withNotice(back, "error", "That person has no account here, so nothing was sent."));
   const result = await sendStaffMessage({ actorId: access.session.personId, recipients, title: `Message from ${access.session.name} on the LOADOUT team`.slice(0, 120), body: message });
   if (!result.ok) redirect(withNotice(back, "error", result.message));
-  redirect(withNotice(back, "ok", result.dms > 0 ? "Message sent." : "Message sent to their in-app list. They have no Slack account linked."));
+  redirect(withNotice(back, result.dms > 0 ? "ok" : "error", result.dms > 0 ? "Message sent." : "Not delivered. They have no Slack account linked."));
 }
 
 // A typed handle or Slack ID, matched without regard to case, so "U0ABC" or "@Sam" finds the account. A sample server with no

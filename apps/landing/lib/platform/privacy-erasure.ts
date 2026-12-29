@@ -1,5 +1,6 @@
 // Server-only account erasure. Each request is finalized in one database transaction per person; media paths are snapshotted under
 // the journal lock and physical files are removed after the database commit.
+import { clipOutbox, noticeKind } from "./bot/outbox";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import { purgeErasedAirtableRows } from "./airtable-submit";
@@ -107,7 +108,7 @@ async function releaseTeamCredit(tx: Tx, personId: string, now: Date): Promise<v
   }
 }
 
-// Notifications other people hold that start with this person's handle (follows, invites, referrals) or link to
+// Notifications and Slack messages other people hold that start with this person's handle (follows, invites, referrals) or link to
 // their profile. An older handle, from before a rename, is not on record and cannot be found.
 const HANDLE_TITLE_KINDS = ["follow", "collab-invite", "collab-accepted", "referral-qualified"];
 
@@ -126,6 +127,23 @@ async function scrubHandleFromNotifications(tx: Tx, handle: string): Promise<voi
       where: { id: row.id },
       data: {
         title: named ? clipText(`A deleted builder ${row.title.slice(prefix.length)}`, TITLE_MAX) : row.title,
+        href: row.href === profile ? null : row.href,
+      },
+    });
+  }
+  // The same words wait in the bot's outbox until a week after they are sent.
+  const messages = await tx.botOutbox.findMany({
+    where: { OR: [{ href: profile }, { kind: { in: HANDLE_TITLE_KINDS.map(noticeKind) }, text: { startsWith: prefix } }] },
+    select: { id: true, kind: true, text: true, href: true },
+  });
+  const named = new Set(HANDLE_TITLE_KINDS.map(noticeKind));
+  for (const row of messages) {
+    const says = named.has(row.kind) && row.text.startsWith(prefix);
+    if (!says && row.href !== profile) continue;
+    await tx.botOutbox.update({
+      where: { id: row.id },
+      data: {
+        text: says ? clipOutbox(`A deleted builder ${row.text.slice(prefix.length)}`) : row.text,
         href: row.href === profile ? null : row.href,
       },
     });

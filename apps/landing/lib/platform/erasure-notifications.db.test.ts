@@ -10,6 +10,7 @@ const RUN = Date.now().toString(36);
 const HANDLE = `gone_${RUN}`;
 const LOOKALIKE = `gonex${RUN}`;
 const PAST = new Date(Date.now() - 60 * 86_400_000);
+const SLACK = `UFRIEND${RUN.toUpperCase()}`.slice(0, 11);
 const ids: string[] = [];
 
 async function builder(handle: string): Promise<string> {
@@ -25,6 +26,7 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
     const leaving = await builder(HANDLE);
     const lookalike = await builder(LOOKALIKE);
     friend = await builder(`friend_${RUN}`);
+    await db().person.update({ where: { id: friend }, data: { slackId: SLACK } });
     const friendProject = (await db().project.create({ data: { ownerId: friend, title: "Friend project", track: "Tools" } })).id;
     const leavingProject = (await db().project.create({ data: { ownerId: leaving, title: "Leaving project", track: "Tools" } })).id;
 
@@ -43,6 +45,7 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
 
   afterAll(async () => {
     await db().erasureRequest.deleteMany({ where: { personId: { in: ids } } });
+    await db().botOutbox.deleteMany({ where: { slackId: SLACK } });
     await db().person.deleteMany({ where: { id: { in: ids } } });
   });
 
@@ -61,5 +64,19 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
     const hrefs = (await rows()).map((row) => row.href);
     expect(hrefs).not.toContain(`/dashboard/builders/${HANDLE}`);
     expect(hrefs).toContain(`/dashboard/builders/${LOOKALIKE}`);
+  });
+
+  test("follows and invites reach Slack, and the queued messages lose the handle too", async () => {
+    const messages = await db().botOutbox.findMany({ where: { slackId: SLACK }, select: { kind: true, text: true, href: true } });
+    expect(messages.map((row) => row.text).sort()).toEqual(
+      [
+        "A deleted builder followed you",
+        "A deleted builder invited you to Leaving project",
+        "A deleted builder joined Friend project",
+        `${LOOKALIKE} followed you`,
+      ].sort(),
+    );
+    expect(messages.map((row) => row.kind).sort()).toEqual(["notice:collab-accepted", "notice:collab-invite", "notice:follow", "notice:follow"]);
+    expect(messages.map((row) => row.href)).not.toContain(`/dashboard/builders/${HANDLE}`);
   });
 });

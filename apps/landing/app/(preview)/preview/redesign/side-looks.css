@@ -1,0 +1,48 @@
+/* Preview only: three ways to draw the sidebar as a cut-out like the homepage's hero pictures. The chosen one moves into the
+   platform styles and this file goes. */
+.side-look { display: contents; }
+.side-look .pf { --side-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M3 8 8 3 16 3 41 1.8 66 3.4 91 2 116 2.4 141 3.6 166 1.9 191 3.2 216 3 218 2.6 229.6 14 229 16 230.2 41 228.4 66 230 91 229.2 116 228.2 141 230 166 228.8 191 229 216 229 224 224 229 216 229 191 228.6 166 229.6 141 228.2 116 230 91 229.8 66 228.4 41 230.2 16 229 13 229.6 3 219 3 216 3.4 191 2.2 166 3.8 141 3 116 1.8 91 3.6 66 2 41 3 16Z' fill='%23303536' stroke='%23fbf3e4' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+html[data-display-theme="light"] .side-look .pf { --side-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M3 8 8 3 16 3 41 1.8 66 3.4 91 2 116 2.4 141 3.6 166 1.9 191 3.2 216 3 218 2.6 229.6 14 229 16 230.2 41 228.4 66 230 91 229.2 116 228.2 141 230 166 228.8 191 229 216 229 224 224 229 216 229 191 228.6 166 229.6 141 228.2 116 230 91 229.8 66 228.4 41 230.2 16 229 13 229.6 3 219 3 216 3.4 191 2.2 166 3.8 141 3 116 1.8 91 3.6 66 2 41 3 16Z' fill='%23fbf3e4' stroke='%231a1714' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+@media (min-width: 900px) {
+  .side-look .pf { --pf-side-w: 248px; }
+  .side-look .pf .pf-side { border: 0; background: transparent; isolation: isolate; }
+  .side-look .pf .pf-side::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border: 16px solid transparent;
+    border-image: var(--side-cut) 16 fill / 16px / 0 round;
+    filter: drop-shadow(4px 6px 4px rgb(0 0 0 / 45%));
+    pointer-events: none;
+  }
+  /* The dot screen of the hero pictures, under the words and growing toward the lower right. */
+  .side-look .pf .pf-side::after {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    z-index: -1;
+    background: radial-gradient(circle at center, rgb(0 0 0 / 70%) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px;
+    mask-image: linear-gradient(160deg, transparent 25%, black 95%);
+    pointer-events: none;
+  }
+
+  /* A and C: the panel floats free of the window. */
+  .side-look[data-look="a"] .pf .pf-side, .side-look[data-look="c"] .pf .pf-side { top: 12px; height: calc(100dvh - 24px); margin: 12px 0 12px 12px; }
+
+  /* B: fixed to the left edge; only its right side is cut, with a stitched line inside it. */
+  .side-look[data-look="b"] .pf .pf-side::before { inset: -16px 0 -16px -16px; }
+  .side-look[data-look="b"] .pf .pf-side::after { inset: 0 11px 0 0; border-right: 2px dashed var(--pf-rule); mask-image: none; background: radial-gradient(circle at center, rgb(0 0 0 / 70%) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px; mask-image: linear-gradient(160deg, transparent 30%, black 100%); }
+
+  /* C: the hero's two dashed orbits pass behind the panel. */
+  .side-look[data-look="c"] .pf .pf-has-side::before, .side-look[data-look="c"] .pf .pf-has-side::after {
+    content: "";
+    position: fixed;
+    z-index: 0;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .side-look[data-look="c"] .pf .pf-has-side::before { top: 24dvh; left: -80px; width: 372px; height: 190px; border: 2px dashed var(--pf-mut); rotate: -16deg; }
+  .side-look[data-look="c"] .pf .pf-has-side::after { top: 46dvh; left: -40px; width: 330px; height: 250px; border: 2px dotted var(--pf-mut); rotate: 14deg; }
+}

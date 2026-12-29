@@ -146,7 +146,6 @@ const prisma = {
   $queryRaw: projectAggregate,
   project: { findMany: projectFindMany, count: async () => 1 },
   person: { findUnique: async () => ({ bannedAt: null }) },
-  notificationPref: { findMany: async () => [] },
   notification: { create: async () => {} },
   requisitionUse: { findMany: requisitionFindMany, groupBy: requisitionGroupBy },
   $transaction: async <T>(work: (client: ReturnType<typeof transactionClient>["client"]) => Promise<T>) => {

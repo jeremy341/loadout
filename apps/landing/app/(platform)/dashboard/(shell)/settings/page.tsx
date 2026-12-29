@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { KeyRowView, ScopeInfo } from "@/app/_components/platform/ApiKeysSection";
 import { SettingsView, type SettingsTabView } from "@/app/_components/platform/SettingsView";
 import { API_SCOPES, MAX_ACTIVE_KEYS } from "@/lib/platform/api-keys";
-import { isSlackId } from "@/lib/platform/bot/auth";
 import { listApiKeys } from "@/lib/platform/api-keys-data";
 import { SCOPE_INFO } from "@/lib/platform/api-scope-info";
 import { db } from "@/lib/platform/db";
@@ -11,8 +10,6 @@ import { erasureStatus } from "@/lib/platform/privacy-data";
 import { eligibilityFor } from "@/lib/platform/eligibility-gate";
 import { eligibilityMessage } from "@/lib/platform/eligibility";
 import { hcaConfig } from "@/lib/platform/hca";
-import { switchableKinds } from "@/lib/platform/notifications";
-import { getPrefs } from "@/lib/platform/notifications-data";
 import { getOwnProfile } from "@/lib/platform/profile-data";
 import { parseSettingsTab, type SettingsTab } from "@/lib/platform/settings-tabs";
 import { requireViewer } from "@/lib/platform/session";
@@ -34,10 +31,6 @@ const READ: Record<SettingsTab, (viewer: Viewer) => Promise<SettingsTabView>> = 
   account: async (viewer) => {
     const [profile, eligibility] = await Promise.all([getOwnProfile(viewer.id), eligibilityFor(viewer)]);
     return { tab: "account", name: viewer.displayName, email: viewer.email, handle: profile?.handle ?? null, eligibility: eligibilityMessage(eligibility), connected: hcaConfig() !== null };
-  },
-  notifications: async (viewer) => {
-    const [prefs, person] = await Promise.all([getPrefs(viewer.id), db().person.findUnique({ where: { id: viewer.id }, select: { slackId: true } })]);
-    return { tab: "notifications", initial: prefs, kinds: switchableKinds(viewer.access), linked: isSlackId(person?.slackId) };
   },
   display: async () => ({ tab: "display" }),
   privacy: async (viewer) => {

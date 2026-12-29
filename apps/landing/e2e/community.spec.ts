@@ -639,7 +639,7 @@ test.describe("Community lists explain both their full and their empty state", (
     } else {
       await expect(empty).toHaveCount(0);
       await expect(page.getByRole("list", { name: "This week, by approved hours" })).toHaveCount(1);
-      await expect(rows.first().locator(".cm-hours")).toContainText(" H");
+      await expect(rows.first().locator(".cm-depth")).toContainText(" M");
       await expect(rows.first().locator(".cm-rank")).toBeVisible();
     }
   });

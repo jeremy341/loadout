@@ -6,7 +6,7 @@
 // still borrows BUILDERS, the invented team. The Era rules are in plans/ROADMAP.md. The other rules here (no shop suggestions or
 // voting, no permanent discounts for rank, no endless feed, no reposts) are in the internal plans.
 
-import { formatDepth, type Track } from "./progress";
+import type { Track } from "./progress";
 
 const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? "") : (value ?? "")).trim().toLowerCase();
 
@@ -226,7 +226,9 @@ export function visibleSnapshotRows(
 
 // Depth is 1 m per approved hour. All time it is the depth reached; in a week it is the depth gained.
 export function depthLabel(range: LeaderboardRange, approvedHours: number): string {
-  return range === "week" ? `${Math.max(0, Math.floor(approvedHours))} M deeper` : formatDepth(approvedHours);
+  // Not rounded down: on the board two builders half an hour apart must not read as the same depth.
+  const metres = Number.isFinite(approvedHours) ? Math.max(0, approvedHours) : 0;
+  return range === "week" ? `${metres} M deeper` : `${metres} M`;
 }
 
 // ---- Show & Tell ----

@@ -9,6 +9,7 @@ import { PlatformNav } from "./PlatformNav";
 import { PlatformTabBar } from "./PlatformTabBar";
 import { PlatformThemeToggle } from "@/app/_components/platform/PlatformThemeToggle";
 import { useDocsOrigin } from "@/app/docs/docs-origin";
+import { SideDots } from "@/components/brand/SideDots";
 
 const DESKTOP = "(min-width: 900px)";
 // What the open sheet covers. All of it is inert until the sheet closes.
@@ -105,6 +106,7 @@ export function PlatformSidebar({ ore, oreTitle, handle, avatar = null, docs, co
       </div>
       <div className="pf-scrim" data-open={open} aria-hidden="true" onClick={() => close(true)} />
       <aside ref={side} id={id} className="pf-side" data-open={open} aria-label="Site" onKeyDown={keys}>
+        <SideDots />
         <div className="pf-side-head">
           <Link className="pf-brand" href={brandHref} onClick={() => close(false)}><span className="lg-text">LOADOUT</span></Link>
           <button type="button" className="pf-btn pf-side-close" onClick={() => close(true)}>Close</button>

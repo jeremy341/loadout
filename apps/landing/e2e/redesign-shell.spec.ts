@@ -64,9 +64,10 @@ test("at 1440 the rail holds three groups of links, and Account, the bell, Ore a
   // The phone bars are not here.
   await expect(page.locator(".pf-strip")).toBeHidden();
   await expect(page.locator(".pf-tabbar")).toBeHidden();
-  // A flush rail, 232px wide, as tall as the window, and nothing reserved beside it.
+  // A sheet 8px in from the window inside a 232px column, with its dot screen, and nothing reserved beside it.
   const box = await side.boundingBox();
-  expect(box).toEqual({ x: 0, y: 0, width: 232, height: 900 });
+  expect(box).toEqual({ x: 8, y: 8, width: 224, height: 884 });
+  await expect(side.locator("canvas.pf-side-dots")).toHaveCount(1);
   await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
   const mainBox = await page.locator("#platform-main").boundingBox();
   expect(mainBox && mainBox.x >= 232 && mainBox.y === 0).toBe(true);

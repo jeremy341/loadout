@@ -168,14 +168,15 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
 }
 .pf .pf-account-avatar { display: block; flex: none; width: 32px; height: 32px; object-fit: cover; }
 .pf .pf-account-button svg { flex: none; width: 32px; height: 32px; background: var(--pf-paper-sunk); color: var(--pf-fg); }
-/* The rail is a slightly see-through sheet of paper: the torn edge of the project cards, a screen of fine dots and dashed rules.
-   It sits a little in from the window so all four edges show. */
+/* The rail is a slightly see-through sheet of paper: the torn edge of the project cards, dashed rules and a screen of dots that
+   moves with the pointer (components/brand/SideDots.tsx). It sits a little in from the window so all four edges show. */
+.pf .pf-side-dots { display: none; }
 @media (min-width: 900px) {
   .pf .pf-side { top: var(--pf-space-2); height: calc(100dvh - 2 * var(--pf-space-2)); margin: var(--pf-space-2) 0 var(--pf-space-2) var(--pf-space-2); border: 0; background: transparent; isolation: isolate; }
-  .pf .pf-side::before, .pf .pf-side::after {
-    content: "";
+  .pf .pf-side::before, .pf .pf-side-dots {
     position: absolute;
     inset: 0;
+    z-index: -1;
     pointer-events: none;
     mask:
       var(--pf-paper-top) top / 216px 4px repeat-x,
@@ -185,17 +186,17 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
       linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
   }
-  .pf .pf-side::before { z-index: -1; background: color-mix(in srgb, var(--pf-paper) 72%, transparent); }
-  .pf .pf-side::after { z-index: -1; background: radial-gradient(circle at center, color-mix(in srgb, var(--pf-mut) 36%, transparent) 0 1px, transparent 1.6px) 0 0 / 8px 8px; }
+  .pf .pf-side::before { content: ""; background: color-mix(in srgb, var(--pf-paper) 72%, transparent); }
+  .pf .pf-side-dots { display: block; width: 100%; height: 100%; color: var(--pf-mut); }
   .pf .pf-side :is(.pf-side-foot, .pf-ore, .pf-corebox) { border-style: dashed; }
   .pf .pf-side .pf-tabs-group + .pf-tabs-group { border-top: var(--pf-bw-1) dashed var(--pf-rule); }
 }
-html[data-hide-markings="true"] .pf .pf-side::after { display: none; }
+html[data-hide-markings="true"] .pf .pf-side-dots { display: none; }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side::before { background: var(--pf-paper); }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side::after { display: none; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side-dots { display: none; }
 @media (forced-colors: active), (prefers-contrast: more) {
   .pf .pf-side::before { background: var(--pf-paper); }
-  .pf .pf-side::after { display: none; }
+  .pf .pf-side-dots { display: none; }
 }
 @media (forced-colors: active) { .pf .pf-side { border-right: var(--pf-bw-1) solid CanvasText; } }
 

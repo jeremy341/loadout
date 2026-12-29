@@ -87,7 +87,14 @@ test("Explore is one view, and the removed Ideas addresses land on it", async ({
 test("the current link has one signal, an ink fill, in the rail and in the bottom bar", async ({ page }) => {
   await setup(page, 1440, 900);
   await openProjects(page);
-  const [ink, plate] = await page.locator(".pf-side").evaluate((side) => [getComputedStyle(side).color, getComputedStyle(side).backgroundColor]);
+  // The rail is see-through, so the paper colour is read from its token.
+  const [ink, plate] = await page.locator(".pf-side").evaluate((side) => {
+    const probe = side.appendChild(document.createElement("span"));
+    probe.style.color = "var(--pf-paper)";
+    const paper = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(side).color, paper];
+  });
   const nav = page.getByRole("navigation", { name: "Participant" });
   const current = nav.getByRole("link", { name: "Projects" });
   const other = nav.getByRole("link", { name: "Explore" });

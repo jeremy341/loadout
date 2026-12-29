@@ -20,6 +20,7 @@
 
 /* 3. Track levels: each track's way to level 20. */
 .trail-levels { position: relative; display: grid; gap: var(--pf-space-2); margin: 0 0 var(--pf-space-5); }
-.trail-track { display: grid; grid-template-columns: 110px minmax(0, 1fr) 80px; align-items: center; gap: var(--pf-space-4); font: 600 var(--pf-text-14)/1.3 var(--pf-font-ui); }
+.trail-track { display: grid; grid-template-columns: 110px minmax(0, 1fr) 104px; align-items: center; gap: var(--pf-space-4); font: 600 var(--pf-text-14)/1.3 var(--pf-font-ui); }
 .trail-track > div { position: relative; height: 40px; }
+.trail-track > span:last-child { white-space: nowrap; text-align: end; }
 .trail-track .trail-stop { width: 14px; height: 14px; }

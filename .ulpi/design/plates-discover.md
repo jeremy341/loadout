@@ -6,6 +6,9 @@ New project and Shop and asked for the rest of the platform to match.
 ## What changes
 - **Explore:** the Builders and Ideas tabs and the find line share one row. A line names the list ("All projects", "Saved projects",
   "Search results") and counts it. The cards and their covers do not change.
+- **Explore, Flagships (29 Dec 2026, owner):** the large first card is always a project a reviewer marked as a Flagship, and it says
+  "Flagship". Marked projects lead the list and the track views, newest mark first, however old they are; the rest keep their order.
+  With nothing marked there is no large card. Search results keep their ranking.
 - **Ideas:** Share idea is the one filled button, in the page header. The status choices sit on the line over the list. Ideas are ruled rows
   of one plate: the words at the left, the votes and the way to apply at the right. An open form takes the row's whole width.
 - **One idea:** the text on the sheet, with a plate beside it for the votes and the one action. Its author sees the applications under it.

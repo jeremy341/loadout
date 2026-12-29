@@ -30,7 +30,7 @@ export function LeaderList({ rows, range, label, you = null }: { rows: LeaderRow
               {ahead ? <span className="cm-gap">{Math.round((ahead.hours - row.hours) * 10) / 10} H behind {ahead.handle}</span> : null}
             </span>
             {top ? null : <span className="cm-blocks" aria-hidden="true" style={{ "--cm-share": `${(row.hours / most) * 100}%` } as CSSProperties} />}
-            <span className="cm-hours">{row.hours} H <span className="pf-sr">approved</span></span>
+            <span className="cm-hours">{row.hours} H <span className={top ? undefined : "pf-sr"}>approved</span></span>
             <span className="cm-depth">
               {metres}
               {deeper === undefined ? null : <span className="cm-deeper"> deeper</span>}

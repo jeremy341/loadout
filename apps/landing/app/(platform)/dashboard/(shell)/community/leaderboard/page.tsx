@@ -14,5 +14,5 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const range = parseLeaderboardRange((await searchParams).range);
   const board = await leaderboard(range, viewer.id);
 
-  return <LeaderboardView range={range} asOf={board.asOf} rows={board.rows} />;
+  return <LeaderboardView range={range} asOf={board.asOf} rows={board.rows} you={board.you} />;
 }

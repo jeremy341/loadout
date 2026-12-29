@@ -9,7 +9,7 @@ import { OrePrice } from "../ShopCard";
 import "../records.css";
 import "./custom-orders.css";
 import { DayLabel } from "./DayLabel";
-import { CustomOrderRequestForm } from "./RequestForm";
+import { NewRequest } from "./NewRequest";
 import { RequestStatus } from "./RequestStatus";
 
 export type CustomOrderRow = {
@@ -58,7 +58,8 @@ function Requests({ requests }: Readonly<Pick<Props, "requests">>) {
   );
 }
 
-// The Custom Orders page as plain props: the request form with the requests beside it, or the requests alone while no form is open.
+// The Custom Orders page as plain props: the requests across the page, and above them a button that opens the request form. With no
+// request yet the form is already open. While no request can be made there is only the list.
 export function CustomOrdersView({ enabled, permission, requests }: Readonly<Props>) {
   const open = enabled && permission.ok;
   return (
@@ -74,14 +75,8 @@ export function CustomOrdersView({ enabled, permission, requests }: Readonly<Pro
       )}
       {enabled && !permission.ok ? <Callout tone="warning" title="You cannot request an item yet">{permission.message}</Callout> : null}
 
-      {open ? (
-        <div className="pf-rec-page">
-          <div className="pf-rec-main"><CustomOrderRequestForm /></div>
-          <div className="pf-rec-side"><Requests requests={requests} /></div>
-        </div>
-      ) : (
-        <Requests requests={requests} />
-      )}
+      {open ? <NewRequest first={requests.length === 0} /> : null}
+      <Requests requests={requests} />
     </div>
   );
 }

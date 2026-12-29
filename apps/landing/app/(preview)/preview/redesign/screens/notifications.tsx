@@ -1,5 +1,5 @@
 import { NotificationsView } from "@/app/_components/platform/NotificationsView";
-import { prefsView } from "@/lib/platform/notifications";
+import { prefsView, switchableKinds } from "@/lib/platform/notifications";
 import { PreviewShell } from "./shell";
 
 const item = (id: string, createdAt: string, title: string, body: string, href: string, read: boolean) => ({ id, title, body, href, read, createdAt: `${createdAt}:00.000Z` });
@@ -15,7 +15,7 @@ const ITEMS = [
 export default function NotificationsScreen() {
   return (
     <PreviewShell current="/dashboard/notifications">
-      <NotificationsView items={ITEMS} nextCursor={null} prefs={prefsView([{ kind: "follow", enabled: false }])} />
+      <NotificationsView items={ITEMS} nextCursor={null} prefs={prefsView([{ kind: "follow", enabled: false }])} kinds={switchableKinds(null)} />
     </PreviewShell>
   );
 }

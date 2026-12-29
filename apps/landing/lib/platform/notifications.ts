@@ -40,6 +40,19 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export const MANDATORY_KINDS: readonly NotificationKind[] = ["moderation", "team-access"];
 export const isMandatory = (kind: NotificationKind): boolean => MANDATORY_KINDS.includes(kind);
 
+// The kinds only staff are ever sent. Their switches are not shown to anyone else.
+const REVIEWER_KINDS: readonly NotificationKind[] = ["review-reshipped", "review-assignment"];
+
+// The switches one person sees: every kind that can be switched off and can reach them. `staff` is null for a builder.
+export function switchableKinds(staff: { isReviewer: boolean; isFulfiller: boolean } | null): NotificationKind[] {
+  return NOTIFICATION_KINDS.filter((kind) => {
+    if (isMandatory(kind)) return false;
+    if (REVIEWER_KINDS.includes(kind)) return Boolean(staff?.isReviewer);
+    if (kind === "staff-pay") return Boolean(staff?.isReviewer || staff?.isFulfiller);
+    return true;
+  });
+}
+
 export const TITLE_MAX = 120;
 export const BODY_MAX = 500;
 export const HREF_MAX = 300;

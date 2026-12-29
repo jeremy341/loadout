@@ -67,6 +67,9 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-session-sh
 .pf .cm-leader thead th { color: var(--pf-mut); }
 .pf .cm-leader :is(th, td):nth-child(n + 3) { text-align: end; }
 .pf .cm-leader tbody th.cm-handle { border: 0; font-size: var(--pf-text-16); font-weight: 600; overflow-wrap: anywhere; }
+.pf .cm-leader tbody th.cm-handle a { display: inline-flex; align-items: center; min-height: var(--pf-control); margin-block: calc(-1 * var(--pf-space-2)); color: inherit; text-underline-offset: var(--pf-space-1); }
+.pf .cm-leader tbody tr[data-you] > * { background: var(--pf-field); }
+.pf .cm-you { display: inline-block; margin-inline-start: var(--pf-space-2); padding: 2px 8px; border: 1px solid var(--pf-edge); font-size: var(--pf-text-12); }
 .pf .cm-rank { color: var(--pf-paper-title); font-family: var(--pf-font-display); font-size: var(--pf-text-22); font-weight: 700; line-height: 1; white-space: nowrap; }
 .pf .cm-tie { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 .pf .cm-num { font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }

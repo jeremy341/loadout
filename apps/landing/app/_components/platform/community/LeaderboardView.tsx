@@ -7,7 +7,7 @@ import { LeaderTable } from "./LeaderTable";
 
 // The leaderboard as plain props: the page reads the nightly snapshot, this draws it. The range and the snapshot's day share the line
 // over the table.
-export function LeaderboardView({ range, asOf, rows }: Readonly<{ range: LeaderboardRange; asOf: string | null; rows: LeaderRow[] }>) {
+export function LeaderboardView({ range, asOf, rows, you = null }: Readonly<{ range: LeaderboardRange; asOf: string | null; rows: LeaderRow[]; you?: string | null }>) {
   return (
     <>
       <CommunityHead title="Leaderboard" path={`${COMMUNITY_HOME}/leaderboard`}>Ranked by approved hours. Equal hours share a rank. Depth is 1 m per hour.</CommunityHead>
@@ -30,7 +30,7 @@ export function LeaderboardView({ range, asOf, rows }: Readonly<{ range: Leaderb
           <Link href="/dashboard/settings">Settings</Link> page.
         </EmptyState>
       ) : (
-        <LeaderTable rows={rows} range={range} caption={`${LEADERBOARD_RANGE_LABELS[range]}, by approved hours`} />
+        <LeaderTable rows={rows} range={range} you={you} caption={`${LEADERBOARD_RANGE_LABELS[range]}, by approved hours`} />
       )}
     </>
   );

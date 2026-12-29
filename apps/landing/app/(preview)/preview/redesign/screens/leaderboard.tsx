@@ -15,7 +15,7 @@ const ROWS = rankRows([
 export default function LeaderboardScreen() {
   return (
     <PreviewShell current="/dashboard/community">
-      <LeaderboardView range="week" asOf="2026-12-27" rows={ROWS} />
+      <LeaderboardView range="week" asOf="2026-12-27" rows={ROWS} you="drillbit" />
     </PreviewShell>
   );
 }

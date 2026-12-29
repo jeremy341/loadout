@@ -87,14 +87,14 @@ test("Explore is one view, and the removed Ideas addresses land on it", async ({
 test("the current link has one signal: a paper tag in the rail, an ink fill in the bottom bar", async ({ page }) => {
   await setup(page, 1440, 900);
   await openProjects(page);
-  // The rail is see-through, so the colours are read from their tokens.
-  const [ink, edge, tag] = await page.locator(".pf-side").evaluate((side) => {
+  // The tag's colours follow the theme, and the rail is see-through, so they are read from their tokens.
+  const [ink, tagInk, tag] = await page.locator(".pf-side").evaluate((side) => {
     const probe = side.appendChild(document.createElement("span"));
     const read = (token: string) => {
       probe.style.color = `var(${token})`;
       return getComputedStyle(probe).color;
     };
-    const colours = [getComputedStyle(side).color, read("--pf-edge"), read("--pf-sticker-edge")];
+    const colours = [getComputedStyle(side).color, read("--pf-tag-ink"), read("--pf-tag")];
     probe.remove();
     return colours;
   });
@@ -102,7 +102,7 @@ test("the current link has one signal: a paper tag in the rail, an ink fill in t
   const nav = page.getByRole("navigation", { name: "Participant" });
   const current = nav.getByRole("link", { name: "Projects" });
   const other = nav.getByRole("link", { name: "Explore" });
-  await expect(current).toHaveCSS("color", edge);
+  await expect(current).toHaveCSS("color", tagInk);
   expect(await current.evaluate(tagFill)).toBe(tag);
   await expect(other).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect(await other.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");

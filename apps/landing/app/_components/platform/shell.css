@@ -207,14 +207,17 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-si
 /* In the sidebar the current link is a torn paper tag, stuck on a little crooked, with a dot screen on its free side.
    Forced colours and strong contrast keep the plain ink fill above. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
+  /* Cream paper on the dark sheet; on the light sheet cream would vanish, so there the tag is ink. */
+  .pf .pf-side { --pf-tag: var(--pf-sticker-edge); --pf-tag-ink: var(--pf-edge); --pf-tag-shadow: var(--pf-edge); }
+  html[data-display-theme="light"] .pf .pf-side { --pf-tag: var(--pf-fg); --pf-tag-ink: var(--pf-paper); --pf-tag-shadow: color-mix(in srgb, var(--pf-edge) 28%, transparent); }
   html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"]) {
     position: relative;
     isolation: isolate;
     border-color: transparent;
     background: transparent;
-    color: var(--pf-edge);
+    color: var(--pf-tag-ink);
     rotate: -1.6deg;
-    filter: drop-shadow(3px 4px 0 var(--pf-edge));
+    filter: drop-shadow(3px 4px 0 var(--pf-tag-shadow));
   }
   html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after {
     content: "";
@@ -222,8 +225,8 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-si
     inset: -2px;
     z-index: -1;
     background:
-      radial-gradient(circle at center, color-mix(in srgb, var(--pf-edge) 55%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
-      var(--pf-sticker-edge);
+      radial-gradient(circle at center, color-mix(in srgb, var(--pf-tag-ink) 45%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+      var(--pf-tag);
     mask:
       var(--pf-paper-top) top / 216px 4px repeat-x,
       var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
@@ -235,9 +238,9 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-si
   /* The dots stay off the words. */
   html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"] > span, .pf-account-button[data-current="true"] .pf-account-name) {
     padding-right: var(--pf-space-2);
-    background: var(--pf-sticker-edge);
+    background: var(--pf-tag);
   }
-  html[data-hide-markings="true"] .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after { background: var(--pf-sticker-edge); }
+  html[data-hide-markings="true"] .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after { background: var(--pf-tag); }
 }
 
 @media (forced-colors: active) {

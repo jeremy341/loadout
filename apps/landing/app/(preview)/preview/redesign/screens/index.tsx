@@ -26,7 +26,6 @@ import SettingsScreen, { SettingsDisplayScreen, SettingsPrivacyScreen, SettingsA
 import ShipScreen from "./ship";
 import ShopScreen from "./shop";
 import ShopItemScreen from "./shop-item";
-import SidebarFloatingScreen, { SidebarEdgeScreen, SidebarOpenScreen, SidebarOrbitScreen } from "./sidebar";
 import TrackScreen from "./track";
 import WishlistScreen from "./wishlist";
 
@@ -64,9 +63,5 @@ export const SCREENS: Record<string, ComponentType> = {
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,
   track: TrackScreen,
-  "sidebar-a": SidebarFloatingScreen,
-  "sidebar-b": SidebarEdgeScreen,
-  "sidebar-c": SidebarOrbitScreen,
-  "sidebar-d": SidebarOpenScreen,
   "missing-page": MissingPageScreen,
 };

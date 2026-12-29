@@ -9,7 +9,7 @@ export function CommunityHead({ title, path, children, back }: Readonly<{ title:
   return (
     <>
       {back}
-      <PageHeader className="cm-head" title={title} lead={children} />
+      <PageHeader art={title === "Leaderboard" ? "progression" : "hero-right"} className="cm-head" title={title} lead={children} />
       <CommunityTabs path={path} />
     </>
   );

@@ -51,7 +51,7 @@ export function ExploreView({ filter, savedCount, feed, offset }: Readonly<Props
 
   return (
     <>
-      <PageHeader title="Explore" lead="See what other builders are making." />
+      <PageHeader art="hero-right" title="Explore" lead="See what other builders are making." />
 
       <div className="pf-rows">
         <div className="pf-find-bar">

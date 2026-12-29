@@ -96,6 +96,21 @@ html[data-display-theme="light"] .pf {
   --pf-paper-title: #8a3413;
   --pf-paper-shadow: drop-shadow(3px 5px 3px rgb(52 43 29 / 28%));
 }
+/* ---- The uneven paper edge of a plate (details.css) ----
+   The homepage sheet's wavy edge and cut corners, drawn once as a border image: the corners differ (the top right is cut
+   deepest), the wave repeats along each side, and nothing is clipped, so menus and focus rings are untouched. */
+.pf {
+  --pf-torn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M2 6 6 2 16 2 41 1 66 2.6 91 0.8 116 1.6 141 2.8 166 1.1 191 2.5 216 2 217 1.5 231 15 230 16 231.2 41 229.4 66 231 91 230.2 116 229.2 141 231 166 229.8 191 230 216 230 227 227 230 216 230 191 229.6 166 230.6 141 229.2 116 231 91 230.8 66 229.4 41 231.2 16 230 12 230.5 2 220 2 216 2.6 191 1.2 166 2.9 141 2 116 0.8 91 2.8 66 1 41 2 16Z' fill='%23303536' stroke='%23e9ebe7' stroke-opacity='.24' stroke-width='1'/%3E%3C/svg%3E");
+  --pf-torn-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M2 6 6 2 16 2 41 1 66 2.6 91 0.8 116 1.6 141 2.8 166 1.1 191 2.5 216 2 217 1.5 231 15 230 16 231.2 41 229.4 66 231 91 230.2 116 229.2 141 231 166 229.8 191 230 216 230 227 227 230 216 230 191 229.6 166 230.6 141 229.2 116 231 91 230.8 66 229.4 41 231.2 16 230 12 230.5 2 220 2 216 2.6 191 1.2 166 2.9 141 2 116 0.8 91 2.8 66 1 41 2 16Z' fill='%23303536' stroke='%23e9ebe7' stroke-opacity='1' stroke-width='1'/%3E%3C/svg%3E");
+  --pf-torn-sunk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M2 6 6 2 16 2 41 1 66 2.6 91 0.8 116 1.6 141 2.8 166 1.1 191 2.5 216 2 217 1.5 231 15 230 16 231.2 41 229.4 66 231 91 230.2 116 229.2 141 231 166 229.8 191 230 216 230 227 227 230 216 230 191 229.6 166 230.6 141 229.2 116 231 91 230.8 66 229.4 41 231.2 16 230 12 230.5 2 220 2 216 2.6 191 1.2 166 2.9 141 2 116 0.8 91 2.8 66 1 41 2 16Z' fill='%23282d2e' stroke='%23e9ebe7' stroke-opacity='.24' stroke-width='1'/%3E%3C/svg%3E");
+}
+html[data-display-theme="light"] .pf {
+  --pf-torn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M2 6 6 2 16 2 41 1 66 2.6 91 0.8 116 1.6 141 2.8 166 1.1 191 2.5 216 2 217 1.5 231 15 230 16 231.2 41 229.4 66 231 91 230.2 116 229.2 141 231 166 229.8 191 230 216 230 227 227 230 216 230 191 229.6 166 230.6 141 229.2 116 231 91 230.8 66 229.4 41 231.2 16 230 12 230.5 2 220 2 216 2.6 191 1.2 166 2.9 141 2 116 0.8 91 2.8 66 1 41 2 16Z' fill='%23fbf3e4' stroke='%231a1714' stroke-opacity='.32' stroke-width='1'/%3E%3C/svg%3E");
+  --pf-torn-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M2 6 6 2 16 2 41 1 66 2.6 91 0.8 116 1.6 141 2.8 166 1.1 191 2.5 216 2 217 1.5 231 15 230 16 231.2 41 229.4 66 231 91 230.2 116 229.2 141 231 166 229.8 191 230 216 230 227 227 230 216 230 191 229.6 166 230.6 141 229.2 116 231 91 230.8 66 229.4 41 231.2 16 230 12 230.5 2 220 2 216 2.6 191 1.2 166 2.9 141 2 116 0.8 91 2.8 66 1 41 2 16Z' fill='%23fbf3e4' stroke='%231a1714' stroke-opacity='1' stroke-width='1'/%3E%3C/svg%3E");
+  --pf-torn-sunk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='232' height='232' viewBox='0 0 232 232'%3E%3Cpath d='M2 6 6 2 16 2 41 1 66 2.6 91 0.8 116 1.6 141 2.8 166 1.1 191 2.5 216 2 217 1.5 231 15 230 16 231.2 41 229.4 66 231 91 230.2 116 229.2 141 231 166 229.8 191 230 216 230 227 227 230 216 230 191 229.6 166 230.6 141 229.2 116 231 91 230.8 66 229.4 41 231.2 16 230 12 230.5 2 220 2 216 2.6 191 1.2 166 2.9 141 2 116 0.8 91 2.8 66 1 41 2 16Z' fill='%23eee5d5' stroke='%231a1714' stroke-opacity='.32' stroke-width='1'/%3E%3C/svg%3E");
+}
+/* The halftone screen over product photos and covers. */
+.pf { --pf-dot: rgb(0 0 0 / 55%); }
 /* ---- Field Zine page (docs/design/system/ui-theme.md) ----
    The page behind the sheets (base.css draws it), the big-figure colour and the sticker edge. The zine surfaces are the
    participant shell, the focus frame and sign-in; Docs inside the shell and the reviewer host keep their own page. */

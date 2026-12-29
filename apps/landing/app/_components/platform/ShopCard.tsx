@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { StickerImage } from "@/app/_components/home/StickerImage";
+import { Orbit } from "@/components/ui/Orbit";
 import { Status } from "@/components/ui/Status";
 import { availabilityOf, hoursOfWork, lockFor, priceFor, type ShopItem, type TrackHours } from "@/lib/platform/shop";
 import { trackSlug } from "@/lib/platform/tracks";
@@ -22,15 +24,13 @@ export function ShopPhoto({ item, large = false }: Readonly<{ item: ShopItem; la
       className={["pf-shop-photo", item.logo ? `pf-shop-logo pf-shop-logo-${item.logo}` : ""].filter(Boolean).join(" ")}
       style={{ "--shop-photo-w": `${photoWidth(item)}%`, "--shop-photo-max": `${item.width}px` } as CSSProperties}
     >
-      <Image
-        className={item.icon ? "pf-shop-sprite" : undefined}
-        src={item.photo}
-        alt=""
-        width={item.width}
-        height={item.height}
-        sizes={large ? "(min-width: 1024px) 600px, 90vw" : "(min-width: 700px) 260px, 50vw"}
-        unoptimized={item.icon}
-      />
+      {item.icon ? (
+        <Image className="pf-shop-sprite" src={item.photo} alt="" width={item.width} height={item.height} unoptimized />
+      ) : (
+        <span className="pf-dots">
+          <StickerImage className="pf-cut-out" src={item.photo} alt="" width={item.width} height={item.height} sizes={large ? "(min-width: 1024px) 600px, 90vw" : "(min-width: 700px) 260px, 50vw"} />
+        </span>
+      )}
     </div>
   );
 }
@@ -39,6 +39,7 @@ export function ShopPhoto({ item, large = false }: Readonly<{ item: ShopItem; la
 export function ShopTile({ item, large = false, children }: Readonly<{ item: ShopItem; large?: boolean; children?: ReactNode }>) {
   return (
     <div className="pf-shop-cover" data-large={large || undefined}>
+      {large ? <Orbit /> : null}
       <ShopPhoto item={item} large={large} />
       {children}
     </div>

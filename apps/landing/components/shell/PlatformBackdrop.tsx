@@ -4,6 +4,7 @@ import "@/styles/platform/tokens.css";
 import "@/styles/platform/paper.css";
 import "@/styles/platform/plate.css";
 import "@/styles/platform/zine.css";
+import "@/styles/platform/details.css";
 import "@/styles/platform/base.css";
 
 // Every platform frame (shell, focus frame, sign-in, notices) mounts this, so it also carries the scale tokens and the one focus rule.

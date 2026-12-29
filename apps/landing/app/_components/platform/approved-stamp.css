@@ -23,6 +23,8 @@
 }
 .pf .pf-stamp-word { font: 700 18px/1.2 var(--font-pixel-base), monospace; letter-spacing: 0.1em; }
 .pf .pf-stamp-note { font: 600 12px/1.4 var(--pf-font-ui); letter-spacing: 0.12em; }
+/* On the project page it sits higher: on a narrow screen the description follows the cover closely. */
+.pf .pf-wb-cover .pf-stamp { bottom: -18px; }
 /* A long title wraps before it reaches the stamp. */
 @media (min-width: 640px) { .pf .pf-sg-card[data-approved] .pf-sg-title { padding-right: 92px; } }
 /* In the phone's project rows the stamp would cover the row. */

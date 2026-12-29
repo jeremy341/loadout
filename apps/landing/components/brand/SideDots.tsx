@@ -44,9 +44,9 @@ export function SideDots() {
           const shift = distance > 0 ? (near * PUSH) / distance : 0;
           const side = Math.min(1, Math.max(0, Math.min(x, width - x) / (width * FADE)));
           // Eased at both ends, so the fade has no visible start or stop.
-          draw.globalAlpha = (0.36 + near * 0.62) * side * side * (3 - 2 * side);
+          draw.globalAlpha = (0.65 + near * 0.35) * side * side * (3 - 2 * side);
           draw.beginPath();
-          draw.arc(x + dx * shift, y + dy * shift, 1.1 + near * 1.4, 0, Math.PI * 2);
+          draw.arc(x + dx * shift, y + dy * shift, 1.2 + near * 1.3, 0, Math.PI * 2);
           draw.fill();
         }
       }

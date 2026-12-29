@@ -7,6 +7,7 @@ import EventsScreen from "./events";
 import ExpeditionScreen from "./expedition";
 import ExpeditionsScreen from "./expeditions";
 import ExploreScreen from "./explore";
+import { PathIdea, PitIdea, StampIdea, TagIdea } from "./ideas";
 import JournalEditScreen from "./journal-edit";
 import JournalEntryScreen from "./journal-entry";
 import JournalNewScreen from "./journal-new";
@@ -63,5 +64,9 @@ export const SCREENS: Record<string, ComponentType> = {
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,
   track: TrackScreen,
+  "idea-1": PathIdea,
+  "idea-2": TagIdea,
+  "idea-3": PitIdea,
+  "idea-4": StampIdea,
   "missing-page": MissingPageScreen,
 };

@@ -7,9 +7,7 @@
 //       title is one plain-text line of 1 to 120 characters. body is optional plain text of at most 500. href is optional and must
 //       start with "/dashboard/" (no protocol, no "//"). React escapes the text, so nothing here is HTML.
 //   clipText(text, max) -> string                 cuts with an ellipsis; use it for names inside titles so a title never overflows
-//   isKindEnabled(kind, prefs) -> boolean         prefs: stored rows { kind, enabled }; a missing row means on (the default)
-//   prefsView(prefs) -> Record<NotificationKind, boolean>
-//   checkPrefKind(raw) -> NotificationKind | null
+//   checkKind(raw) -> NotificationKind | null
 //   retentionCutoff(now) -> Date                  notifications created before this are removed by the cleanup
 
 export const NOTIFICATION_KINDS = [
@@ -33,23 +31,10 @@ export const NOTIFICATION_KINDS = [
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
-// These cannot be switched off, and they reach a banned person too: a ban or a warning, and a change to someone's staff access.
+// Every notice is sent automatically; nobody can switch one off. These reach a banned person too: a ban or a warning, and a change to
+// someone's staff access.
 export const MANDATORY_KINDS: readonly NotificationKind[] = ["moderation", "team-access"];
 export const isMandatory = (kind: NotificationKind): boolean => MANDATORY_KINDS.includes(kind);
-
-// The kinds only staff are ever sent. Their switches are not shown to anyone else.
-const REVIEWER_KINDS: readonly NotificationKind[] = ["review-reshipped", "review-assignment"];
-
-// The switches one person sees: every kind that can be switched off and can reach them. `staff` is null for a builder.
-export function switchableKinds(staff: { isReviewer: boolean; isFulfiller: boolean } | null): NotificationKind[] {
-  return NOTIFICATION_KINDS.filter((kind) => {
-    // Nothing sends a kudos notice, so it has no switch.
-    if (isMandatory(kind) || kind === "kudos") return false;
-    if (REVIEWER_KINDS.includes(kind)) return Boolean(staff?.isReviewer);
-    if (kind === "staff-pay") return Boolean(staff?.isReviewer || staff?.isFulfiller);
-    return true;
-  });
-}
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 500;
@@ -108,20 +93,7 @@ export function clipText(text: string, max: number): string {
   return chars.slice(0, Math.max(0, max - 1)).join("") + "…";
 }
 
-// A missing row means the kind is on. Preferences are per person and per kind (NotificationPref).
-export function isKindEnabled(kind: NotificationKind, prefs: readonly { kind: string; enabled: boolean }[]): boolean {
-  if (isMandatory(kind)) return true;
-  const row = prefs.find((pref) => pref.kind === kind);
-  return row ? row.enabled : true;
-}
-
-export function prefsView(prefs: readonly { kind: string; enabled: boolean }[]): Record<NotificationKind, boolean> {
-  const view = {} as Record<NotificationKind, boolean>;
-  for (const kind of NOTIFICATION_KINDS) view[kind] = isKindEnabled(kind, prefs);
-  return view;
-}
-
-export function checkPrefKind(raw: unknown): NotificationKind | null {
+export function checkKind(raw: unknown): NotificationKind | null {
   return NOTIFICATION_KINDS.includes(raw as NotificationKind) ? (raw as NotificationKind) : null;
 }
 

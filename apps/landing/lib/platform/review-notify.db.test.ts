@@ -44,11 +44,11 @@ describe.skipIf(!process.env.DATABASE_URL)("review notifications", () => {
     expect((await dms(slackId("B"))).map((row) => row.kind)).toEqual(["notice:ship-needs-changes", "notice:ship-approved"]);
   });
 
-  test("a switched-off kind sends neither", async () => {
+  test("a switch stored before notices became automatic is ignored", async () => {
     await db().notificationPref.create({ data: { personId: builderId, kind: "ship-approved", enabled: false } });
     await tell("approved", null, 3);
-    expect(await inbox(builderId)).toHaveLength(2);
-    expect(await dms(slackId("B"))).toHaveLength(2);
+    expect(await inbox(builderId)).toHaveLength(3);
+    expect(await dms(slackId("B"))).toHaveLength(3);
   });
 
   test("a resubmit tells the reviewer only when the last needs-changes verdict asked for it", async () => {

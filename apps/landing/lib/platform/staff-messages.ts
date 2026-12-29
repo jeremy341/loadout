@@ -1,6 +1,6 @@
 // A message staff type themselves: the Notify page (one builder or everyone), the Builders page's mass Notify and the message to a
-// reviewer. Each goes out as a DM from Hannes and leaves a notification row (notifications-data.ts). The recipient's
-// "team-message" switch is honoured and banned people are left out. The action that calls this has already checked the role.
+// reviewer. Each goes out as a DM from Hannes and leaves a notification row (notifications-data.ts). Banned people
+// are left out. The action that calls this has already checked the role.
 //
 // Every send is rate limited per sender and writes one audit row with the title and the counts, never the message text.
 //
@@ -50,10 +50,10 @@ export async function sendStaffMessage(input: {
   if (!slot.ok) return { ok: false, message: `That is too many messages at once. Try again in ${Math.ceil(slot.resetSeconds / 60)} minutes.` };
 
   const people = await db().person.findMany({
-    where: { bannedAt: null, ...(ids ? { id: { in: ids } } : {}), notificationPrefs: { none: { kind: KIND, enabled: false } } },
+    where: { bannedAt: null, ...(ids ? { id: { in: ids } } : {}) },
     select: { id: true, slackId: true },
   });
-  if (people.length === 0) return { ok: false, message: "Nobody there takes team messages, so nothing was sent." };
+  if (people.length === 0) return { ok: false, message: "Nobody there can be sent a message, so nothing was sent." };
 
   const sendId = randomUUID();
   const items = people.flatMap((person) =>

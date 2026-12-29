@@ -1,6 +1,5 @@
 import { SettingsView, type SettingsTabView } from "@/app/_components/platform/SettingsView";
 import { SCOPE_INFO } from "@/lib/platform/api-scope-info";
-import { prefsView, switchableKinds } from "@/lib/platform/notifications";
 import { PreviewShell } from "./shell";
 
 function SettingsPreview({ view }: Readonly<{ view: SettingsTabView }>) {
@@ -15,8 +14,8 @@ export default function SettingsAccountScreen() {
   return <SettingsPreview view={{ tab: "account", name: "Robin Drill", email: "drillbit@example.com", handle: "drillbit", eligibility: "Your account is eligible.", connected: true }} />;
 }
 
-export function SettingsNotificationsScreen() {
-  return <SettingsPreview view={{ tab: "notifications", initial: prefsView([{ kind: "follow", enabled: false }]), kinds: switchableKinds(null), linked: true }} />;
+export function SettingsDisplayScreen() {
+  return <SettingsPreview view={{ tab: "display" }} />;
 }
 
 export function SettingsPrivacyScreen() {

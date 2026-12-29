@@ -1,4 +1,4 @@
-// Tells the owners (LOADOUT_OWNER_EMAILS) that a public verdict post will not appear: in the app and, by their own preference, as a
+// Tells the owners (LOADOUT_OWNER_EMAILS) that a public verdict post will not appear: in the record and as a
 // Slack DM (the "team-message" kind). Server only. Never throws.
 //
 // API:

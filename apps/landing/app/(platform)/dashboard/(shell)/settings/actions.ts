@@ -5,7 +5,6 @@
 // deletion are the builder's own: a staff member impersonating them may not make or revoke a key or schedule a deletion, even with
 // impersonation writes switched on, since the audit row would name the builder.
 //
-//   setPrefAction(kind, enabled)         one notification switch
 //   createKey({ name, scopes, expiry })  expiry is "never" | "30" | "90" | "365"; returns the plaintext key ONCE
 //   revokeKey(id)
 //   setVisibility(on)
@@ -15,7 +14,6 @@ import { revalidatePath } from "next/cache";
 import { checkExpiry } from "@/lib/platform/api-keys";
 import { createApiKey, revokeApiKey } from "@/lib/platform/api-keys-data";
 import { db } from "@/lib/platform/db";
-import { setPref } from "@/lib/platform/notifications-data";
 import { checkDisplayName } from "@/lib/platform/profile";
 import { cancelErasure, requestErasure, setStatsVisible } from "@/lib/platform/privacy-data";
 import { requireWritableViewer } from "@/lib/platform/session";
@@ -94,9 +92,4 @@ export async function cancelDeletion(): Promise<Result> {
   const done = await cancelErasure(viewer.id);
   revalidatePath(PATH);
   return done.ok ? { ok: true } : { ok: false, message: done.message };
-}
-
-export async function setPrefAction(kind: string, enabled: boolean): Promise<Result> {
-  const viewer = await requireWritableViewer();
-  return setPref(viewer.id, kind, enabled === true);
 }

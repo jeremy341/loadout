@@ -5,7 +5,7 @@ import { Client } from "pg";
 // quota test cannot overlap another test's create, and revoke every key a test creates before it finishes.
 test.describe.configure({ mode: "serial" });
 
-// Settings has five tabs; the keys are on the API tab and the account deletion is on Privacy and data.
+// Settings has four tabs; the keys are on the API tab and the account deletion is on Privacy and data.
 const API = "/dashboard/settings?tab=api";
 const PRIVACY = "/dashboard/settings?tab=privacy";
 
@@ -149,7 +149,7 @@ test("settings: five active keys reach the quota and disable creation", async ({
 test("settings: the four tabs are links, only the open one is shown, and Display opens the accessibility dialog", async ({ page }) => {
   await page.goto("/dashboard/settings");
   const tabs = page.getByRole("navigation", { name: "Settings sections" });
-  await expect(tabs.getByRole("link")).toHaveText(["Account", "Notifications", "Display", "Privacy and data", "API"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Account", "Display", "Privacy and data", "API"]);
   await expect(tabs.getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 2, name: "Account" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "API keys" })).toHaveCount(0);

@@ -1,12 +1,11 @@
-// The five views of Settings and how the address picks one. Pure: no database, no framework (settings-tabs.test.ts).
+// The four views of Settings and how the address picks one. Pure: no database, no framework (settings-tabs.test.ts).
 //
 // API:
 //   SETTINGS_TABS                  -> the tabs in order, with their labels
-//   parseSettingsTab(raw)          -> "account" | "notifications" | "display" | "privacy" | "api"; anything else is account
+//   parseSettingsTab(raw)          -> "account" | "display" | "privacy" | "api"; anything else is account
 //   settingsTabHref(tab)           -> /dashboard/settings, or the same with ?tab=
 export const SETTINGS_TABS = [
   { key: "account", label: "Account" },
-  { key: "notifications", label: "Notifications" },
   { key: "display", label: "Display" },
   { key: "privacy", label: "Privacy and data" },
   { key: "api", label: "API" },

@@ -427,14 +427,12 @@ test("platform pages do not scroll sideways at phone width", async ({ page }) =>
   }
 });
 
-test("Settings holds the Slack switches, says each one saves at once, and the old Notifications address lands there", async ({ page }) => {
+test("notices have no page or switches: the old Notifications address lands on Settings", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/notifications");
-  await expect(page).toHaveURL(/\/dashboard\/settings\?tab=notifications$/);
-  await expect(page.getByRole("heading", { level: 3, name: "Slack messages" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText("Each change saves as soon as you switch it.")).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Someone follows you" })).toBeVisible();
-  await expect(page.getByRole("switch", { name: /kudos/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard\/settings$/);
+  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page", { timeout: 30000 });
+  await expect(page.getByRole("link", { name: "Notifications" })).toHaveCount(0);
 });
 
 test("the Ledger has one rule between the balance card and the Entries heading", async ({ page }) => {

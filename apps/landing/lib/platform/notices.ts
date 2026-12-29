@@ -2,8 +2,8 @@
 // (bot/outbox-data.ts enqueueNotificationDm). Pixl's dashboard sends the same events through its Pixorpheus bot.
 //
 // Every function here runs after the change it reports has committed, and none of them ever throws: a notice that could not be
-// written never fails a review, an order or a ban. Each kind has a preference switch, except MANDATORY_KINDS (notifications.ts),
-// which also reach a banned person. A dedupe key keeps a retried call from queueing the same DM twice.
+// written never fails a review, an order or a ban. Every kind is sent automatically, and
+// MANDATORY_KINDS (notifications.ts) also reach a banned person. A dedupe key keeps a retried call from queueing the same DM twice.
 //
 // API:
 //   tell(personId, kind, notice, key)         one person, both channels
@@ -299,7 +299,7 @@ export function guidelinesSkipped(reviewer: { personId: string }, ownerEmailList
 
 export type { OrderEvent };
 
-// Only the buyer is told. tell() applies their order-update switch and ban, and never throws.
+// Only the buyer is told. tell() leaves out a banned buyer, and never throws.
 export function orderUpdate(orderId: string, event: OrderEvent, replacement?: string): Promise<void> {
   return safely("order-update", async () => {
     const order = await db().shopOrder.findUnique({

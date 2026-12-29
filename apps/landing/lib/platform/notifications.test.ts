@@ -2,10 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   BODY_MAX,
   checkNotification,
-  checkPrefKind,
+  checkKind,
   clipText,
-  isKindEnabled,
-  prefsView,
   retentionCutoff,
   TITLE_MAX,
 } from "./notifications";
@@ -70,28 +68,10 @@ describe("clipText", () => {
   });
 });
 
-describe("preferences", () => {
-  test("a missing row means the kind is on", () => {
-    expect(isKindEnabled("kudos", [])).toBe(true);
-  });
-  test("a stored off row turns the kind off and leaves the others on", () => {
-    const prefs = [{ kind: "kudos", enabled: false }];
-    expect(isKindEnabled("kudos", prefs)).toBe(false);
-    expect(isKindEnabled("follow", prefs)).toBe(true);
-  });
-  test("prefsView lists every kind", () => {
-    const view = prefsView([{ kind: "follow", enabled: false }]);
-    expect(view.follow).toBe(false);
-    expect(view.kudos).toBe(true);
-    expect(Object.keys(view)).toEqual([
-      "kudos", "follow", "collab-invite", "collab-accepted",
-      "ship-approved", "ship-needs-changes", "order-update", "referral-qualified", "review-reshipped",
-      "review-assignment", "staff-pay", "project-update", "team-decision", "team-message", "moderation", "team-access",
-    ]);
-  });
-  test("checkPrefKind accepts only known kinds", () => {
-    expect(checkPrefKind("referral-qualified")).toBe("referral-qualified");
-    expect(checkPrefKind("ban")).toBe(null);
+describe("checkKind", () => {
+  test("accepts only known kinds", () => {
+    expect(checkKind("referral-qualified")).toBe("referral-qualified");
+    expect(checkKind("ban")).toBe(null);
   });
 });
 

@@ -1,4 +1,4 @@
-/* The notification switches, the invites notice, the follow and block controls and the shared text control (.pf-tl). Flat and
+/* The invites notice, the follow and block controls and the shared text control (.pf-tl). Flat and
    square: words, not boxes. Only colour changes on hover, so nothing animates and reduced motion needs no case. */
 
 /* ---- The text control: a word that acts. Underlined on hover and when pressed. ---- */
@@ -26,15 +26,8 @@
 .pf .pf-tl-quiet { color: var(--pf-mut); }
 .pf .pf-tl-quiet:hover { color: var(--pf-fg); }
 
-/* ---- Headings, and the switches on Settings ---- */
+/* ---- Headings ---- */
 .pf .pf-nt-h { margin: 0; padding-bottom: var(--pf-space-2); color: var(--pf-paper-title); font: 600 var(--pf-text-18)/1.3 var(--pf-font-display); }
-.pf .pf-nt-status { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-nt-status:not(:empty) { margin-top: var(--pf-space-3); }
-.pf .pf-nt-note { margin: 0 0 var(--pf-space-3); color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
-.pf .pf-nt-prefs { border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .pf-nt-prefs .ui-choice { width: 100%; margin: 0; }
-.pf .pf-nt-prefs .ui-choice-row { padding: var(--pf-space-2) 0; }
-.pf .pf-nt-prefs .ui-choice-label { font-size: var(--pf-text-14); line-height: 1.4; }
 
 /* ---- The invites notice on Projects ---- */
 .pf .pf-invites { margin: 0 0 24px; max-width: 760px; }

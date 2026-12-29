@@ -40,8 +40,7 @@ describe.skipIf(!process.env.DATABASE_URL)("notices", () => {
     await db().person.deleteMany({ where: { id: { in: [ada, bea, cy] } } });
   });
 
-  test("moderation notices reach a banned person whatever their switches say", async () => {
-    await db().notificationPref.create({ data: { personId: cy, kind: "moderation", enabled: false } });
+  test("moderation notices reach a banned person", async () => {
     await accountBanned(cy, "Spam", null, `${RUN}-ban`);
     await warned(cy, "Please stop", `${RUN}-warn`);
     await tell(cy, "project-update", { title: "Not for a banned person" }, `${RUN}-other`);
@@ -81,13 +80,13 @@ describe.skipIf(!process.env.DATABASE_URL)("notices", () => {
     expect(await texts(SLACK[1])).toHaveLength(2);
   });
 
-  test("a staff message skips banned and opted-out people and is rate limited", async () => {
+  test("a staff message reaches everyone who is not banned, whatever was once switched off, and is rate limited", async () => {
     await clear();
     await db().notificationPref.create({ data: { personId: bea, kind: "team-message", enabled: false } });
     const send = () => sendStaffMessage({ actorId: bea, recipients: [ada, bea, cy], title: "Hello", body: "Build night" });
-    expect(await send()).toEqual({ ok: true, count: 1, dms: 1 });
+    expect(await send()).toEqual({ ok: true, count: 2, dms: 2 });
     expect(await dms(SLACK[0])).toEqual(["notice:team-message"]);
-    expect(await kinds(bea)).toEqual([]);
+    expect(await kinds(bea)).toEqual(["team-message"]);
     for (let i = 1; i < STAFF_MESSAGE_LIMITS.many.limit; i += 1) await send();
     expect((await send()).ok).toBe(false);
     expect(await findRecipients([`u-${RUN}ada`])).toEqual([ada]);
@@ -95,7 +94,6 @@ describe.skipIf(!process.env.DATABASE_URL)("notices", () => {
 
   test("the reviewer hears about pay recorded and taken back, and the builder about an extension", async () => {
     await clear();
-    await db().notificationPref.deleteMany({ where: { personId: bea } });
     const since = new Date();
     const until = new Date("2099-01-02T03:04:00Z");
     const project = await db().project.create({ data: { ownerId: ada, title: "Paid", deadlineExtendedUntil: until }, select: { id: true, seq: true, title: true } });

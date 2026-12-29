@@ -22,7 +22,7 @@ import ProjectEditScreen from "./project-edit";
 import ProjectsScreen from "./projects";
 import PublicProjectScreen from "./public-project";
 import ReferralsScreen from "./referrals";
-import SettingsScreen, { SettingsNotificationsScreen, SettingsPrivacyScreen, SettingsApiScreen } from "./settings";
+import SettingsScreen, { SettingsDisplayScreen, SettingsPrivacyScreen, SettingsApiScreen } from "./settings";
 import ShipScreen from "./ship";
 import ShopScreen from "./shop";
 import ShopItemScreen from "./shop-item";
@@ -58,7 +58,7 @@ export const SCREENS: Record<string, ComponentType> = {
   "profile-activity": ProfileActivityScreen,
   "profile-toolbelt": ProfileToolbeltScreen,
   settings: SettingsScreen,
-  "settings-notifications": SettingsNotificationsScreen,
+  "settings-display": SettingsDisplayScreen,
   "settings-privacy": SettingsPrivacyScreen,
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,

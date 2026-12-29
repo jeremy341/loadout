@@ -22,9 +22,8 @@ two say "sheet", this file says which boxes are plates now.
 | Expeditions | none | Openable plates, one row for each track, as wide as the page. No sideways scroll; compact rows on a phone |
 | One expedition | The next move | Steps left, picture, reward and next move right. The next move comes first on a phone |
 
-Notifications have no page and no bell (29 Dec 2026, owner): Hannes sends them on Slack. The switches are the Notifications tab under
-Settings; reviewer switches show only to reviewers, and the staff pay switch only to reviewers and fulfillers. A builder with no linked
-Slack account is told there that nothing can reach them. `/dashboard/notifications` redirects to the tab.
+Notifications have no page, no bell and no switches (29 Dec 2026, owner): Hannes sends every one on Slack automatically.
+`/dashboard/notifications` redirects to Settings.
 
 ## States and accessibility
 Every state, note and refusal stays. The disabled "Add an item" button on a closed wishlist goes: the sentence beside it says the same.

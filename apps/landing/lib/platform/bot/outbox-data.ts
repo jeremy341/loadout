@@ -3,8 +3,8 @@
 // API:
 //   enqueue(input) -> EnqueueResult                       idempotent on dedupeKey; the href must be a site path
 //   enqueueNotificationDm(personId, input) -> { ok, queued } | { ok: false }
-//                                                         queued only when the person has a linked Slack id, is not banned and has the kind on
-//                                                         (moderation and team-access notices skip the last two).
+//                                                         queued only when the person has a linked Slack id and is not banned
+//                                                         (moderation and team-access notices reach a banned person).
 //   enqueueThreadReply(ticket, messageId, text, client?)  a helper's dashboard reply for the bot to post into the ticket's thread.
 //                                                         Encoding (the bot reads it this way): kind "ticket-reply:<ticketId>",
 //                                                         slackId = the ticket's channel id, href = the ticket's message time (the
@@ -28,8 +28,7 @@
 //   failOutbox(id, code, final, now?)                     order alerts fail immediately; other kinds use failDecision (outbox.ts)
 import { randomUUID } from "crypto";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
-import { checkPrefKind, isMandatory } from "../notifications";
-import { getPrefs } from "../notifications-data";
+import { checkKind, isMandatory } from "../notifications";
 import { db } from "../db";
 import { checkChannelSlackId, isSlackId } from "./auth";
 import { channelPostKind, type ChannelPostTopic } from "./channel-posts";
@@ -90,12 +89,10 @@ export async function enqueueNotificationDm(
   personId: string,
   input: NotificationInput,
 ): Promise<{ ok: true; queued: boolean } | { ok: false; message: string }> {
-  const kind = checkPrefKind(input.kind);
+  const kind = checkKind(input.kind);
   if (!kind) return { ok: false, message: "unknown notification kind" };
   const person = await db().person.findUnique({ where: { id: personId }, select: { slackId: true, bannedAt: true } });
   if (!person || (person.bannedAt && !isMandatory(kind)) || !isSlackId(person.slackId)) return { ok: true, queued: false };
-  const prefs = await getPrefs(personId);
-  if (!prefs[kind]) return { ok: true, queued: false };
   const result = await enqueue({
     kind: noticeKind(kind),
     slackId: person.slackId,

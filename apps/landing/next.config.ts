@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
       { source: "/dashboard/community/goals", destination: "/dashboard/community#goals", permanent: true },
       { source: "/dashboard/community/show-and-tell", destination: "/dashboard/community/events#show-and-tell", permanent: true },
       // Notifications are Slack messages; their switches are a Settings tab.
-      { source: "/dashboard/notifications", destination: "/dashboard/settings?tab=notifications", permanent: false },
+      { source: "/dashboard/notifications", destination: "/dashboard/settings", permanent: false },
       // The Ideas board was removed. Its addresses, the older Suggestions ones and its guide land on the nearest page.
       { source: "/dashboard/community/ideas/:path*", destination: "/dashboard/explore", permanent: false },
       { source: "/dashboard/ideas/:path*", destination: "/dashboard/explore", permanent: false },

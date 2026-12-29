@@ -37,9 +37,10 @@
     linear-gradient(var(--pf-link), var(--pf-link)) left bottom / 3px 12px,
     linear-gradient(var(--pf-link), var(--pf-link)) right bottom / 12px 3px,
     linear-gradient(var(--pf-link), var(--pf-link)) right bottom / 3px 12px,
+    linear-gradient(90deg, color-mix(in srgb, var(--pf-link) 12%, var(--pf-paper)) 62%, transparent 92%),
     radial-gradient(circle at center, color-mix(in srgb, var(--pf-link) 60%, transparent) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
     color-mix(in srgb, var(--pf-link) 12%, transparent);
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
 }
 
 /* 3. A blue price tag, like the prize tags on the homepage: pointed end, punched hole, dots toward the point. */

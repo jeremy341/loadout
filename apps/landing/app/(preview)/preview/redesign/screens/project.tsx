@@ -4,11 +4,11 @@ import { Panel } from "@/components/ui/Panel";
 import { ENTRIES, PHOTOS } from "./drill-bot";
 import { PreviewShell } from "./shell";
 
-export default function ProjectScreen() {
+export default function ProjectScreen({ approved = false }: Readonly<{ approved?: boolean }>) {
   return (
     <PreviewShell current="/dashboard/projects">
       <ProjectShow
-        project={{ id: "drill-bot", title: "Drill Bot", description: "A small rig that keeps its own drill level while it cuts, built from two motors and a tilt sensor.", track: "Hardware", status: "logging", repoUrl: "https://github.com/drillbit/sample", demoUrl: null, rejectedAt: null, rejectReason: null }}
+        project={{ id: "drill-bot", title: "Drill Bot", description: "A small rig that keeps its own drill level while it cuts, built from two motors and a tilt sensor.", track: "Hardware", status: approved ? "approved" : "logging", repoUrl: "https://github.com/drillbit/sample", demoUrl: null, rejectedAt: null, rejectReason: null }}
         cover={null}
         hours={{ logged: 14.5, journal: 14.5, approved: 10, sample: false }}
         ship={{ label: "Ship · 1 left", next: false, stamp: false }}
@@ -27,4 +27,8 @@ export default function ProjectScreen() {
       />
     </PreviewShell>
   );
+}
+
+export function ApprovedProjectScreen() {
+  return <ProjectScreen approved />;
 }

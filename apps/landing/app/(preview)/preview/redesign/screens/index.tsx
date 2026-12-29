@@ -7,7 +7,6 @@ import EventsScreen from "./events";
 import ExpeditionScreen from "./expedition";
 import ExpeditionsScreen from "./expeditions";
 import ExploreScreen from "./explore";
-import { PathIdea, PitIdea, StampIdea, TagIdea } from "./ideas";
 import JournalEditScreen from "./journal-edit";
 import JournalEntryScreen from "./journal-entry";
 import JournalNewScreen from "./journal-new";
@@ -18,7 +17,7 @@ import NewProjectScreen from "./new-project";
 import OrderScreen from "./order";
 import OrdersScreen from "./orders";
 import ProfileScreen, { ProfileActivityScreen, ProfileToolbeltScreen } from "./profile";
-import ProjectScreen from "./project";
+import ProjectScreen, { ApprovedProjectScreen } from "./project";
 import ProjectEditScreen from "./project-edit";
 import ProjectsScreen from "./projects";
 import PublicProjectScreen from "./public-project";
@@ -33,6 +32,7 @@ import WishlistScreen from "./wishlist";
 export const SCREENS: Record<string, ComponentType> = {
   projects: ProjectsScreen,
   project: ProjectScreen,
+  "project-approved": ApprovedProjectScreen,
   "project-edit": ProjectEditScreen,
   "journal-new": JournalNewScreen,
   "journal-edit": JournalEditScreen,
@@ -64,9 +64,5 @@ export const SCREENS: Record<string, ComponentType> = {
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,
   track: TrackScreen,
-  "idea-1": PathIdea,
-  "idea-2": TagIdea,
-  "idea-3": PitIdea,
-  "idea-4": StampIdea,
   "missing-page": MissingPageScreen,
 };

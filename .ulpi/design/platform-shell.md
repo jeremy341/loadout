@@ -87,6 +87,7 @@ Control rules, current on this base:
 - Dialogs keep their native `<dialog>` handling. The dashboard's `.pf-dialog` rules are replaced by `.pf-modal`.
 - A find line (`FindLine`) takes an optional `hint`, shown as muted text under the box and read with it. Put the guidance there, not in the placeholder: at reading size 200 a long placeholder cannot fit in any box. The Expeditions find line says "Search by a name, a skill or a step."
 - A Settings scope row (API keys) is the scope's name as the checkbox label, with its meaning as the hint on its own line under the name, read through `aria-describedby`. At reading sizes 150 and 200 the hint runs the full width instead of an indented column.
+- An approved project carries the homepage footer's rubber stamp on its card and on its own page (`ApprovedStamp.tsx`, 29 Dec 2026, owner). The stamp is decoration; the status is still written. Phone project rows, larger reading sizes and Hide extra markings drop it.
 
 ## Page tops and the order of a page
 

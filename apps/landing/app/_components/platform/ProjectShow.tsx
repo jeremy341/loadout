@@ -9,6 +9,7 @@ import type { MediaPhoto } from "@/lib/platform/media-data";
 import { normalizeStatus } from "@/lib/platform/profile";
 import { projectTabHref, type ProjectTabKey } from "@/lib/platform/project-tabs";
 import { projectStatusLabel } from "@/lib/platform/projects";
+import { ApprovedStamp } from "./ApprovedStamp";
 import { BackLink } from "./BackLink";
 import { ProjectCover } from "./ProjectCover";
 import { ProjectJournal } from "./ProjectJournal";
@@ -111,6 +112,7 @@ export function ProjectShow({ project, cover, hours, ship, open, entries, photos
           <div className="pf-op-cover" data-cover={cover ? "image" : "none"}>
             <ProjectCover status={project.status} track={project.track} hours={{ approved: hours.approved, pending: 0 }} large depth={false} badges={false} cover={cover} title={project.title} />
           </div>
+          {!project.rejectedAt && status === "approved" ? <ApprovedStamp /> : null}
         </div>
 
         <div className="pf-show-side">

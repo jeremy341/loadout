@@ -7,6 +7,7 @@ import { parseStatus, phaseOf } from "@/lib/platform/project-status";
 import { projectStatusLabel } from "@/lib/platform/projects";
 import { projectHours } from "@/lib/platform/progress";
 import { DESCRIPTION_MIN } from "@/lib/platform/ship-gate";
+import { ApprovedStamp } from "./ApprovedStamp";
 import { PinGlyph } from "./PinGlyph";
 import { ProjectCover } from "./ProjectCover";
 
@@ -31,9 +32,11 @@ export function ProjectsGridCard({ project }: Readonly<{ project: ProjectsGridCa
   const titleId = `pf-sg-title-${project.id}`;
   const footId = `pf-sg-foot-${project.id}`;
   const statusKey = statusKeyFor(project.status);
+  const approved = !project.rejectedAt && parseStatus(project.status) === "approved";
   return (
-    <Link className="pf-sg-card pf-paper pf-boil" data-track={project.track ? project.track.toLowerCase() : undefined} href={profileProjectHref(true, project.id)} aria-labelledby={titleId} aria-describedby={footId}>
+    <Link className="pf-sg-card pf-paper pf-boil" data-track={project.track ? project.track.toLowerCase() : undefined} data-approved={approved || undefined} href={profileProjectHref(true, project.id)} aria-labelledby={titleId} aria-describedby={footId}>
       <ProjectCover status={project.status} track={project.track} hours={hours} depth={false} badges={false} cover={project.cover} title={project.title} />
+      {approved ? <ApprovedStamp /> : null}
       <span className="pf-sg-body">
         <span className="pf-sg-title" id={titleId}>
           {project.pinned ? (

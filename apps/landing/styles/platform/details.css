@@ -12,8 +12,26 @@
 /* ---- Dashed rules, as in "How it works" ---- */
 .pf :is(.pf-rec-list > li + li, .sa-set + .sa-set, .sa-key + .sa-key, .cm-session + .cm-session, .cm-showcases > li, .cm-goals > li, .pf-ledger-day + .pf-ledger-day,
   .pf-spp-link + .pf-spp-link, .pf-spp-toollist li + li, .pf-pr-tools li + li, .pf-project-comment, .pf-ref .ex-flow-step + .ex-flow-step, .ol-open .ol-rail, .pf-side-foot, .pf-corebox) { border-top-style: dashed; }
+.pf :is(.ui-data-row, .ex-item) { border-bottom-style: dashed; }
+.pf :is(.ex-picker, .ex-now, .pf-fund-status, .ol-lines td, .ol-lines th) { border-top-style: dashed; }
 
 .pf .pf-side .pf-tabs-group + .pf-tabs-group { margin-top: var(--pf-space-2); border-top: var(--pf-bw-1) dashed var(--pf-rule); }
+
+/* A plate whose cells fill it keeps them inside the edge, divided by dashes. */
+.pf .pf-plate.pf-sp-levels { gap: 0; padding: var(--pf-space-1); }
+.pf .pf-sp-levels > .pf-sp-level { background: transparent; border-top: var(--pf-bw-1) dashed var(--pf-rule); }
+.pf .pf-sp-levels > .pf-sp-level:first-child { border-top: 0; }
+@media (min-width: 1024px) {
+  .pf .pf-sp-levels > .pf-sp-level { border-top: 0; border-left: var(--pf-bw-1) dashed var(--pf-rule); }
+  .pf .pf-sp-levels > .pf-sp-level:first-child { border-left: 0; }
+}
+/* The empty slot for a new project and the cover drawings sit on an orbit, like the prizes on the homepage. */
+.pf .pf-new-card { position: relative; isolation: isolate; overflow: hidden; }
+.pf .pf-new-card .pf-orbit { z-index: -1; }
+.pf .pf-cover-art .pf-orbit { stroke: var(--pf-fg); opacity: 0.3; }
+@container (max-width: 120px) {
+  .pf .pf-cover-art .pf-orbit { display: none; }
+}
 
 /* ---- The orbit: two dashed ellipses behind a picture or an empty place ---- */
 .pf .pf-empty.pf-slot { position: relative; isolation: isolate; overflow: hidden; }
@@ -55,13 +73,13 @@
   .pf .pf-art {
     position: absolute;
     z-index: -1;
-    top: 50%;
+    /* Stands on the header's last line and only grows upward, into the page's top margin, never over the content. */
+    bottom: 0;
     right: 0;
     display: block;
     margin: 0;
-    translate: 0 -50%;
     color: var(--pf-mut);
-    font: 400 8px/1.1 var(--pf-font-mono);
+    font: 400 6px/1.05 var(--pf-font-mono);
     letter-spacing: 0;
     opacity: 0.5;
     pointer-events: none;

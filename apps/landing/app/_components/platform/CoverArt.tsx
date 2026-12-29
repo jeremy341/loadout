@@ -1,3 +1,4 @@
+import { Orbit } from "@/components/ui/Orbit";
 import "./cover-art.css";
 import { TRACK_SPRITES } from "./TrackIcon";
 
@@ -18,6 +19,7 @@ export function CoverArt({ track, title, initial, sprite: own }: Readonly<{ trac
   const place = own ? 50 : 52 + (Math.floor(seed / 7) % 5) * 4;
   return (
     <span className="pf-cover-art" aria-hidden="true">
+      {sprite ? <Orbit /> : null}
       {sprite ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="pf-cover-sticker" src={`/loadout/sprites/${sprite}.png`} alt="" width={32} height={32} style={{ left: `${place}%`, rotate: `${tilt}deg` }} />

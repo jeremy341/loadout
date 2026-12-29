@@ -26,6 +26,7 @@ import SettingsScreen, { SettingsDisplayScreen, SettingsPrivacyScreen, SettingsA
 import ShipScreen from "./ship";
 import ShopScreen from "./shop";
 import ShopItemScreen from "./shop-item";
+import TornTagScreen, { PriceTagScreen, SlotScreen } from "./tabs";
 import TrackScreen from "./track";
 import WishlistScreen from "./wishlist";
 
@@ -63,5 +64,8 @@ export const SCREENS: Record<string, ComponentType> = {
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,
   track: TrackScreen,
+  "tab-1": TornTagScreen,
+  "tab-2": SlotScreen,
+  "tab-3": PriceTagScreen,
   "missing-page": MissingPageScreen,
 };

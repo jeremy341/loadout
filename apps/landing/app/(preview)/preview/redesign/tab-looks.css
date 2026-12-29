@@ -1,0 +1,58 @@
+/* Preview only: three styles for the sidebar's current tab. The chosen one moves into the platform styles and this file goes. */
+.tab-look { display: contents; }
+
+/* 1. A torn paper tag, stuck on slightly crooked, with the hero stickers' dot screen on its right side. */
+.tab-look[data-look="1"] .pf .pf-side .pf-tabs a[aria-current="page"] { position: relative; isolation: isolate; border-color: transparent; background: transparent; color: var(--pf-edge); rotate: -1.6deg; filter: drop-shadow(3px 4px 0 var(--pf-edge)); }
+.tab-look[data-look="1"] .pf .pf-side .pf-tabs a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--pf-edge) 55%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+    var(--pf-sticker-edge);
+  mask:
+    var(--pf-paper-top) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left / 4px 216px repeat-y,
+    var(--pf-paper-right) right / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  clip-path: polygon(8px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 8px);
+}
+/* The screen stays off the words: a plain patch of paper under the left two thirds. */
+.tab-look[data-look="1"] .pf .pf-side .pf-tabs a[aria-current="page"] > * { position: relative; }
+.tab-look[data-look="1"] .pf .pf-side .pf-tabs a[aria-current="page"] > span { padding-right: var(--pf-space-2); background: var(--pf-sticker-edge); }
+
+/* 2. An equipped slot: four corner brackets around a patch of dots. */
+.tab-look[data-look="2"] .pf .pf-side .pf-tabs a[aria-current="page"] {
+  border-color: transparent;
+  color: var(--pf-link);
+  font-weight: 700;
+  background:
+    linear-gradient(var(--pf-link), var(--pf-link)) left top / 12px 3px,
+    linear-gradient(var(--pf-link), var(--pf-link)) left top / 3px 12px,
+    linear-gradient(var(--pf-link), var(--pf-link)) right top / 12px 3px,
+    linear-gradient(var(--pf-link), var(--pf-link)) right top / 3px 12px,
+    linear-gradient(var(--pf-link), var(--pf-link)) left bottom / 12px 3px,
+    linear-gradient(var(--pf-link), var(--pf-link)) left bottom / 3px 12px,
+    linear-gradient(var(--pf-link), var(--pf-link)) right bottom / 12px 3px,
+    linear-gradient(var(--pf-link), var(--pf-link)) right bottom / 3px 12px,
+    radial-gradient(circle at center, color-mix(in srgb, var(--pf-link) 60%, transparent) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
+    color-mix(in srgb, var(--pf-link) 12%, transparent);
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
+}
+
+/* 3. A blue price tag, like the prize tags on the homepage: pointed end, punched hole, dots toward the point. */
+.tab-look[data-look="3"] .pf .pf-side .pf-tabs a[aria-current="page"] { position: relative; isolation: isolate; border-color: transparent; background: transparent; color: var(--pf-bg); font-weight: 700; filter: drop-shadow(3px 4px 0 var(--pf-edge)); }
+.tab-look[data-look="3"] .pf .pf-side .pf-tabs a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, var(--pf-link) 55%, transparent 90%),
+    radial-gradient(circle at center, color-mix(in srgb, var(--pf-edge) 55%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+    var(--pf-link);
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 0 100%);
+  mask: radial-gradient(circle at calc(100% - 20px) 50%, transparent 0 4px, black 4.5px);
+}

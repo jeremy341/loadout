@@ -30,7 +30,7 @@ export function PageHeader({ title, accent, lead, stats, action, className, art 
   return (
     <header className={cx("pf-head", "ui-page-header", className)}>
       {/* The drawings are fixed strings in this repository, written with HTML entities. */}
-      {art ? <pre className="pf-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[art] }} /> : null}
+      {art ? <pre className="pf-title-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[art] }} /> : null}
       <div className="ui-page-header-row">
         <h1 className="pf-z-title" data-long={long ? "true" : undefined}>
           {title}

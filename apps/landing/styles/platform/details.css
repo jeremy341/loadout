@@ -67,10 +67,10 @@
 .pf .pf-cut-out { filter: drop-shadow(2px 0 0 var(--pf-sticker-edge)) drop-shadow(-2px 0 0 var(--pf-sticker-edge)) drop-shadow(0 2px 0 var(--pf-sticker-edge)) drop-shadow(0 -2px 0 var(--pf-sticker-edge)) var(--pf-paper-shadow); }
 
 /* ---- An ASCII drawing beside the page title, where there is room for it ---- */
-.pf .pf-art { display: none; }
+.pf .pf-title-art { display: none; }
 @media (min-width: 900px) {
   .pf .pf-head { position: relative; isolation: isolate; }
-  .pf .pf-art {
+  .pf .pf-title-art {
     position: absolute;
     z-index: -1;
     /* Stands on the header's last line and only grows upward, into the page's top margin, never over the content. */
@@ -87,24 +87,24 @@
     white-space: pre;
   }
   /* The page's action keeps its corner; the drawing steps in beside it. */
-  .pf .pf-head:has(.ui-page-header-action) .pf-art { right: 280px; }
+  .pf .pf-head:has(.ui-page-header-action) .pf-title-art { right: 280px; }
 }
 @media (max-width: 1100px) {
-  .pf .pf-head:has(.ui-page-header-action) .pf-art { display: none; }
+  .pf .pf-head:has(.ui-page-header-action) .pf-title-art { display: none; }
 }
-html[data-hide-ascii="true"] .pf .pf-art { display: none; }
+html[data-hide-ascii="true"] .pf .pf-title-art { display: none; }
 
 @media (forced-colors: active), (prefers-contrast: more) {
   .pf .pf-plate.pf-plate { border-color: currentColor; border-image: none; background: var(--pf-paper); }
   .pf .pf-plate.pf-plate-open { filter: none; }
-  .pf :is(.pf-orbit, .pf-art) { display: none; }
+  .pf :is(.pf-orbit, .pf-title-art) { display: none; }
   .pf .pf-dots::after { content: none; }
   .pf .pf-screen { display: none; }
   .pf .pf-cut-out { filter: none; }
 }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-plate.pf-plate { border-color: currentColor; border-image: none; background: var(--pf-paper); }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-plate.pf-plate-open { filter: none; }
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf :is(.pf-orbit, .pf-art) { display: none; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf :is(.pf-orbit, .pf-title-art) { display: none; }
 html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-dots::after { content: none; }
   .pf .pf-screen { display: none; }
 html[data-hide-markings="true"] .pf .pf-orbit { display: none; }

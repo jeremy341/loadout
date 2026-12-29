@@ -27,7 +27,6 @@ import ShipScreen from "./ship";
 import ShopScreen from "./shop";
 import ShopItemScreen from "./shop-item";
 import TrackScreen from "./track";
-import { GoalTrail, JournalTrail, LevelTrail } from "./trail";
 import WishlistScreen from "./wishlist";
 
 export const SCREENS: Record<string, ComponentType> = {
@@ -65,8 +64,5 @@ export const SCREENS: Record<string, ComponentType> = {
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,
   track: TrackScreen,
-  "trail-1": GoalTrail,
-  "trail-2": JournalTrail,
-  "trail-3": LevelTrail,
   "missing-page": MissingPageScreen,
 };

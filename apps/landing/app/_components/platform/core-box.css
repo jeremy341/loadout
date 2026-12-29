@@ -12,7 +12,7 @@
   padding-inline: 5px;
   overflow: hidden;
   container: pf-corebox / size;
-  font-size: var(--pf-text-body);
+  font-size: calc(var(--pf-text-body) + 2px);
 }
 /* The sheet is as tall as what is in it, so there the slot has a height of its own: the figure, the core and one or two rows. */
 @media not all and (min-width: 900px) {
@@ -25,10 +25,10 @@
 /* Part of the rail, not a box in it: the same fill, with one rule above on the links' edges, like the foot under it. The sides put its
    text on the links' line, and it fills on hover as they do. */
 .pf .pf-corebox { display: block; flex: none; min-height: var(--pf-control); margin-block: 5px; padding: var(--pf-space-2) var(--pf-space-3) var(--pf-space-1); border-top: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); text-decoration: none; }
-.pf .pf-corebox-body { display: flex; flex-direction: column; gap: var(--pf-space-1); font: 400 var(--pf-text-14)/1.35 var(--pf-font-ui); }
+.pf .pf-corebox-body { display: flex; flex-direction: column; gap: var(--pf-space-1); font: 400 var(--pf-text-16)/1.35 var(--pf-font-ui); }
 .pf .pf-corebox-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--pf-space-2); }
 /* Like page titles, the heading and figure are capped by width (cqi is of the slot), so they keep to one line at 200%. */
-.pf .pf-corebox-label { color: var(--pf-paper-title); font: 700 min(var(--pf-text-16), 11cqi)/1.2 var(--pf-font-display); }
+.pf .pf-corebox-label { color: var(--pf-paper-title); font: 700 min(var(--pf-text-18), 11cqi)/1.2 var(--pf-font-display); }
 .pf .pf-corebox:hover { background: var(--pf-ln); }
 .pf .pf-corebox-figure { font: 400 min(var(--pf-text-28), 20cqi)/0.9 var(--pf-font-wordmark); white-space: nowrap; }
 

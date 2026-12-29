@@ -27,7 +27,7 @@ html:not([data-display-theme="light"]) .pf .pf-nav-sprite { filter: hue-rotate(1
 
 /* The links: sentence case, no tracking, a sprite and a word. The block padding only shows when a label wraps. */
 .pf .pf-tabs ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.pf .pf-tabs-label { margin: 0; padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-1); color: var(--pf-mut); font: 600 var(--pf-text-12)/1.2 var(--pf-font-ui); }
+.pf .pf-tabs-label { margin: 0; padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-1); color: var(--pf-mut); font: 600 var(--pf-text-14)/1.2 var(--pf-font-ui); }
 .pf .pf-tabs :is(a, .pf-signout button) {
   display: flex;
   align-items: center;
@@ -38,7 +38,7 @@ html:not([data-display-theme="light"]) .pf .pf-nav-sprite { filter: hue-rotate(1
   border: 0;
   background: transparent;
   color: var(--pf-fg);
-  font: 500 var(--pf-text-16)/1.2 var(--pf-font-display);
+  font: 500 var(--pf-text-18)/1.2 var(--pf-font-display);
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -144,14 +144,14 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
   }
   .pf .pf-side .pf-ore { grid-area: 1 / 1 / auto / -1; justify-content: flex-start; gap: var(--pf-space-2); width: 100%; min-width: 0; min-height: 44px; padding: 0 var(--pf-space-3); border: 0; border-bottom: 1px solid var(--pf-rule); background: transparent; }
   .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; }
-  .pf .pf-side .pf-ore-value { min-width: 0; overflow: hidden; font-size: var(--pf-text-16); line-height: 1.4; text-overflow: ellipsis; }
-  .pf .pf-side .pf-ore-value::after { content: " Ore"; color: var(--pf-mut); font-size: var(--pf-text-14); font-weight: 400; }
+  .pf .pf-side .pf-ore-value { min-width: 0; overflow: hidden; font-size: var(--pf-text-18); line-height: 1.4; text-overflow: ellipsis; }
+  .pf .pf-side .pf-ore-value::after { content: " Ore"; color: var(--pf-mut); font-size: var(--pf-text-16); font-weight: 400; }
   .pf .pf-side a.pf-ore:hover { background: var(--pf-ln); }
   .pf .pf-side .pf-account { position: static; grid-area: 2 / 1; min-width: 0; }
   .pf .pf-side .pf-account-button { justify-content: flex-start; gap: var(--pf-space-2); width: 100%; height: 100%; min-width: 0; padding: 0 0 0 var(--pf-space-3); border: 0; background: transparent; }
   .pf .pf-side .pf-account-button[data-current="true"] { border: 0; background: var(--pf-fg); }
   .pf .pf-side .pf-account-button:not([data-current="true"]):hover { background: var(--pf-ln); color: var(--pf-fg); }
-  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 var(--pf-text-14)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
+  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 var(--pf-text-16)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
   .pf .pf-side .pf-side-theme { grid-row: 2; align-self: center; justify-content: center; width: 44px; padding: 0; border: 0; }
   .pf .pf-side .pf-side-theme:hover { background: var(--pf-ln); color: var(--pf-fg); }
   /* One picture for the theme here, the one that is on. The sheet keeps both, with the words. */
@@ -178,6 +178,10 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
     inset: 0;
     z-index: -1;
     pointer-events: none;
+  }
+  .pf .pf-side::before {
+    content: "";
+    background: color-mix(in srgb, var(--pf-paper) 72%, transparent);
     mask:
       var(--pf-paper-top) top / 216px 4px repeat-x,
       var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
@@ -186,8 +190,8 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
       linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
   }
-  .pf .pf-side::before { content: ""; background: color-mix(in srgb, var(--pf-paper) 72%, transparent); }
-  .pf .pf-side-dots { display: block; width: 100%; height: 100%; color: var(--pf-mut); }
+  /* The dots are not cut to the sheet: they run on past its left and right edges and fade out there. */
+  .pf .pf-side-dots { display: block; left: calc(-1 * var(--pf-space-7)); width: calc(100% + 2 * var(--pf-space-7)); height: 100%; color: var(--pf-mut); }
   .pf .pf-side :is(.pf-side-foot, .pf-ore, .pf-corebox) { border-style: dashed; }
   .pf .pf-side .pf-tabs-group + .pf-tabs-group { border-top: var(--pf-bw-1) dashed var(--pf-rule); }
 }
@@ -199,6 +203,42 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-si
   .pf .pf-side-dots { display: none; }
 }
 @media (forced-colors: active) { .pf .pf-side { border-right: var(--pf-bw-1) solid CanvasText; } }
+
+/* In the sidebar the current link is a torn paper tag, stuck on a little crooked, with a dot screen on its free side.
+   Forced colours and strong contrast keep the plain ink fill above. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"]) {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background: transparent;
+    color: var(--pf-edge);
+    rotate: -1.6deg;
+    filter: drop-shadow(3px 4px 0 var(--pf-edge));
+  }
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    background:
+      radial-gradient(circle at center, color-mix(in srgb, var(--pf-edge) 55%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+      var(--pf-sticker-edge);
+    mask:
+      var(--pf-paper-top) top / 216px 4px repeat-x,
+      var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+      var(--pf-paper-left) left / 4px 216px repeat-y,
+      var(--pf-paper-right) right / 4px 216px repeat-y,
+      linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+    clip-path: polygon(8px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 8px);
+  }
+  /* The dots stay off the words. */
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"] > span, .pf-account-button[data-current="true"] .pf-account-name) {
+    padding-right: var(--pf-space-2);
+    background: var(--pf-sticker-edge);
+  }
+  html[data-hide-markings="true"] .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after { background: var(--pf-sticker-edge); }
+}
 
 @media (forced-colors: active) {
   .pf :is(.pf-side, .pf-strip, .pf-tabbar) { border-color: CanvasText; }

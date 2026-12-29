@@ -84,26 +84,31 @@ test("Explore is one view, and the removed Ideas addresses land on it", async ({
   await expect(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the current link has one signal, an ink fill, in the rail and in the bottom bar", async ({ page }) => {
+test("the current link has one signal: a paper tag in the rail, an ink fill in the bottom bar", async ({ page }) => {
   await setup(page, 1440, 900);
   await openProjects(page);
-  // The rail is see-through, so the paper colour is read from its token.
-  const [ink, plate] = await page.locator(".pf-side").evaluate((side) => {
+  // The rail is see-through, so the colours are read from their tokens.
+  const [ink, edge, tag] = await page.locator(".pf-side").evaluate((side) => {
     const probe = side.appendChild(document.createElement("span"));
-    probe.style.color = "var(--pf-paper)";
-    const paper = getComputedStyle(probe).color;
+    const read = (token: string) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    const colours = [getComputedStyle(side).color, read("--pf-edge"), read("--pf-sticker-edge")];
     probe.remove();
-    return [getComputedStyle(side).color, paper];
+    return colours;
   });
+  const tagFill = (element: Element) => getComputedStyle(element, "::after").backgroundColor;
   const nav = page.getByRole("navigation", { name: "Participant" });
   const current = nav.getByRole("link", { name: "Projects" });
   const other = nav.getByRole("link", { name: "Explore" });
-  await expect(current).toHaveCSS("background-color", ink);
-  await expect(current).toHaveCSS("color", plate);
+  await expect(current).toHaveCSS("color", edge);
+  expect(await current.evaluate(tagFill)).toBe(tag);
   await expect(other).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  // Hovering the current link must not take its fill away.
+  expect(await other.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
+  // Hovering the current link must not take its tag away.
   await current.hover();
-  await expect(current).toHaveCSS("background-color", ink);
+  expect(await current.evaluate(tagFill)).toBe(tag);
   for (const link of [current, other]) {
     await expect(link).toHaveCSS("text-transform", "none");
     await expect(link).toHaveCSS("letter-spacing", "normal");

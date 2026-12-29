@@ -15,9 +15,10 @@ New project and Shop and asked for the rest of the platform to match.
 - **This Era:** the Era is the one torn sheet, across the page. Your part and the sealed line share a plate under it, then the next event and Shared goals with the
   latest Era Points and News at the side. "Next up" is now "Next event".
 - **Events:** the next event is the torn sheet, the others are rows of a plate. Show & Tell has what is coming beside what was held.
-- **Leaderboard, names (29 Dec 2026, owner):** a handle opens that builder's page, and your own row says "you" on a shaded line.
-- **Leaderboard:** the range and the snapshot day share the line over the table. From 800px a bar repeats the hours as a share of the most
-  hours on the board; it is hidden from assistive technology.
+- **Leaderboard (29 Dec 2026, owner):** one ordered list. The first three are torn sheets that step down, with the rank on an ink tab,
+  the builder's initial, the depth as the big figure and the hours under it. The rest are ruled rows, with the hours as blocks
+  from 800px. A handle opens that builder's page. Your entry says "you" and how many hours the next rank up is ahead. The
+  snapshot day stands under the list.
 - **News:** the day, the title and the start of the note stand side by side from 1100px. One note is a sheet with its date and author beside it.
 - **A builder's page:** the identity stays the torn sheet, without the box around the Ore balance. Track levels are one strip of four.
 

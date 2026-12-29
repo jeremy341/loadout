@@ -387,7 +387,7 @@ test("the leaderboard ranks the seed from the nightly snapshot, from the address
   await expect(ranges).toHaveText(["This week", "All time"]);
   await expect(ranges.first()).toHaveAttribute("aria-current", "page");
   // The snapshot line, or the honest empty state when no builder is on the board yet.
-  const rows = page.locator(".cm-leader tbody tr");
+  const rows = page.locator(".cm-leader > li");
   if ((await rows.count()) === 0) {
     await expect(page.getByText(/No builder has approved hours here yet/)).toBeVisible();
   } else {
@@ -625,22 +625,21 @@ test.describe("Community lists explain both their full and their empty state", (
     }
   });
 
-  test("the leaderboard shows a captioned table of rows or the empty-state copy", async ({ page }) => {
+  test("the leaderboard shows a named list of builders or the empty-state copy", async ({ page }) => {
     await page.goto("/dashboard/community/leaderboard");
     await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeAttached({ timeout: 30000 });
-    const rows = page.locator(".cm-leader tbody tr");
+    const rows = page.locator(".cm-leader > li");
     const empty = page.getByText(/No builder has approved hours here yet/);
 
     if ((await rows.count()) === 0) {
       await expect(empty).toBeVisible();
-      await expect(page.locator(".cm-leader table")).toHaveCount(0);
+      await expect(page.locator(".cm-leader")).toHaveCount(0);
       // The empty copy still points at the Settings page where stats visibility is controlled.
       await expect(page.locator('main .pf-empty a[href="/dashboard/settings"]')).toHaveCount(1);
     } else {
       await expect(empty).toHaveCount(0);
-      await expect(page.locator(".cm-leader table")).toHaveCount(1);
-      await expect(page.locator(".cm-leader caption")).toHaveText("This week, by approved hours");
-      await expect(page.getByRole("columnheader", { name: "Approved hours" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "This week, by approved hours" })).toHaveCount(1);
+      await expect(rows.first().locator(".cm-hours")).toContainText(" H");
       await expect(rows.first().locator(".cm-rank")).toBeVisible();
     }
   });
@@ -650,7 +649,7 @@ test.describe("Community lists explain both their full and their empty state", (
     await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeAttached({ timeout: 30000 });
     const note = page.locator("main p.cm-note");
 
-    if ((await page.locator(".cm-leader tbody tr").count()) === 0) {
+    if ((await page.locator(".cm-leader > li").count()) === 0) {
       // No rows means no snapshot line that could imply the board is current.
       await expect(note).toHaveCount(0);
       return;

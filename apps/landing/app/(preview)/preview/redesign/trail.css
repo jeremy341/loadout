@@ -1,0 +1,25 @@
+/* Preview only: the homepage orbit's dashed line, tried in three places for the owner to pick from. Near dashes for what is done,
+   far dots for what is left, as on the hero. */
+.trail { display: contents; }
+.trail-line { display: block; width: 100%; height: 100%; overflow: visible; }
+.trail-line path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trail-near { stroke: color-mix(in srgb, var(--pf-fg) 70%, transparent); stroke-width: 2; stroke-dasharray: 8 6; }
+.trail-far { stroke: color-mix(in srgb, var(--pf-fg) 30%, transparent); stroke-width: 2; stroke-dasharray: 2 7; }
+.trail-stop { position: absolute; translate: -50% -50%; width: 12px; height: 12px; border: 2px solid var(--pf-fg); border-radius: var(--pf-radius-full); background: var(--pf-paper); }
+.trail-stop[data-done] { background: var(--pf-ac); border-color: var(--pf-ac); }
+.trail-label { position: absolute; translate: -50% 0; color: var(--pf-mut); font: 600 var(--pf-text-12)/1.3 var(--pf-font-ui); text-align: center; white-space: nowrap; }
+
+/* 1. The pinned goal: a route from your Ore to the prize, in place of the bar. */
+.trail[data-trail="1"] .pf .pf-shop-goal .pf-shop-bar { display: none; }
+.trail-goal { position: relative; height: 66px; margin: 0 var(--pf-space-4) var(--pf-space-2); }
+.trail-goal .trail-you { position: absolute; translate: -50% -100%; padding: 2px 8px; background: var(--pf-ac); color: var(--pf-acf); font: 700 var(--pf-text-12)/1.3 var(--pf-font-ui); white-space: nowrap; }
+.trail-goal img { position: absolute; right: 0; top: 50%; width: 72px; height: auto; translate: 60% -50%; rotate: 6deg; filter: drop-shadow(2px 0 0 var(--pf-sticker-edge)) drop-shadow(-2px 0 0 var(--pf-sticker-edge)) drop-shadow(0 2px 0 var(--pf-sticker-edge)) drop-shadow(0 -2px 0 var(--pf-sticker-edge)); }
+
+/* 2. The journal: your sessions as stops along one route. */
+.trail-journal { position: relative; height: 92px; margin: 0 var(--pf-space-6) var(--pf-space-5); }
+
+/* 3. Track levels: each track's way to level 20. */
+.trail-levels { position: relative; display: grid; gap: var(--pf-space-2); margin: 0 0 var(--pf-space-5); }
+.trail-track { display: grid; grid-template-columns: 110px minmax(0, 1fr) 80px; align-items: center; gap: var(--pf-space-4); font: 600 var(--pf-text-14)/1.3 var(--pf-font-ui); }
+.trail-track > div { position: relative; height: 40px; }
+.trail-track .trail-stop { width: 14px; height: 14px; }

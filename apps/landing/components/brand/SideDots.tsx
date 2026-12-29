@@ -3,14 +3,14 @@
 import { useEffect, useRef } from "react";
 import { useMotionPreference } from "@/app/_components/motion-preference";
 
-// The dot screen on the sidebar. It runs a little past the sidebar's left and right edges and fades out there. The dots near the pointer lean away from it, grow and brighten, then settle back. Frames are drawn
+// The dot screen on the sidebar, fading out toward its left and right edges. The dots near the pointer lean away from it, grow and brighten, then settle back. Frames are drawn
 // only while something is still moving, and with motion turned off the dots are drawn once and stay put. Decoration only: it takes no
-// input, and shell.css sets how far it runs past the sheet and drops it for strong contrast, forced colours and Hide extra markings.
+// input, and shell.css clips it to the paper edge and drops it for strong contrast, forced colours and Hide extra markings.
 const GAP = 16;
 const REACH = 96;
 const PUSH = 9;
-// The dots fade out over this many pixels at the left and at the right of the canvas.
-const FADE = 72;
+// The dots fade out over this share of the width at the left and at the right.
+const FADE = 0.42;
 
 export function SideDots() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -42,8 +42,9 @@ export function SideDots() {
           const distance = Math.hypot(dx, dy);
           const near = Math.max(0, 1 - distance / REACH) ** 2 * strength;
           const shift = distance > 0 ? (near * PUSH) / distance : 0;
-          const side = Math.min(1, Math.max(0, Math.min(x, width - x) / FADE));
-          draw.globalAlpha = (0.65 + near * 0.35) * side;
+          const side = Math.min(1, Math.max(0, Math.min(x, width - x) / (width * FADE)));
+          // Eased at both ends, so the fade has no visible start or stop.
+          draw.globalAlpha = (0.65 + near * 0.35) * side * side * (3 - 2 * side);
           draw.beginPath();
           draw.arc(x + dx * shift, y + dy * shift, 1.2 + near * 1.3, 0, Math.PI * 2);
           draw.fill();

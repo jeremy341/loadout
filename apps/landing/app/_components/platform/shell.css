@@ -178,10 +178,6 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
     inset: 0;
     z-index: -1;
     pointer-events: none;
-  }
-  .pf .pf-side::before {
-    content: "";
-    background: color-mix(in srgb, var(--pf-paper) 72%, transparent);
     mask:
       var(--pf-paper-top) top / 216px 4px repeat-x,
       var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
@@ -190,8 +186,8 @@ html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0p
       linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
   }
-  /* The dots are not cut to the sheet: they run on past its left and right edges and fade out there. */
-  .pf .pf-side-dots { display: block; left: calc(-1 * var(--pf-space-7)); width: calc(100% + 2 * var(--pf-space-7)); height: 100%; color: var(--pf-mut); }
+  .pf .pf-side::before { content: ""; background: color-mix(in srgb, var(--pf-paper) 72%, transparent); }
+  .pf .pf-side-dots { display: block; width: 100%; height: 100%; color: var(--pf-mut); }
   .pf .pf-side :is(.pf-side-foot, .pf-ore, .pf-corebox) { border-style: dashed; }
   .pf .pf-side .pf-tabs-group + .pf-tabs-group { border-top: var(--pf-bw-1) dashed var(--pf-rule); }
 }

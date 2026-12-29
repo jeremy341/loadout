@@ -10,7 +10,7 @@ const GAP = 16;
 const REACH = 96;
 const PUSH = 9;
 // The dots fade out over this many pixels at the left and at the right of the canvas.
-const FADE = 88;
+const FADE = 72;
 
 export function SideDots() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -43,8 +43,7 @@ export function SideDots() {
           const near = Math.max(0, 1 - distance / REACH) ** 2 * strength;
           const shift = distance > 0 ? (near * PUSH) / distance : 0;
           const side = Math.min(1, Math.max(0, Math.min(x, width - x) / FADE));
-          // Eased at both ends, so the fade has no visible start or stop.
-          draw.globalAlpha = (0.65 + near * 0.35) * side * side * (3 - 2 * side);
+          draw.globalAlpha = (0.65 + near * 0.35) * side;
           draw.beginPath();
           draw.arc(x + dx * shift, y + dy * shift, 1.2 + near * 1.3, 0, Math.PI * 2);
           draw.fill();

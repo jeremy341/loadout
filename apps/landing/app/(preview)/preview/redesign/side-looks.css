@@ -46,40 +46,55 @@ html[data-display-theme="light"] .side-look .pf { --side-cut: url("data:image/sv
   .side-look[data-look="c"] .pf .pf-has-side::before { top: 24dvh; left: -80px; width: 372px; height: 190px; border: 2px dashed var(--pf-mut); rotate: -16deg; }
   .side-look[data-look="c"] .pf .pf-has-side::after { top: 46dvh; left: -40px; width: 330px; height: 250px; border: 2px dotted var(--pf-mut); rotate: 14deg; }
 
-  /* D: no block at all. The page grid runs through, the hero's two dashed orbits are the sidebar's edge, and the dot screen
-     sits in the lower corner. */
+  /* D: no block at all. The page grid runs through, two bowed dashed paths are the sidebar's edge, and the empty middle holds
+     the hero's ASCII globe with its orbit. */
   .side-look[data-look="d"] .pf .pf-side::before {
-    inset: auto;
-    top: -40dvh;
-    left: -420px;
-    width: 660px;
-    height: 180dvh;
+    content: "             $$$$$$$$$$$$$$$$$$$\A          $$$$$########********#####\A        #######********!!!!!*!!!!!!***\A      ###*****!!*!!!!!!=!=====!!!====!!!\A    *****!!*!!!!!====;;;;;;::;;;;;;==!!==\A   ***!!!!!!!===;;;:::~~~~~~~~~~~:::;;;===\A  !!!!!!!===;;;:::~~--,,,,....,,,,--~:::;;\A ==!!!====;;;:~~--,,...............,--~~:;\A ======;;;::~~--,...................,,-~~:\A ;==;;;;::~~--,.......      .........,--~~\A ;;;;;:::~~--,.....         -.......,,----\A :::::::~~--,,....,       !!=-,,,,,,-----\A ~::::~~~---,,....-;!*#$$$$#*!;:~~~~~---\A  -~~~~~~---,,,,,-:;!*#$@@$##*==;::~~-,\A   -------------~~;=!*######*!!=;;:~-.\A    .,--------~~~:;;=!!!!!!!*!!=:~-.\A      ..,,,---~~~::;==!=!!!=;;:-,\A         ....,,--~~~:::::~~-,.\A               .........";
+    inset: auto auto 268px 42px;
+    z-index: -1;
     border: 0;
-    border-right: 2px dashed var(--pf-mut);
-    border-radius: 50%;
     border-image: none;
     filter: none;
-    opacity: 0.75;
+    color: var(--pf-mut);
+    font: 400 6px/1.05 var(--pf-font-mono);
+    letter-spacing: 0;
+    opacity: 0.55;
+    white-space: pre;
   }
   .side-look[data-look="d"] .pf .pf-side::after {
-    inset: 45% 40px 0 0;
-    mask-image: radial-gradient(circle at 0% 100%, black, transparent 70%);
+    inset: 62% 0 0 0;
     background: radial-gradient(circle at center, var(--pf-mut) 0 1px, transparent 1.6px) 0 0 / 8px 8px;
-    opacity: 0.5;
+    mask-image: radial-gradient(ellipse at 0% 100%, black, transparent 68%);
+    opacity: 0.55;
   }
-  .side-look[data-look="d"] .pf .pf-has-side::after {
+  .side-look[data-look="d"] .pf .pf-has-side::before, .side-look[data-look="d"] .pf .pf-has-side::after {
     content: "";
     position: fixed;
-    z-index: 0;
-    top: -20dvh;
-    left: -440px;
-    width: 710px;
-    height: 135dvh;
-    border-right: 2px dotted var(--pf-mut);
+    z-index: 1;
     border-radius: 50%;
+    pointer-events: none;
+  }
+  .side-look[data-look="d"] .pf .pf-has-side::before { top: calc(50dvh - 1600px); left: -1034px; width: 1300px; height: 3200px; border-right: 2px dashed var(--pf-mut); }
+  .side-look[data-look="d"] .pf .pf-has-side::after { top: calc(50dvh - 1600px); left: -1924px; width: 2200px; height: 3200px; border-right: 2px dotted var(--pf-mut); opacity: 0.7; }
+  /* The orbit around the globe. */
+  .side-look[data-look="d"] .pf .pf-side-head::after {
+    content: "";
+    position: absolute;
+    bottom: 292px;
+    left: 14px;
+    width: 204px;
+    height: 70px;
+    border: 2px dashed var(--pf-mut);
+    border-radius: 50%;
+    rotate: -14deg;
     opacity: 0.6;
     pointer-events: none;
   }
+  /* The current page is drawn like the hero's one button: blue, a cream edge and a hard shadow. */
+  .side-look[data-look="d"] .pf .pf-side .pf-tabs a[aria-current="page"] { background: var(--pf-link); color: var(--pf-bg); border: 2px solid var(--pf-sticker-edge); box-shadow: 4px 4px 0 var(--pf-edge); }
   .side-look[data-look="d"] .pf .pf-side :is(.pf-side-foot, .pf-ore, .pf-corebox) { border-color: var(--pf-mut); border-style: dashed; }
-  .side-look[data-look="d"] .pf .pf-tabs-group + .pf-tabs-group { border-top: 2px dotted var(--pf-mut); }
+  .side-look[data-look="d"] .pf .pf-tabs-group + .pf-tabs-group { border-top: 2px dotted var(--pf-rule); }
+}
+@media (min-width: 900px) and (max-height: 859px) {
+  .side-look[data-look="d"] .pf .pf-side::before, .side-look[data-look="d"] .pf .pf-side-head::after { display: none; }
 }

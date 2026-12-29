@@ -8,7 +8,7 @@ import "@/app/_components/platform/account-signout.css";
 import "@/app/_components/platform/profile.css";
 
 // The account control at the foot of the rail: the builder's Slack picture (the user icon when there is none, or when it fails to load)
-// and handle in one button. It opens a small panel beside the rail with Profile, Ledger, Notifications, Orders, Referrals, Settings and Sign out.
+// and handle in one button. It opens a small panel beside the rail with Profile, Ledger, Orders, Referrals, Settings and Sign out.
 // A disclosure, not an ARIA menu: the links are ordinary links in Tab order. Escape closes it and returns focus to the button; so do a
 // press outside and Tab leaving the control; following a link closes it. On a phone the same links are a list in the More sheet
 // (PlatformAccountLinks), so there is no menu inside a menu.

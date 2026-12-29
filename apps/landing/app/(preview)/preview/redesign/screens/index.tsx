@@ -14,7 +14,6 @@ import LeaderboardScreen from "./leaderboard";
 import LedgerScreen from "./ledger";
 import MissingPageScreen from "./missing-page";
 import NewProjectScreen from "./new-project";
-import NotificationsScreen from "./notifications";
 import OrderScreen from "./order";
 import OrdersScreen from "./orders";
 import ProfileScreen, { ProfileActivityScreen, ProfileToolbeltScreen } from "./profile";
@@ -23,7 +22,7 @@ import ProjectEditScreen from "./project-edit";
 import ProjectsScreen from "./projects";
 import PublicProjectScreen from "./public-project";
 import ReferralsScreen from "./referrals";
-import SettingsScreen, { SettingsPrivacyScreen, SettingsApiScreen } from "./settings";
+import SettingsScreen, { SettingsNotificationsScreen, SettingsPrivacyScreen, SettingsApiScreen } from "./settings";
 import ShipScreen from "./ship";
 import ShopScreen from "./shop";
 import ShopItemScreen from "./shop-item";
@@ -55,11 +54,11 @@ export const SCREENS: Record<string, ComponentType> = {
   "custom-orders": CustomOrdersScreen,
   "custom-order": CustomOrderScreen,
   ledger: LedgerScreen,
-  notifications: NotificationsScreen,
   profile: ProfileScreen,
   "profile-activity": ProfileActivityScreen,
   "profile-toolbelt": ProfileToolbeltScreen,
   settings: SettingsScreen,
+  "settings-notifications": SettingsNotificationsScreen,
   "settings-privacy": SettingsPrivacyScreen,
   "settings-api": SettingsApiScreen,
   referrals: ReferralsScreen,

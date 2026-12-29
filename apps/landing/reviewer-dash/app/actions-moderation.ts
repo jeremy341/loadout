@@ -135,8 +135,8 @@ export async function resolveReport(formData: FormData): Promise<void> {
   redirect(withNotice(back, "ok", dismissed ? "Report dismissed." : "Report marked resolved."));
 }
 
-// The Notify page and the form on a builder's page. A send to everyone needs its tick box. The message goes to the in-app list and,
-// for a linked Slack account, out as a DM from Hannes (lib/platform/staff-messages.ts has the limits and the audit row).
+// The Notify page and the form on a builder's page. A send to everyone needs its tick box. The message goes out as a Slack DM
+// from Hannes to each linked account (lib/platform/staff-messages.ts has the limits and the audit row).
 export async function sendNotification(formData: FormData): Promise<void> {
   const access = await requirePage("owner");
   const title = String(formData.get("title") ?? "").trim().slice(0, 100);

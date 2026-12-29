@@ -57,7 +57,8 @@ test("at 1440 the rail holds three groups of links, and Account, the bell, Ore a
   await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
   await expect(side.getByRole("switch", { name: "Light mode" })).toBeVisible();
   await expect(side.locator("a.pf-ore")).toHaveAttribute("href", "/dashboard/ledger");
-  await expect(side.getByRole("link", { name: /^Notifications/ })).toHaveAttribute("href", "/dashboard/notifications");
+  // Notifications are Slack messages: there is no bell.
+  await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
   await expect(side.getByRole("button", { name: "Account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
   // The phone bars are not here.
@@ -74,32 +75,29 @@ test("at 1440 the rail holds three groups of links, and Account, the bell, Ore a
 });
 
 for (const size of ["100", "150", "200"]) {
-  test(`the foot of the rail holds the Ore line, then the account, the bell and the theme on one line, reading size ${size}`, async ({ page }) => {
+  test(`the foot of the rail holds the Ore line, then the account and the theme on one line, reading size ${size}`, async ({ page }) => {
     await setup(page, 1280, 800);
     await page.addInitScript((value) => localStorage.setItem("loadout-reading-size", value), size);
     await openProjects(page);
     await page.evaluate(() => document.fonts.ready);
     const foot = page.locator(".pf-side-foot");
     const box = async (locator: Locator) => (await locator.boundingBox())!;
-    const [account, ore, bell, theme] = await Promise.all([
+    const [account, ore, theme] = await Promise.all([
       box(foot.getByRole("button", { name: "Account" })),
       box(foot.locator("a.pf-ore")),
-      box(foot.getByRole("link", { name: /^Notifications/ })),
       box(foot.getByRole("switch", { name: "Light mode" })),
     ]);
-    const middle = (item: typeof bell) => item.y + item.height / 2;
-    for (const item of [bell, theme]) {
-      expect(item.width).toBe(44);
-      expect(item.height).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(middle(item) - middle(account))).toBeLessThanOrEqual(1);
-    }
+    const middle = (item: typeof theme) => item.y + item.height / 2;
+    expect(theme.width).toBe(44);
+    expect(theme.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(middle(theme) - middle(account))).toBeLessThanOrEqual(1);
     expect(account.width).toBeGreaterThanOrEqual(44);
     expect(ore.width).toBeGreaterThanOrEqual(44);
     expect(ore.height).toBeGreaterThanOrEqual(44);
     // The Ore line stands above the account row and lies over none of it.
     expect(ore.y + ore.height).toBeLessThanOrEqual(account.y + 0.5);
     expect(account.y + account.height).toBeLessThanOrEqual(800);
-    expect(account.x + account.width).toBeLessThanOrEqual(bell.x + 0.5);
+    expect(account.x + account.width).toBeLessThanOrEqual(theme.x + 0.5);
     expect(await foot.locator(".pf-ore-value").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     // The plate has the same edges as the links.
     const link = await box(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects" }));
@@ -118,7 +116,7 @@ for (const [width, height] of [[1440, 900], [1280, 640]] as const) {
       await expect(button).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
     }).toPass({ timeout: 15000 });
     const panel = page.getByRole("navigation", { name: "Account" });
-    await expect(panel.getByRole("link")).toHaveText(["Profile", "Ledger", "Notifications", "Orders", "Referrals", "Settings"]);
+    await expect(panel.getByRole("link")).toHaveText(["Profile", "Ledger", "Orders", "Referrals", "Settings"]);
     await expect(panel.getByRole("button", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
     const panelBox = await panel.boundingBox();
     expect(panelBox && panelBox.y >= 0 && panelBox.y + panelBox.height <= height).toBe(true);
@@ -136,7 +134,6 @@ test("at 390 the top bar holds the wordmark, Ore and the bell, the bottom bar ho
   const strip = page.locator(".pf-strip");
   await expect(strip.getByRole("link", { name: "LOADOUT" })).toBeVisible();
   await expect(strip.locator("a.pf-ore")).toBeVisible();
-  await expect(strip.getByRole("link", { name: /^Notifications/ })).toBeVisible();
   await expect(strip.getByRole("button")).toHaveCount(0);
   const bar = page.getByRole("navigation", { name: "Main", exact: true });
   await expect(bar.locator(".pf-tabbar-item")).toHaveText(["Projects", "Explore", "Shop", "Community", "More"]);
@@ -198,7 +195,7 @@ for (const readingSize of ["100", "200"]) {
     await page.evaluate(() => document.fonts.ready);
     const strip = page.locator(".pf-strip");
     const rows = [
-      [strip.locator(".pf-brand"), strip.locator("a.pf-ore"), strip.getByRole("link", { name: /^Notifications/ })],
+      [strip.locator(".pf-brand"), strip.locator("a.pf-ore")],
       await page.locator(".pf-tabbar-item").all(),
     ];
     for (const row of rows) {
@@ -226,7 +223,7 @@ test("the More sheet opens, keeps Tab inside, closes on Escape and gives focus b
   for (const behind of ["#platform-main", ".pf-strip", ".pf-tabbar"]) await expect(page.locator(behind)).toHaveAttribute("inert", "");
   // What the bottom bar does not have, then the account links, sign out and the theme.
   await expect(side.getByRole("navigation", { name: "Participant" }).getByRole("link")).toHaveText(["Expeditions", "Docs", "Orders", "Custom Orders"]);
-  await expect(side.getByRole("navigation", { name: "Account" }).getByRole("link")).toHaveText(["Profile", "Ledger", "Notifications", "Referrals", "Settings"]);
+  await expect(side.getByRole("navigation", { name: "Account" }).getByRole("link")).toHaveText(["Profile", "Ledger", "Referrals", "Settings"]);
   await expect(side.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(side.getByRole("switch", { name: "Light mode" })).toBeVisible();
   await expect(side.getByRole("button", { name: "Display" })).toHaveCount(0);

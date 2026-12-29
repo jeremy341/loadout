@@ -6,6 +6,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { ApiKeysSection } from "./ApiKeysSection";
 import { DisplayEntry } from "./DisplayEntry";
 import { NameForm } from "./NameForm";
+import { NotificationPrefs } from "./NotificationPrefs";
 import { PrivacySection } from "./PrivacySection";
 import { SettingRow, SettingRows } from "./SettingRow";
 import "./settings-api.css";
@@ -24,20 +25,22 @@ type AccountProps = {
 // The open tab and what it shows. The page reads only that tab's data.
 export type SettingsTabView =
   | ({ tab: "account" } & AccountProps)
+  | ({ tab: "notifications" } & ComponentProps<typeof NotificationPrefs>)
   | { tab: "display" }
   | ({ tab: "privacy" } & ComponentProps<typeof PrivacySection>)
   | ({ tab: "api" } & ComponentProps<typeof ApiKeysSection>);
 
-// Settings as plain props: the page top, four tabs, then the open tab. Account, Display and Privacy and data are rows of settings in one
-// plate; API is the keys beside the form that makes one. Each tab's name is its own heading, so the h2 is for screen readers only.
+// Settings as plain props: the page top, five tabs, then the open tab. Account, Notifications, Display and Privacy and data are rows of
+// settings in one plate; API is the keys beside the form that makes one. Each tab's name is its own heading, so the h2 is for screen readers only.
 export function SettingsView({ view }: Readonly<{ view: SettingsTabView }>) {
   return (
     <div className="sa-page">
-      <PageHeader title="Settings" lead="Your account, how LOADOUT looks, your data and your API keys." />
+      <PageHeader title="Settings" lead="Your account, your Slack messages, how LOADOUT looks, your data and your API keys." />
       <div className="pf-rows">
         <Tabs className="sa-tabs pf-section-tabs" label="Settings sections" value={view.tab} items={SETTINGS_TABS.map((item) => ({ key: item.key, label: item.label, href: settingsTabHref(item.key) }))} />
         <div className="sa-panel">
           {view.tab === "account" ? <AccountTab {...view} /> : null}
+          {view.tab === "notifications" ? <NotificationPrefs initial={view.initial} kinds={view.kinds} linked={view.linked} /> : null}
           {view.tab === "display" ? <DisplayTab /> : null}
           {view.tab === "privacy" ? (
             <section aria-labelledby="privacy-heading">

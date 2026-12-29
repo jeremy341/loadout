@@ -24,7 +24,6 @@ const PARTICIPANT_PAGES = [
   "/dashboard/shop/raspberry-pi-5",
   "/dashboard/explore",
   "/dashboard/community",
-  "/dashboard/notifications",
   "/dashboard/shop/expeditions",
   "/dashboard/tracks/tools",
   "/dashboard/tracks/compute",
@@ -428,21 +427,14 @@ test("platform pages do not scroll sideways at phone width", async ({ page }) =>
   }
 });
 
-test("Notifications says that each preference saves at once, and keeps a gap between the empty box and the preferences", async ({ page }) => {
+test("Settings holds the Slack switches, says each one saves at once, and the old Notifications address lands there", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/notifications");
-  const heading = page.getByRole("heading", { level: 2, name: "Tell me when" });
-  await expect(heading).toBeVisible({ timeout: 30000 });
+  await expect(page).toHaveURL(/\/dashboard\/settings\?tab=notifications$/);
+  await expect(page.getByRole("heading", { level: 3, name: "Slack messages" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByText("Each change saves as soon as you switch it.")).toBeVisible();
-  const empty = page.locator(".pf-nt > .pf-empty");
-  if (await empty.count()) {
-    const emptyBox = await empty.boundingBox();
-    const sheetBox = await page.locator(".pf-nt > .pf-nt-sec").filter({ has: heading }).boundingBox();
-    // Side by side from the two-column width, stacked below it: either way the two boxes are at least 24px apart.
-    const stacked = sheetBox!.y >= emptyBox!.y + emptyBox!.height;
-    const gap = stacked ? sheetBox!.y - (emptyBox!.y + emptyBox!.height) : sheetBox!.x - (emptyBox!.x + emptyBox!.width);
-    expect(gap).toBeGreaterThanOrEqual(24);
-  }
+  await expect(page.getByRole("switch", { name: "Someone follows you" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /kudos/ })).toHaveCount(0);
 });
 
 test("the Ledger has one rule between the balance card and the Entries heading", async ({ page }) => {

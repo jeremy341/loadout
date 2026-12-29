@@ -1,4 +1,4 @@
-# Orders, Custom Orders, Ledger, Notifications, a shop item and Expeditions on plates
+# Orders, Custom Orders, Ledger, a shop item and Expeditions on plates
 
 **Status:** building, 28 Dec 2026. Binds to [platform-plates.md](platform-plates.md). Look and layout only: data, rules, server actions and
 addresses stay as [shop-and-money.md](shop-and-money.md) and [expeditions-orders-layout.md](expeditions-orders-layout.md) have them. Where those
@@ -18,10 +18,13 @@ two say "sheet", this file says which boxes are plates now.
 | Custom Orders | none | The requests across the page, newest first. A button above them opens the form (short fields in pairs, 56em at most); with no request yet the form is open (29 Dec 2026, owner) |
 | One request | The current quote | Quote, or the form when changes are asked for, then the request; delivery and history beside them |
 | Ledger | The balance | One strip: what can be spent, earned, spent, pending. Then the entries, one plate for each month with ruled day groups |
-| Notifications | none | The list beside the switches. Reviewer switches show only to reviewers, and the staff pay switch only to reviewers and fulfillers (29 Dec 2026, owner) |
 | Shop item | The price | Name in the page header. Photo and About left, price right |
 | Expeditions | none | Openable plates, one row for each track, as wide as the page. No sideways scroll; compact rows on a phone |
 | One expedition | The next move | Steps left, picture, reward and next move right. The next move comes first on a phone |
+
+Notifications have no page and no bell (29 Dec 2026, owner): Hannes sends them on Slack. The switches are the Notifications tab under
+Settings; reviewer switches show only to reviewers, and the staff pay switch only to reviewers and fulfillers. A builder with no linked
+Slack account is told there that nothing can reach them. `/dashboard/notifications` redirects to the tab.
 
 ## States and accessibility
 Every state, note and refusal stays. The disabled "Add an item" button on a closed wishlist goes: the sentence beside it says the same.

@@ -42,7 +42,6 @@ export async function acceptCustomOrderAction(_previous: FormState, formData: Fo
   revalidatePath("/dashboard/custom-orders");
   revalidatePath(`/dashboard/custom-orders/${orderId}`);
   revalidatePath("/dashboard/ledger");
-  revalidatePath("/dashboard/notifications");
   return { status: "saved", message: result.alreadyAccepted ? "This quote was already accepted. No additional Ore was charged." : "Quote accepted and confirmed Ore debited." };
 }
 
@@ -57,6 +56,5 @@ export async function declineCustomOrderQuoteAction(_previous: FormState, formDa
   if (!result.ok) return { status: "error", message: result.message };
   revalidatePath("/dashboard/custom-orders");
   revalidatePath(`/dashboard/custom-orders/${orderId}`);
-  revalidatePath("/dashboard/notifications");
   return { status: "saved", message: "Quote declined. No Ore was charged." };
 }

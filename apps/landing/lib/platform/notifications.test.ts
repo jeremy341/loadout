@@ -1,13 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   BODY_MAX,
-  checkMarkReadIds,
   checkNotification,
   checkPrefKind,
   clipText,
   isKindEnabled,
-  pageOf,
-  parseCursor,
   prefsView,
   retentionCutoff,
   TITLE_MAX,
@@ -95,32 +92,6 @@ describe("preferences", () => {
   test("checkPrefKind accepts only known kinds", () => {
     expect(checkPrefKind("referral-qualified")).toBe("referral-qualified");
     expect(checkPrefKind("ban")).toBe(null);
-  });
-});
-
-describe("paging", () => {
-  test("parseCursor accepts id-like strings only", () => {
-    expect(parseCursor("cm1abc_DEF-9")).toBe("cm1abc_DEF-9");
-    expect(parseCursor("")).toBe(null);
-    expect(parseCursor("a b")).toBe(null);
-    expect(parseCursor(12)).toBe(null);
-  });
-  test("pageOf keeps a page and reports a cursor only when a row was left over", () => {
-    const rows = [{ id: "a" }, { id: "b" }, { id: "c" }];
-    expect(pageOf(rows, 2)).toEqual({ items: [{ id: "a" }, { id: "b" }], nextCursor: "b" });
-    expect(pageOf(rows, 3)).toEqual({ items: rows, nextCursor: null });
-  });
-});
-
-describe("checkMarkReadIds", () => {
-  test("duplicates are dropped", () => {
-    expect(checkMarkReadIds(["a", "a", "b"])).toEqual({ ok: true, ids: ["a", "b"] });
-  });
-  test("empty, non-string and oversized lists are refused", () => {
-    expect(checkMarkReadIds([]).ok).toBe(false);
-    expect(checkMarkReadIds(["ok", 3]).ok).toBe(false);
-    expect(checkMarkReadIds(Array.from({ length: 101 }, (_, i) => `id${i}`)).ok).toBe(false);
-    expect(checkMarkReadIds("a").ok).toBe(false);
   });
 });
 

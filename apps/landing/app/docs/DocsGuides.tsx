@@ -9,7 +9,7 @@ import { docsBackFor } from "@/lib/platform/docs-layout";
 import { useDocsOrigin } from "./docs-origin";
 
 // The documentation sections, shown in the platform sidebar in place of the participant links while a signed-in participant reads the docs.
-// The platform already supplies the rest of the rail (account, notifications, Ore, theme), so none of it is repeated here. On a phone this
+// The platform already supplies the rest of the rail (account, Ore, theme), so none of it is repeated here. On a phone this
 // list lives in the sheet behind More.
 export function DocsGuides({ groups }: { groups: DocsGroup[] }) {
   const pathname = usePathname() ?? "";

@@ -1,7 +1,6 @@
 // The participant navigation: eight links in three groups, the same for everyone (brief .ulpi/design/platform-plates.md). Build is what you
 // make and how, Crew is other people, Kit is what you get. From 900px they are the rail; below it four of them are the bottom bar
-// (PHONE_LINKS) and the rest open under More. Ore, notifications and the account menu (Profile, Ledger, Notifications, Orders,
-// Referrals, Settings) sit at the foot of the rail.
+// (PHONE_LINKS) and the rest open under More. Ore and the account menu (Profile, Ledger, Orders, Referrals, Settings) sit at the foot of the rail.
 // Community owns every page under its own address (the tab row on those pages is its own).
 // There is no staff group, ever: reviewer and admin pages are a separate site on their own host (see lib/reviewer/host.ts).
 export type NavItem = { href: string; label: string };
@@ -44,15 +43,13 @@ export const PHONE_LINKS: readonly SidebarItem[] = PHONE_HREFS.flatMap((href) =>
 export const ACCOUNT_MENU: readonly NavItem[] = [
   { href: "/dashboard/profile", label: "Profile" },
   { href: "/dashboard/ledger", label: "Ledger" },
-  { href: "/dashboard/notifications", label: "Notifications" },
   { href: "/dashboard/orders", label: "Orders" },
   { href: "/dashboard/referrals", label: "Referrals" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
 
-// Where the Ore link and the bell lead.
+// Where the Ore link leads.
 export const LEDGER_HREF = "/dashboard/ledger";
-export const NOTIFICATIONS_HREF = "/dashboard/notifications";
 
 // The tab row inside a section. `owns` lists the addresses a tab covers; the longest match wins, so Expeditions (under /dashboard/shop)
 // is its own tab and Items is only the rest of the shop. Wishlist is a tab inside Orders (?tab=wishlist), not a route of its own.
@@ -79,7 +76,7 @@ function cleanPath(pathname: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 }
 
-// The sidebar link that is current for a path, or null when no link owns it (Profile, Ledger, Notifications, Referrals, Settings).
+// The sidebar link that is current for a path, or null when no link owns it (Profile, Ledger, Referrals, Settings).
 export function currentLink(pathname: string): NavItem | null {
   const path = cleanPath(pathname);
   let best: { item: NavItem; size: number } | null = null;

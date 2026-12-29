@@ -17,17 +17,19 @@ describe("LeaderList", () => {
     expect(html).toContain('href="/dashboard/builders/juniper"');
     expect(html).toContain('href="/dashboard/builders/tinwren"');
     expect(html).not.toContain("data-you");
+    expect(html).not.toContain(" H<");
+    expect(html).toContain("11.5 M");
   });
 
   test("marks only the viewer's entry, with the distance to the next rank up", () => {
     const html = draw("drillbit");
     expect(html.match(/data-you="true"/g)).toHaveLength(1);
     expect(html).toContain('<span class="cm-you">you</span>');
-    expect(html).toContain("2.5 H behind moss");
+    expect(html).toContain("2.5 M behind moss");
   });
 
   test("a tie is not behind the builder it ties with, and the leader is behind nobody", () => {
-    expect(draw("pika-pike")).toContain("2.5 H behind moss");
+    expect(draw("pika-pike")).toContain("2.5 M behind moss");
     expect(draw("juniper")).not.toContain("behind");
   });
 });

@@ -242,6 +242,7 @@ describe("leaderboard", () => {
   test("depth is one metre for each approved hour", () => {
     expect(depthLabel("all", 96)).toBe("96 M");
     expect(depthLabel("week", 7)).toBe("7 M deeper");
+    expect(depthLabel("week", 11.5)).toBe("11.5 M deeper");
   });
 
   test("the reviewer fulfilment fixtures never report fewer hours all time than in a week", () => {

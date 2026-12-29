@@ -103,6 +103,13 @@ html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-session-sh
 .pf .cm-row .cm-depth { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 800px) {
   .pf .cm-leader { grid-template-columns: minmax(0, 1fr); }
+  /* Stacked, each card lies flat (face, name, figures) so the list is not pushed off the screen. */
+  .pf .cm-top.cm-entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face who depth" "face who hours"; align-content: center; column-gap: var(--pf-space-4); row-gap: var(--pf-space-1); min-height: 0; padding: var(--pf-space-5) var(--pf-space-4) var(--pf-space-4); text-align: start; }
+  .pf .cm-top .cm-face, .pf .cm-top[data-rank="1"] .cm-face { grid-area: face; width: 56px; height: 56px; font-size: var(--pf-text-22); }
+  .pf .cm-top .cm-who { grid-area: who; justify-content: flex-start; align-content: center; }
+  .pf .cm-top .cm-depth, .pf .cm-top[data-rank="1"] .cm-depth { grid-area: depth; align-self: end; justify-self: end; font-size: var(--pf-text-28); }
+  .pf .cm-top .cm-deeper { display: none; }
+  .pf .cm-top .cm-hours { grid-area: hours; align-self: start; justify-self: end; }
   .pf .cm-row { grid-template-columns: 3.5em 32px minmax(0, 1fr) auto; }
   .pf .cm-row .cm-blocks { display: none; }
 }

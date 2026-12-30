@@ -12,6 +12,10 @@ import { ConsoleGreeting } from "../_components/home/ConsoleGreeting";
 // The Docs use the platform's faces (IBM Plex Mono for reading, Pixelify Sans for headings), loaded once by the root layout. Poppins is no
 // longer loaded: nothing else on the site used it.
 
+// The layout reads the session, so the pages are rendered for each request. A build without a database (the Nest deploy) never reaches
+// that read and would prebuild them; the first revalidatePath("/", "layout") then re-renders one, finds the cookie read, and answers 500.
+export const dynamic = "force-dynamic";
+
 // A signed-in participant reads the docs inside the platform shell; a visitor gets the public docs layout. Same pages either way.
 export default async function DocsLayout({ children }: { children: React.ReactNode }) {
   const groups = getDocsGroups();

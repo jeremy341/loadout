@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
 import { pgEnvironment, staleDumps } from "./backup-database.mjs";
 
 const deployScript = readFileSync(join(import.meta.dir, "deploy-nest.sh"), "utf8");
@@ -97,6 +98,44 @@ describe("Nest release deployment contract", () => {
     expect(workflow).toContain('grep -q "^Deployed $RELEASE_SHA from "');
     expect(workflow).toContain("readlink -f /srv/loadout/current");
     expect(workflow).toContain("/api/health/ready");
+  });
+
+  // Runs a workflow step's own script with stand-ins for ssh and scp that do the work and then exit 255, as they do against a
+  // host that sends no exit status.
+  function runStep(step: string, ssh: string, env: Record<string, string>) {
+    const block = workflow.replace(/\r\n/g, "\n").split(`- name: ${step}\n`)[1]!.split("        run: |\n")[1]!.split("\n      - name:")[0]!;
+    const script = block.replace(/^ {10}/gm, "");
+    const temp = mkdtempSync(join(tmpdir(), "nest-step-"));
+    try {
+      writeFileSync(join(temp, "ssh"), `#!/usr/bin/env bash\n${ssh}\nexit 255\n`);
+      writeFileSync(join(temp, "scp"), '#!/usr/bin/env bash\ntarget="${@: -1}"\ncp "${@: -2:1}" "${target#*:}"\nexit 255\n');
+      for (const tool of ["ssh", "scp"]) chmodSync(join(temp, tool), 0o755);
+      writeFileSync(join(temp, `loadout-${env.RELEASE_SHA}.tgz`), "release");
+      const result = Bun.spawnSync(["bash", "-c", script], {
+        cwd: resolve(import.meta.dir, "../../.."),
+        env: { ...process.env, ...env, PATH: `${temp}${delimiter}${process.env.PATH}`, RUNNER_TEMP: temp, NEST_HOST: "host", NEST_USER: "user", GITHUB_RUN_ID: "1", GITHUB_RUN_ATTEMPT: "1" },
+      });
+      return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+      rmSync(`/tmp/loadout-${env.RELEASE_SHA}.tgz`, { force: true });
+    }
+  }
+
+  linuxTest("accepts an upload the host confirms although ssh exits 255, and refuses one it does not", () => {
+    const sha = `fixture-upload-${process.pid}`;
+    const upload = (ssh: string) => runStep("Upload and verify release archive", ssh, { RELEASE_SHA: sha });
+    const confirmed = upload("bash -s");
+    expect(confirmed.output).toContain("Verified the release archive on Nest.");
+    expect(confirmed.code).toBe(0);
+    expect(upload("cat >/dev/null").code).toBe(1);
+  });
+
+  linuxTest("accepts a release the host confirms although ssh exits 255, and refuses one it does not", () => {
+    const sha = "fixture-release";
+    const deploy = (live: string) => runStep("Deploy and verify", 'if grep -q LOADOUT_RELEASE_LIVE; then [ "$LIVE" = yes ] && echo LOADOUT_RELEASE_LIVE; else echo "Deployed $RELEASE_SHA from /srv/loadout"; fi', { RELEASE_SHA: sha, LIVE: live });
+    expect(deploy("yes").code).toBe(0);
+    expect(deploy("no").code).toBe(1);
   });
 
   test("ships the runtime Docs corpus and checks the built artifact", () => {

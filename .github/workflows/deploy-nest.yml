@@ -93,9 +93,11 @@ jobs:
           checksum=${checksum%% *}
           options=(-i "$HOME/.ssh/loadout_deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes
                    -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          # The host can close an SSH session without sending an exit status, and ssh then exits 255 after a success. So the
+          # host prints a line once the checksum matched and the file is in place, and that line is what counts.
           # Single quotes on purpose: this command substitution runs on the host.
           # shellcheck disable=SC2016
-          printf -v verify_command 'printf "%%s  %%s\\n" %q %q | sha256sum --check --status && mv -f -- %q %q' \
+          printf -v verify_command 'printf "%%s  %%s\\n" %q %q | sha256sum --check --status && mv -f -- %q %q && echo LOADOUT_ARCHIVE_VERIFIED' \
             "$checksum" "$partial" "$partial" "$final"
           printf -v cleanup_command 'rm -f -- %q' "$partial"
           for attempt in 1 2 3; do
@@ -103,7 +105,8 @@ jobs:
             if ! scp "${options[@]}" "$archive" "$destination:$partial"; then
               echo "::warning::SCP reported a failure; checking whether the complete archive arrived."
             fi
-            if printf '%s\n' "$verify_command" | ssh "${options[@]}" "$destination" 'bash -s'; then
+            answer=$(printf '%s\n' "$verify_command" | ssh "${options[@]}" "$destination" 'bash -s') || true
+            if grep -qx LOADOUT_ARCHIVE_VERIFIED <<< "$answer"; then
               echo "Verified the release archive on Nest."
               exit 0
             fi
@@ -137,9 +140,10 @@ jobs:
           fi
           # Single quotes on purpose: this command substitution runs on the host.
           # shellcheck disable=SC2016
-          printf -v verify_command '[ "$(readlink -f /srv/loadout/current)" = %q ] && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/health/ready >/dev/null' \
+          printf -v verify_command '[ "$(readlink -f /srv/loadout/current)" = %q ] && curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3001/api/health/ready >/dev/null && echo LOADOUT_RELEASE_LIVE' \
             "/srv/loadout/releases/$RELEASE_SHA"
-          if printf '%s\n' "$verify_command" | ssh "${options[@]}" "$NEST_USER@$NEST_HOST" 'bash -s'; then
+          answer=$(printf '%s\n' "$verify_command" | ssh "${options[@]}" "$NEST_USER@$NEST_HOST" 'bash -s') || true
+          if grep -qx LOADOUT_RELEASE_LIVE <<< "$answer"; then
             echo "::warning::SSH exited 255 after the deploy finished; the release is current and ready."
             exit 0
           fi

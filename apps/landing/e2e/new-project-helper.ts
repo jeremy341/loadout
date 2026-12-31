@@ -100,10 +100,12 @@ export async function addJournalEntryViaPage(page: Page, entry: { title: string;
   await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
   const whole = Math.floor(entry.hours);
   const minutes = Math.round((entry.hours - whole) * 60);
-  await page.getByLabel("Title").fill(entry.title);
+  // The editor loads in the browser, after the page.
+  await expect(page.getByLabel("What did you work on?")).toBeVisible({ timeout: 30000 });
+  await page.getByRole("textbox", { name: /^Title/ }).fill(entry.title);
   await page.getByLabel("What did you work on?").fill(entry.body);
   await page.getByLabel("Hours", { exact: true }).fill(String(whole));
-  await page.getByLabel("Minutes", { exact: true }).selectOption(String(minutes));
+  await page.getByLabel("Minutes", { exact: true }).fill(String(minutes));
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+(\?.*)?$/, { timeout: 15000 });
   await expect(page.getByRole("heading", { level: 1 }).first()).not.toHaveText("New journal entry");

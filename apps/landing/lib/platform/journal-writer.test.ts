@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { formatHours } from "./journal";
 import { hoursToOre } from "./ledger";
 import {
+  PHOTO_ALT_FALLBACK,
+  bodyWithPhotos,
   checkPhotoAlt,
   draftKey,
+  insertBlock,
+  photoAltText,
+  photoMarkdown,
+  photosInText,
+  photosOutsideText,
   joinHours,
   oreEstimate,
   oreEstimateLine,
@@ -104,4 +112,48 @@ test("the photo rule fails closed when the set day is missing or invalid", () =>
 test("the draft key is per project and per entry", () => {
   expect(draftKey("p1")).toBe("loadout-journal-draft:p1:new");
   expect(draftKey("p1", "e1")).toBe("loadout-journal-draft:p1:e1");
+});
+
+describe("photos placed in the text", () => {
+  const cdn = "https://cdn.hackclub.com/0199a0b1-aaaa-bbbb-cccc-0123456789ab/x.jpg";
+  const photos = [
+    { id: "one", alt: "" },
+    { id: "two", alt: "A driver board", src: cdn },
+  ];
+
+  test("the text decides which uploads the entry holds, and what they are called", () => {
+    const body = `Start\n\n![A red board](/api/journal-media/one)\n\nEnd`;
+    expect(photosInText(body, photos)).toEqual([{ id: "one", alt: "A red board" }]);
+    expect(photosOutsideText(body, photos).map((photo) => photo.id)).toEqual(["two"]);
+    expect(photosInText(`![](${cdn})`, photos)).toEqual([{ id: "two", alt: "A driver board" }]);
+  });
+
+  test("an address that only mentions a photo does not place it", () => {
+    expect(photosInText(`[link](${cdn}) and /api/journal-media/one`, photos)).toEqual([]);
+  });
+
+  test("a file name becomes a description that cannot break the Markdown", () => {
+    expect(photoAltText("IMG_(1)[final].JPG")).toBe("IMG 1 final");
+    expect(photoAltText("___.png")).toBe(PHOTO_ALT_FALLBACK);
+    expect(photoMarkdown("a ] b", cdn)).toBe(`![a b](${cdn})`);
+  });
+
+  test("a block lands on its own lines, at the cursor or at the end", () => {
+    expect(insertBlock("one\n\ntwo", 4, "X")).toBe("one\n\nX\n\ntwo");
+    expect(insertBlock("one", null, "X")).toBe("one\n\nX");
+    expect(insertBlock("", null, "X")).toBe("X");
+  });
+
+  test("an older entry gets the photos it lists put after its text, once", () => {
+    const once = bodyWithPhotos("Words", [photos[1]]);
+    expect(once).toBe(`Words\n\n![A driver board](${cdn})`);
+    expect(bodyWithPhotos(once, [photos[1]])).toBe(once);
+  });
+
+  test("an approved entry says what was approved", () => {
+    const at = new Date("2026-12-01T10:00:00Z");
+    expect(previewEntry({ title: "t", body: "b", hours: 2, date: at, approvedMinutes: 90 }).hoursText).toBe(`1.5 of ${formatHours(2)} approved`);
+    expect(previewEntry({ title: "t", body: "b", hours: 2, date: at, approvedMinutes: 120 }).hoursText).toBe(`${formatHours(2)} approved`);
+    expect(previewEntry({ title: "t", body: "b", hours: 2, date: at }).hoursText).toBe(`${formatHours(2)} logged`);
+  });
 });

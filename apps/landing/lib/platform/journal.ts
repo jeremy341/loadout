@@ -3,10 +3,14 @@
 // hours are "logged", not approved: only a reviewer approves hours, and only approved hours earn Ore or levels.
 
 import { isLocked } from "./ship";
-import { visibleTextLength } from "./text-evidence";
+import { MARKDOWN_IMAGE, visibleTextLength } from "./text-evidence";
 
 export const JOURNAL_TITLE_MAX = 120;
+// The writing is capped at BODY_MAX. A photo placed in the text is not writing, so its Markdown only counts towards the larger cap.
 export const JOURNAL_BODY_MAX = 5000;
+export const JOURNAL_BODY_RAW_MAX = 7000;
+const PLACED_PHOTO = new RegExp(`\\n*${MARKDOWN_IMAGE.source}`, "g");
+export const writingLength = (body: string): number => body.replace(PLACED_PHOTO, "").length;
 // Hours are optional. 0 is a plain devlog entry; Pixl caps one entry at 100 hours and keeps two decimals.
 export const JOURNAL_HOURS_MIN = 0;
 export const JOURNAL_HOURS_MAX = 100;
@@ -35,7 +39,7 @@ export function wordCount(text: string): number {
 export function checkJournalBody(raw: unknown): Checked<string> {
   const body = typeof raw === "string" ? raw.replace(/\r\n/g, "\n").trim() : "";
   if (body.length === 0) return { ok: false, message: "Write what you did in this entry." };
-  if (body.length > JOURNAL_BODY_MAX) return { ok: false, message: `Keep the entry under ${JOURNAL_BODY_MAX} characters.` };
+  if (writingLength(body) > JOURNAL_BODY_MAX || body.length > JOURNAL_BODY_RAW_MAX) return { ok: false, message: `Keep the entry under ${JOURNAL_BODY_MAX} characters.` };
   return { ok: true, value: body };
 }
 

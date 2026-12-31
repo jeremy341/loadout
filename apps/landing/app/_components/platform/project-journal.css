@@ -5,4 +5,3 @@
 .pf .pf-journal-locked { margin: 0 0 14px; padding: 10px 12px; border: 1px dashed var(--pf-mut); font-size: var(--pf-text-14); color: var(--pf-fg); }
 
 /* The dialog. */
-.pf .pf-journal-body { min-height: 140px; resize: vertical; }

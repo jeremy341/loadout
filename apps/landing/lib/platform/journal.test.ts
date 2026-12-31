@@ -34,6 +34,11 @@ describe("checkJournalBody", () => {
     expect(checkJournalBody("a".repeat(5000)).ok).toBe(true);
     expect(checkJournalBody("a".repeat(5001)).ok).toBe(false);
   });
+  it("leaves a placed photo out of the writing limit, up to a hard cap", () => {
+    const photo = "\n![A board](https://cdn.hackclub.com/0199-abcd-1234/a.jpg)";
+    expect(checkJournalBody("a".repeat(5000) + photo).ok).toBe(true);
+    expect(checkJournalBody("a".repeat(100) + photo.repeat(200)).ok).toBe(false);
+  });
 });
 
 describe("checkJournalHours", () => {

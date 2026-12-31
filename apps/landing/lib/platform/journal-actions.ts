@@ -168,7 +168,7 @@ async function dropOmittedPhotos(tx: Prisma.TransactionClient, entryId: string, 
 
 // Best effort: a file that cannot be removed leaves an orphan, and the database no longer points at it.
 async function removeFiles(paths: string[]): Promise<void> {
-  for (const path of paths) await removeImage(path).catch(() => {});
+  for (const path of paths) await removeImage(path).catch(() => console.warn("journal.media_cleanup_failed"));
 }
 
 // The project an entry belongs to, for the owner. Used only to choose which journal lock to take; the entry itself is checked under it.

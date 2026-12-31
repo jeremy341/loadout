@@ -1,20 +1,22 @@
-/* One journal entry: its own page (JournalEntryView) and the writer's Preview (JournalEntryCard). The entry is the page's one sheet of
-   paper. With photos the page takes the full width and the photos stand beside the text; without, it is a centred reading column. */
-.pf .pf-entry-page { max-width: 880px; }
-.pf .pf-entry-page[data-photos="true"] { max-width: var(--pf-content-max); }
+/* One journal entry on its own page (JournalEntryView), drawn like a session on Stasis's timeline: a line with a page mark, and the
+   entry on one sheet of paper. */
+.pf .pf-entry-page { max-width: 768px; }
 .pf .pf-entry-page > .pf-crumbs > .pf-back { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.pf .pf-entry { min-width: 0; }
-/* The facts under the title are short items, not a line of reading: they stay on one line where the page has the room. */
-.pf .pf-entry .ui-page-header .pf-lead { max-width: none; }
+.pf .pf-tl { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--pf-space-4); min-width: 0; }
+.pf .pf-tl::before { content: ""; position: absolute; top: 0; bottom: 0; left: 15px; border-left: var(--pf-bw-2) solid var(--pf-rule); }
+.pf .pf-tl-node { position: relative; display: grid; place-items: center; width: 32px; height: 32px; margin-top: var(--pf-space-4); border: var(--pf-bw-2) solid var(--pf-rule); background: var(--pf-bg); color: var(--pf-mut); }
 
-.pf article.pf-entry-sheet.pf-spp-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); padding: var(--pf-space-6); background: transparent; }
-.pf .pf-entry-sheet > p { margin: 0; }
-@media (max-width: 560px) { .pf article.pf-entry-sheet.pf-spp-entry { padding: var(--pf-space-5) var(--pf-space-4); } }
-.pf .pf-entry-sheet .pf-spp-photos { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-4); margin: 0; }
-.pf .pf-entry-sheet .pf-spp-photos img { max-height: 560px; }
-@media (min-width: 1024px) {
-  .pf .pf-entry-page[data-photos="true"] article.pf-entry-sheet { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--pf-space-6); }
-  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-entry-page[data-photos="true"] article.pf-entry-sheet { grid-template-columns: minmax(0, 1fr); }
+.pf article.pf-entry-sheet.pf-spp-entry { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-4); min-width: 0; padding: var(--pf-space-5) var(--pf-space-5) var(--pf-space-6); background: transparent; }
+.pf .pf-entry-sheet > :is(p, h1) { margin: 0; }
+.pf .pf-tl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-3); min-width: 0; padding-bottom: var(--pf-space-3); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-tl-edit { display: inline-grid; flex: none; place-items: center; width: var(--pf-control); height: var(--pf-control); margin-block: -8px; color: var(--pf-mut); }
+.pf .pf-tl-edit:hover { color: var(--pf-link); }
+.pf .pf-tl-edit svg, .pf .pf-tl-node svg { width: 16px; height: 16px; }
+.pf .pf-entry-sheet .pf-spp-entry-body img { max-height: 16rem; }
+@media (max-width: 560px) {
+  .pf .pf-tl { grid-template-columns: minmax(0, 1fr); }
+  .pf .pf-tl::before, .pf .pf-tl-node { display: none; }
+  .pf article.pf-entry-sheet.pf-spp-entry { padding: var(--pf-space-5) var(--pf-space-4); }
 }
 /* Forced colours and the contrast modes give the sheet a flat fill and an edge (paper.css). */
 @media (forced-colors: active), (prefers-contrast: more) { .pf article.pf-entry-sheet.pf-spp-entry { background: var(--pf-paper); } }
@@ -28,4 +30,3 @@ html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf articl
 .pf .pf-spp-hours { color: var(--pf-fg); font: 600 var(--pf-text-14) var(--pf-font-mono); }
 .pf .pf-spp-entry-when { display: inline-flex; flex-wrap: wrap; gap: 0 var(--pf-space-3); }
 .pf .pf-spp-entry-title { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-22)/1.25 var(--pf-font-display); overflow-wrap: anywhere; }
-.pf .pf-spp-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2); }

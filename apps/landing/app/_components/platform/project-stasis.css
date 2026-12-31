@@ -3,7 +3,7 @@
 
 .pf .pf-spp-avatar { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 2px solid var(--tk, var(--pf-link)); background: var(--pf-bg); font: 400 var(--pf-text-12)/1 var(--pf-font-display); color: var(--pf-fg); }
 
-/* One entry in the writer's Preview. Its own page puts it on a sheet (journal-entry.css). */
+/* One journal entry's parts. Its own page puts them on a sheet (journal-entry.css). */
 .pf article.pf-spp-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; padding: 0; border: 0; background: transparent; }
 
 /* Markdown inside an entry. Headings are small (they are shifted below the entry title), images stay inside the card. */
@@ -25,10 +25,10 @@
 .pf .pf-md pre { margin: 0 0 8px; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--pf-rule); background: var(--pf-panel); }
 .pf .pf-md pre code { padding: 0; border: 0; background: none; }
 .pf .pf-md hr { margin: 12px 0; border: 0; border-top: 1px solid var(--pf-rule); }
+.pf .pf-md-table { max-width: 100%; margin: 0 0 8px; overflow-x: auto; }
+.pf .pf-md table { border-collapse: collapse; font-size: var(--pf-text-14); }
+.pf .pf-md :is(th, td) { padding: 4px 10px; border: 1px solid var(--pf-rule); text-align: left; }
 .pf .pf-md img { display: block; max-width: 100%; max-height: 256px; margin: 8px 0; border: 1px solid var(--pf-rule); }
-
-/* Journal write form. */
-.pf .pf-journal-body[hidden] { display: none; }
 
 /* Photos on an entry sit in a wrapping row under the text, each inside its card. */
 .pf .pf-spp-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }

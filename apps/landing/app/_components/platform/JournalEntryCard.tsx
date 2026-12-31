@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { relativeTime } from "@/lib/platform/explore-feed";
-import { mediaUrl } from "@/lib/platform/media-url";
-import type { PreviewEntry } from "@/lib/platform/journal-writer";
+import { photoSrc } from "@/lib/platform/media-url";
+import { photosOutsideText, type PreviewEntry } from "@/lib/platform/journal-writer";
 import { JournalMarkdown } from "./JournalMarkdown";
 import "./project-journal.css";
 import "./project-stasis.css";
@@ -42,29 +42,18 @@ export function EntryText({ entry }: Readonly<{ entry: PreviewEntry }>) {
   return entry.empty ? <p className="pf-muted">Nothing written yet.</p> : <JournalMarkdown source={entry.body} className="pf-md pf-spp-entry-body" />;
 }
 
+// Photos the text does not place itself (entries saved before photos went into the text) follow it.
 export function EntryPhotos({ entry }: Readonly<{ entry: PreviewEntry }>) {
-  if (entry.photos.length === 0) return null;
+  const rest = photosOutsideText(entry.body, entry.photos);
+  if (rest.length === 0) return null;
   return (
     <ul className="pf-spp-photos" data-testid="entry-photos">
-      {entry.photos.map((photo) => (
+      {rest.map((photo) => (
         <li key={photo.id}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mediaUrl(photo.id)} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+          <img src={photoSrc(photo)} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
         </li>
       ))}
     </ul>
-  );
-}
-
-// The writer's Preview: one entry as a visitor reads it. The entry's own page (JournalEntryView) draws the same parts from the same
-// model (previewEntry in journal-writer.ts), so what you preview is what visitors get.
-export function JournalEntryCard({ entry, handle, titleId }: Readonly<{ entry: PreviewEntry; handle: string | null; titleId: string }>) {
-  return (
-    <article className="pf-spp-entry" aria-labelledby={titleId}>
-      <h3 id={titleId} className="pf-spp-entry-title">{entry.title}</h3>
-      <EntryFacts entry={entry} handle={handle} />
-      <EntryText entry={entry} />
-      <EntryPhotos entry={entry} />
-    </article>
   );
 }

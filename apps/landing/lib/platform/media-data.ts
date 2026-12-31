@@ -6,6 +6,7 @@
 //   pendingPhotos(projectId, entryId?) -> MediaPhoto[]           owner only: uploaded for that entry (or a new one), not saved yet
 //   heldPhotosWhere(projectId, entryId)                          the rows that count towards one entry's (or a new entry's) limit
 //   mediaUrl(id)             -> the address the file is served from
+//   MediaPhoto.src           the CDN address, present only for a photo stored there (media-url.ts photoSrc)
 import { NOT_ARCHIVED } from "./project-shelf";
 import { db } from "./db";
 import { DECIDED_ENTRY, journalOpen, KEPT_PHOTO_MESSAGE } from "./journal";
@@ -13,10 +14,15 @@ import { lockProjectJournal } from "./journal-lock";
 import { photoRuleApplies } from "./journal-writer";
 import { checkMediaWrite, LOCKED_MESSAGE } from "./media-limits";
 import { removeImage, saveImage } from "./media-store";
+import { cdnFileId } from "./media-url";
 import type { ImageType, MediaKind } from "./uploads";
 import type { ShipJournal } from "./ship-gate";
 
-export type MediaPhoto = { id: string; entryId: string | null; alt: string; width: number; height: number };
+export type MediaPhoto = { id: string; entryId: string | null; alt: string; width: number; height: number; src?: string };
+
+const PHOTO_FIELDS = { id: true, entryId: true, alt: true, width: true, height: true, path: true } as const;
+// A stored path never leaves the server, except a CDN address, which is the photo's public address anyway.
+const toPhoto = ({ path, ...photo }: MediaPhoto & { path?: string }): MediaPhoto => (path && cdnFileId(path) ? { ...photo, src: path } : photo);
 
 export async function photosByEntry(entryIds: readonly string[]): Promise<Record<string, MediaPhoto[]>> {
   const out: Record<string, MediaPhoto[]> = {};
@@ -24,9 +30,9 @@ export async function photosByEntry(entryIds: readonly string[]): Promise<Record
   const rows = await db().journalMedia.findMany({
     where: { entryId: { in: [...entryIds] }, kind: "photo", deletedAt: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, entryId: true, alt: true, width: true, height: true },
+    select: PHOTO_FIELDS,
   });
-  for (const row of rows) (out[row.entryId ?? ""] ??= []).push(row);
+  for (const row of rows) (out[row.entryId ?? ""] ??= []).push(toPhoto(row));
   return out;
 }
 
@@ -50,11 +56,12 @@ export async function coversOf(projectIds: readonly string[]): Promise<Record<st
 }
 
 export async function pendingPhotos(projectId: string, entryId: string | null = null): Promise<MediaPhoto[]> {
-  return db().journalMedia.findMany({
+  const rows = await db().journalMedia.findMany({
     where: { projectId, entryId: null, draftForEntryId: entryId, kind: "photo", deletedAt: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, entryId: true, alt: true, width: true, height: true },
+    select: PHOTO_FIELDS,
   });
+  return rows.map(toPhoto);
 }
 
 export function heldPhotosWhere(projectId: string, entryId: string | null) {
@@ -114,9 +121,9 @@ export async function storeJournalMedia(
   image: { bytes: Buffer; type: ImageType; width: number; height: number },
   input: { projectId: string; entryId: string | null; kind: MediaKind },
   deps: MediaWriteDeps,
-): Promise<{ id: string; width: number; height: number }> {
+): Promise<{ id: string; width: number; height: number; src?: string }> {
   const { client, save, remove } = deps;
-  const stored = await save(input.projectId, image.bytes, image.type);
+  const stored = await save(input.projectId, image.bytes, image.type, { hosted: input.kind === "photo" });
   let committed = false;
   let superseded: string[] = [];
   try {
@@ -155,7 +162,7 @@ export async function storeJournalMedia(
     });
     committed = true;
     for (const path of superseded) await remove(path);
-    return { id: row.id, width: row.width, height: row.height };
+    return { id: row.id, width: row.width, height: row.height, ...(cdnFileId(stored) ? { src: stored } : {}) };
   } catch (error) {
     // The bytes are already on disk. If the database did not commit, undo them; otherwise they are the live file.
     if (!committed) await remove(stored).catch(() => {});
@@ -186,6 +193,7 @@ export async function deleteJournalMedia(input: { id: string; viewerId: string }
     return { ok: true as const };
   });
   if (!outcome.ok) return outcome;
-  await remove(row.path);
+  // The row is already gone for every reader; a file the store cannot delete just stays behind.
+  await remove(row.path).catch(() => console.warn("journal.media_cleanup_failed"));
   return { ok: true, projectId: row.projectId, path: row.path };
 }

@@ -25,6 +25,7 @@
     "@number-flow/react": "^0.6.2",
     "@prisma/adapter-pg": "^7",
     "@prisma/client": "^7",
+    "@uiw/react-md-editor": "^4.0.11",
     "clsx": "^2.1.1",
     "d3-array": "^3.2.5",
     "d3-scale": "^4.0.3",

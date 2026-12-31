@@ -24,7 +24,7 @@ export default async function ExploreEntryPage({ params }: Readonly<{ params: Pr
   return (
     <JournalEntryView
       back={{ href: `/dashboard/explore/${project.id}`, title: project.title }}
-      entry={previewEntry({ title: entry.title, body: entry.body, hours: entry.hours, date: entry.createdAt, photos: photos[entry.id] ?? [] })}
+      entry={previewEntry({ title: entry.title, body: entry.body, hours: entry.hours, date: entry.createdAt, photos: photos[entry.id] ?? [], approvedMinutes: entry.status === "approved" ? entry.keptMinutes : null })}
       handle={project.owner.handle}
       edited={entry.editedAt !== null}
     />

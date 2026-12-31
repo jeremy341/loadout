@@ -9,7 +9,7 @@ import { normalizeStatus } from "./profile";
 export type WriterData = {
   project: { id: string; title: string; track: string | null; status: string; rejected: boolean; handle: string | null };
   open: boolean;
-  entry: { id: string; title: string; body: string; hours: number; lapseUrl: string | null; createdAt: Date } | null;
+  entry: { id: string; title: string; body: string; hours: number; lapseUrl: string | null; createdAt: Date; status: string } | null;
   photos: MediaPhoto[];
   // Saved photos on a decided entry: the writer offers no Remove for them.
   keptPhotoIds: string[];
@@ -24,7 +24,7 @@ export async function loadWriter(viewerId: string, projectId: string, entryId?: 
   const entry = entryId
     ? await db().journalEntry.findFirst({
         where: { id: entryId, projectId: project.id, authorId: viewerId, tracked: false },
-        select: { id: true, title: true, body: true, hours: true, lapseUrl: true, createdAt: true },
+        select: { id: true, title: true, body: true, hours: true, lapseUrl: true, createdAt: true, status: true },
       })
     : null;
   if (entryId && !entry) return null;

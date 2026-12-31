@@ -8,7 +8,7 @@ import "./journal-cards.css";
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 // The first words of an entry without its Markdown marks; the card cuts it to three lines.
-const excerpt = (body: string): string => body.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#>*_`~]+/g, "").replace(/\s+/g, " ").trim().slice(0, 240);
+const excerpt = (body: string): string => body.replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#>*_`~]+/g, "").replace(/\s+/g, " ").trim().slice(0, 240);
 
 // One journal entry as a card in a JournalRail, leading to the entry's own page. The owner's journal and the public project page
 // both use it, each with its own address.

@@ -1,6 +1,7 @@
 // What the reviewer's My desk page reads: the viewer's own ships and pay, the oldest ship waiting in each queue they can open, and
 // the team's median wait. Real rows only (no sample ships), and nothing about another reviewer. Server only; the page gates it.
 import { db } from "./db";
+import { oreOf } from "./staff-pay";
 import { LIVE_PROJECT } from "./project-shelf";
 import { median, waits, type VerdictRow } from "./program-review-stats";
 import { kindOfTrack, type DeskKind } from "./review-decisions";
@@ -51,7 +52,7 @@ export async function loadMyDesk(viewer: DeskViewer, now: Date = new Date()): Pr
   const [ships, sentBack, pay, recent] = await Promise.all([
     db().project.findMany({ where: { status: { in: WAITING }, ...LIVE_PROJECT }, select: SHIP }),
     db().auditEvent.findMany({ where: { actorId: me, action: "review.verdict", targetType: "project" }, select: { targetId: true, after: true, createdAt: true } }),
-    db().reviewPayout.groupBy({ by: ["status"], where: { reviewerId: me, status: { in: ["pending", "paid"] } }, _sum: { amountOre: true } }),
+    db().reviewPayout.groupBy({ by: ["status"], where: { reviewerId: me, status: { in: ["pending", "paid"] } }, _sum: { amountTenths: true } }),
     db().project.findMany({ where: { submittedAt: { gte: since, lte: now } }, select: { id: true, track: true, submittedAt: true } }),
   ]);
 
@@ -95,13 +96,13 @@ export async function loadMyDesk(viewer: DeskViewer, now: Date = new Date()): Pr
   }
   const oldest = queues.flatMap(({ queue, rows }) => (rows.length > 0 ? [{ ...oldestFirst(rows)[0]!, queue }] : []));
 
-  const sum = (status: string) => pay.find((row) => row.status === status)?._sum.amountOre ?? 0;
+  const sum = (status: string) => pay.find((row) => row.status === status)?._sum.amountTenths ?? 0;
 
   return {
     mine: oldestFirst(mine),
     resubmitted: oldestFirst(resubmitted),
     oldest,
-    pay: { pendingOre: sum("pending"), paidOre: sum("paid") },
+    pay: { pendingOre: oreOf(sum("pending")), paidOre: oreOf(sum("paid")) },
     medianWaitHours: await teamMedianWait(recent.filter((ship) => kinds.includes(kindOfTrack(ship.track))), since),
   };
 }

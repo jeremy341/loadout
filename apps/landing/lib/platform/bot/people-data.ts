@@ -41,7 +41,7 @@ export async function personBySlackId(slackId: string): Promise<PersonView> {
     ...(person.handle ? { handle: person.handle } : {}),
     levels,
     approvedHours: Math.round((minutes / 60) * 100) / 100,
-    ore: balance.available,
+    ore: balance.shown,
   };
 }
 

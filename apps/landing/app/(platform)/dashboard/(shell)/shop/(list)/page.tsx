@@ -25,7 +25,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   ]);
   // The goal shows only on the unfiltered first page, so it is only looked up there.
   const hub = query.q === "" && query.tag === null && !query.afford && page === 1;
-  const goal = hub ? await savedGoal(saved, approved, sale, balance.available) : null;
+  const goal = hub ? await savedGoal(saved, approved, sale, balance.shown) : null;
 
   return (
     <ShopView
@@ -33,7 +33,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       query={query}
       page={page}
       approved={approved}
-      available={balance.available}
+      available={balance.shown}
       pending={balance.pending}
       saved={saved}
       sale={sale}

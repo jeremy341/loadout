@@ -188,7 +188,7 @@ const EXPORT_ARRAY_SCHEMAS: Record<string, Record<string, unknown>> = {
     media: ARRAY(OBJECT({ kind: STRING, alt: NULLABLE_STRING, width: NULLABLE_INTEGER, height: NULLABLE_INTEGER, byteSize: INTEGER, createdAt: DATE_TIME, deletedAt: NULLABLE_DATE_TIME })),
   })),
   hours: ARRAY(OBJECT({ project: STRING, day: DATE, seconds: INTEGER, source: STRING })),
-  ledger: ARRAY(OBJECT({ id: STRING, amountOre: INTEGER, status: STRING, kind: STRING, reason: STRING, projectId: NULLABLE_STRING, createdAt: DATE_TIME, confirmedAt: NULLABLE_DATE_TIME })),
+  ledger: ARRAY(OBJECT({ id: STRING, amountOre: NUMBER, status: STRING, kind: STRING, reason: STRING, projectId: NULLABLE_STRING, createdAt: DATE_TIME, confirmedAt: NULLABLE_DATE_TIME })),
   orders: ARRAY(OBJECT({
     number: INTEGER, status: STRING, totalOre: INTEGER, region: STRING, createdAt: DATE_TIME, updatedAt: DATE_TIME,
     lines: ARRAY(OBJECT({ itemId: STRING, option: NULLABLE_STRING, quantity: INTEGER, unitOre: INTEGER })),
@@ -371,7 +371,7 @@ export const OPENAPI_DOCUMENT = {
           type: "object",
           required: ["balance", "items", "nextCursor"],
           properties: {
-            balance: { type: "object", required: ["confirmedOre", "pendingOre", "availableOre"], properties: { confirmedOre: INTEGER, pendingOre: INTEGER, availableOre: INTEGER } },
+            balance: { type: "object", required: ["confirmedOre", "pendingOre", "availableOre"], properties: { confirmedOre: NUMBER, pendingOre: INTEGER, availableOre: NUMBER } },
             items: { type: "array", items: { $ref: "#/components/schemas/LedgerEntry" } },
             nextCursor: { type: ["string", "null"] },
           },
@@ -657,7 +657,7 @@ export const OPENAPI_DOCUMENT = {
         type: "object",
         required: ["id", "amountOre", "status", "kind", "reason", "projectId", "createdAt", "confirmedAt"],
         properties: {
-          id: STRING, amountOre: INTEGER, status: STRING, kind: STRING, reason: STRING,
+          id: STRING, amountOre: NUMBER, status: STRING, kind: STRING, reason: STRING,
           projectId: NULLABLE_STRING, createdAt: DATE_TIME, confirmedAt: NULLABLE_DATE_TIME,
         },
       },

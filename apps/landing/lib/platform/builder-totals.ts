@@ -5,15 +5,15 @@
 //                      stays through an update.
 import { creditedProjects } from "./credited-progress-data";
 import { db } from "./db";
-import { balances } from "./ledger";
+import { balances, shownAmount } from "./ledger";
 
 export type BuilderTotals = { ore: number; pendingOre: number; approvedMinutes: number };
 
 export async function builderTotals(personId: string): Promise<BuilderTotals> {
   const [groups, projects] = await Promise.all([
-    db().ledgerEntry.groupBy({ by: ["status"], where: { personId }, _sum: { amountOre: true } }),
+    db().ledgerEntry.groupBy({ by: ["status"], where: { personId }, _sum: { amountOre: true, partTenths: true } }),
     creditedProjects(db(), personId),
   ]);
-  const sums = balances(groups.map((group) => ({ status: group.status, amountOre: group._sum.amountOre ?? 0 })));
+  const sums = balances(groups.map((group) => ({ status: group.status, amountOre: shownAmount(group._sum) })));
   return { ore: sums.confirmed, pendingOre: sums.pending, approvedMinutes: projects.reduce((sum, project) => sum + project.approvedMinutes, 0) };
 }

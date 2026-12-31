@@ -4,6 +4,7 @@ import { recordAudit } from "./audit";
 import { db } from "./db";
 import { tell } from "./notices";
 import { DEFAULT_PAY, checkPaySettings, type PaySettings } from "./pay-settings";
+import { creditStaffPay, oreOf, payoutTenths } from "./staff-pay";
 
 type Client = Prisma.TransactionClient | ReturnType<typeof db>;
 
@@ -47,18 +48,19 @@ export async function payableByReviewer(client: Client = db()): Promise<Payable[
   ]);
   const done = new Set(approved.map((project) => project.id));
   const settled = (row: (typeof pending)[number]) => done.has(row.projectId ?? "") || later.some((verdict) => verdict.projectId === row.projectId && verdict.createdAt > row.createdAt);
-  const out = new Map<string, Payable>();
+  const out = new Map<string, { reviewerId: string; ids: string[]; ore: number; waiting: number }>();
   for (const row of pending) {
     const entry = out.get(row.reviewerId) ?? { reviewerId: row.reviewerId, ids: [], ore: 0, waiting: 0 };
     out.set(row.reviewerId, entry);
     if (row.kind === "first-pass-approve" && !settled(row)) {
-      entry.waiting += row.amountOre;
+      entry.waiting += payoutTenths(row);
     } else {
       entry.ids.push(row.id);
-      entry.ore += row.amountOre;
+      entry.ore += payoutTenths(row);
     }
   }
-  return [...out.values()];
+  // Added up in tenths, handed out in Ore.
+  return [...out.values()].map((entry) => ({ ...entry, ore: oreOf(entry.ore), waiting: oreOf(entry.waiting) }));
 }
 
 // Unless an owner switched automatic payouts off, pay goes onto balances as verdicts land, as in Pixl. Called in the verdict's own transaction once a verdict other than a
@@ -66,27 +68,29 @@ export async function payableByReviewer(client: Client = db()): Promise<Payable[
 // first pass keeps its pay). No projectId on the entry, so a later unship never takes review pay back as builder hours.
 export async function settleShipPay(tx: Prisma.TransactionClient, projectId: string, title: string, now: Date): Promise<void> {
   if (!(await loadPaySettings(tx)).autoPay) return;
-  const rows = await tx.reviewPayout.findMany({ where: { projectId, status: "pending" } });
+  // One order for every verdict, so two of them cannot wait on each other's reviewers.
+  const rows = await tx.reviewPayout.findMany({ where: { projectId, status: "pending" }, orderBy: [{ reviewerId: "asc" }, { id: "asc" }] });
   for (const row of rows) {
     const changed = await tx.reviewPayout.updateMany({ where: { id: row.id, status: "pending" }, data: { status: "paid", paidAt: now } });
-    if (changed.count !== 1 || row.amountOre <= 0) continue;
-    await tx.ledgerEntry.create({ data: { personId: row.reviewerId, amountOre: row.amountOre, status: "confirmed", kind: "adjustment", reason: `Review pay: ${title}`.slice(0, 200), confirmedAt: now } });
+    if (changed.count !== 1) continue;
+    await creditStaffPay(tx, { personId: row.reviewerId, tenths: payoutTenths(row), source: "review", reason: `Review pay: ${title}` }, now);
   }
 }
 
 // Puts one reviewer's due pay on their Ore balance and marks those rows paid, in one step.
 export async function payReviewer(reviewerId: string, actorId: string, now: Date = new Date()): Promise<{ ok: true; ore: number } | { ok: false; message: string }> {
+  // Not Serializable: that would read the running staff total from before the lock in creditStaffPay. Paying twice is stopped by
+  // the pending-only update below.
   const result = await db().$transaction(
     async (tx) => {
       const due = (await payableByReviewer(tx)).find((entry) => entry.reviewerId === reviewerId);
       if (!due || due.ore <= 0) return { ok: false as const, message: "Nothing is due for that reviewer." };
       const changed = await tx.reviewPayout.updateMany({ where: { id: { in: due.ids }, status: "pending" }, data: { status: "paid", paidAt: now } });
       if (changed.count !== due.ids.length) throw new Error("That pay changed while you were paying it. Try again.");
-      await tx.ledgerEntry.create({ data: { personId: reviewerId, amountOre: due.ore, status: "confirmed", kind: "adjustment", reason: `Review pay: ${due.ids.length} verdicts.`, confirmedAt: now } });
+      await creditStaffPay(tx, { personId: reviewerId, tenths: Math.round(due.ore * 10), source: "review", reason: `Review pay: ${due.ids.length} verdicts.` }, now);
       await recordAudit(tx, { actorId, action: "review_payout.pay", targetType: "person", targetId: reviewerId, reason: "An owner paid a reviewer.", after: { amountOre: due.ore, payouts: due.ids.length } });
       return { ok: true as const, ore: due.ore };
     },
-    { isolationLevel: "Serializable" },
   );
   if (result.ok) await tell(reviewerId, "staff-pay", { title: `${result.ore} Ore of review pay`, body: "It is on your Ore balance. Thanks for keeping the queue moving.", href: "/dashboard/ledger" }, `review-pay-out:${reviewerId}:${now.getTime()}`);
   return result;

@@ -19,6 +19,8 @@ import { type OrderEvent, shopOrderNotice } from "./order-notices";
 import { PAYOUT_REMOVED_ACTION } from "./payout-removal";
 import { UNFULFILLED_STATUS } from "./shop-rules";
 import { builderLabel, handlesById } from "./builder-label";
+import { formatOre } from "./ledger";
+import { oreOf, payoutTenths } from "./staff-pay";
 
 export type Notice = { title: string; body?: string; href?: string | null };
 
@@ -157,13 +159,14 @@ export function reviewerPaid(reviewerId: string, project: { id: string; title: s
   return safely("staff-pay", async () => {
     const rows = await db().reviewPayout.findMany({
       where: { projectId: project.id, OR: [{ paidAt: { gte: since } }, { reviewerId, status: "pending", createdAt: { gte: since } }] },
-      select: { id: true, reviewerId: true, amountOre: true, status: true },
+      select: { id: true, reviewerId: true, amountOre: true, amountTenths: true, status: true },
     });
     for (const row of rows) {
-      if (row.amountOre <= 0) continue;
+      const ore = oreOf(payoutTenths(row));
+      if (ore <= 0) continue;
       const paid = row.status === "paid";
       await tell(row.reviewerId, "staff-pay", {
-        title: `${row.amountOre} Ore for reviewing ${name(project.title)}`,
+        title: `${formatOre(ore)} for reviewing ${name(project.title)}`,
         body: paid ? "It is on your Ore balance. Thanks for keeping the queue moving." : "It reaches your balance at the final verdict. Thanks for keeping the queue moving.",
       }, `review-pay:${row.id}${paid ? ":paid" : ""}`);
     }
@@ -175,7 +178,7 @@ export function fulfilmentPaid(fulfillerId: string, orderNumber: string, ore: nu
     // An order whose shipment was undone pays again, so each round has its own key.
     const undone = await db().orderStatusEvent.count({ where: { status: UNFULFILLED_STATUS, order: { number: orderNumber } } });
     await tell(fulfillerId, "staff-pay", {
-      title: `${ore} Ore for shipping order ${orderNumber}`,
+      title: `${formatOre(ore)} for shipping order ${orderNumber}`,
       body: "Thanks for keeping orders moving.",
     }, `fulfilment-pay:${orderNumber}:${fulfillerId}${undone ? `:undone-${undone}` : ""}`);
   });

@@ -10,7 +10,7 @@
 //   stuck      still placed or packed more than STUCK_DAYS after it was placed
 import { creditedTrackMinutesForAll } from "./credited-progress-data";
 import { db } from "./db";
-import { earnedAndSpent } from "./ledger";
+import { addOre, earnedAndSpent, shownAmount } from "./ledger";
 import { change, cohortWeeks, windowStart, type StatWindow } from "./program-stats";
 import { groupLines, MIN_GROUP, OTHER } from "./program-track-stats";
 import { levelForHours, TRACKS, type Track } from "./progress";
@@ -110,7 +110,7 @@ export function oreSeries(periods: readonly Bucket[], rows: readonly { kind: str
   let held = opening;
   return periods.map(({ from, to }) => {
     const { earned, spent } = earnedAndSpent(rows.filter((r) => r.at >= from && r.at < to));
-    held += earned - spent;
+    held = addOre(held, addOre(earned, -spent));
     return { from, to, given: earned, spent, outstanding: held };
   });
 }
@@ -225,8 +225,8 @@ export async function loadShopExtraStats(days: StatWindow, now: Date = new Date(
       where: { createdAt: recent, status: { not: "cancelled" } },
       select: { id: true, personId: true, createdAt: true, lines: { select: { quantity: true, item: { select: { kind: true, reservedForId: true } } } } },
     }),
-    db().ledgerEntry.findMany({ where: { status: "confirmed", ...ledgerSince }, select: { kind: true, amountOre: true, createdAt: true, confirmedAt: true } }),
-    db().ledgerEntry.aggregate({ where: { status: "confirmed", ...ledgerEarlier }, _sum: { amountOre: true } }),
+    db().ledgerEntry.findMany({ where: { status: "confirmed", ...ledgerSince }, select: { kind: true, amountOre: true, partTenths: true, createdAt: true, confirmedAt: true } }),
+    db().ledgerEntry.aggregate({ where: { status: "confirmed", ...ledgerEarlier }, _sum: { amountOre: true, partTenths: true } }),
     db().shopOrder.findMany({
       where: { status: { in: ["shipped", "delivered"] }, events: { some: { status: { in: ["shipped", "delivered"] }, at: recent } } },
       select: { personId: true, createdAt: true, events: { where: { status: { in: ["shipped", "delivered"] } }, select: { status: true, at: true }, orderBy: { at: "asc" } } },
@@ -239,13 +239,13 @@ export async function loadShopExtraStats(days: StatWindow, now: Date = new Date(
     }),
   ]);
 
-  const rows = ledger.map((r) => ({ kind: r.kind, amountOre: r.amountOre, at: r.confirmedAt ?? r.createdAt }));
+  const rows = ledger.map((r) => ({ kind: r.kind, amountOre: shownAmount(r), at: r.confirmedAt ?? r.createdAt }));
   const earlier = rows.filter((r) => r.at < since);
   const inWindow = rows.filter((r) => r.at >= since);
-  const atSince = (opening._sum.amountOre ?? 0) + earlier.reduce((sum, r) => sum + r.amountOre, 0);
+  const atSince = earlier.reduce((sum, r) => addOre(sum, r.amountOre), shownAmount(opening._sum));
   // The oldest days of a weekly series that fall outside its periods still count towards what is held.
-  const skipped = inWindow.filter((r) => r.at < periods[0]!.from).reduce((sum, r) => sum + r.amountOre, 0);
-  const ore = oreSeries(periods, inWindow, atSince + skipped);
+  const skipped = inWindow.filter((r) => r.at < periods[0]!.from).reduce((sum, r) => addOre(sum, r.amountOre), 0);
+  const ore = oreSeries(periods, inWindow, addOre(atSince, skipped));
   const now_ = earnedAndSpent(inWindow);
   const then = earnedAndSpent(earlier);
 

@@ -1,7 +1,8 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { Avatar } from "@/lib/platform/avatar";
-import { formatOre, type Balances } from "@/lib/platform/ledger";
+import { formatOre } from "@/lib/platform/ledger";
+import type { LedgerBalances } from "@/lib/platform/ledger-data";
 import { PROFILE_HEADING_ID, OpenProfileEditButton } from "./ProfileEditButton";
 import { ProfileShare } from "./ProfileShare";
 import "./profile.css";
@@ -25,7 +26,7 @@ export function ProfileIdentity({
   bio: string | null;
   top: Top;
   own: boolean;
-  balance: Balances | null;
+  balance: LedgerBalances | null;
   avatar: Avatar | null;
   // Numbers only, for everyone. Never a list of names here.
   counts?: { followers: number; following: number };
@@ -66,7 +67,7 @@ export function ProfileIdentity({
         <div className="pf-sp-ore">
           <Image className="pf-z-icon pf-sp-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
           <p className="pf-sp-ore-line">
-            <span className="pf-sp-ore-figure pf-z-figure">{formatOre(Math.max(0, balance.confirmed)).replace(/ Ore$/, "")}</span>
+            <span className="pf-sp-ore-figure pf-z-figure">{formatOre(Math.max(0, balance.shown)).replace(/ Ore$/, "")}</span>
             <span className="pf-sp-ore-label pf-z-label">Ore</span>
           </p>
           {pending > 0 ? <p className="pf-sp-pending">{pending.toLocaleString("en-US")} Ore pending review</p> : null}

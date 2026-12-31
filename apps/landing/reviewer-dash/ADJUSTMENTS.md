@@ -210,7 +210,7 @@ For the adjustment pass (not changed):
   shows it to everyone. A grant order (conference and book grants) uses Pixl's grant flow ("grant link" is an HCB link).
 - Honesty: Operations, Budget and Fulfilment need the one "Sample data" line the layout shows; the budget figures (cash, wallets, reviewer earnings, rates) are invented and not LOADOUT's
   decided numbers. [Budget and rate figures removed from this note pending owner review.] Reviewers are paid in Ore (owner, Kernel, 22 Dec 2026, confirming the
-  22 Nov 2026 rates: 2 Ore for an approval or a confirmed ban, 1 Ore for a request for changes). The Budget counts the pay owed as a reserve, and the Pay
+  22 Nov 2026 rates: 2 Ore for an approval or a confirmed ban, 1 Ore for a request for changes; lowered by the owner on 30 Dec 2026 to 1 Ore for a first-pass approval or a confirmed ban, 2 for a final approval and 0.5 for a request for changes, with fulfilment at 1.5 per item order and 0.5 per grant). The Budget counts the pay owed as a reserve, and the Pay
   and perks page and the review stats state the rates (`REVIEWER_PAY_TEXT` in `lib/platform/review-rules.ts`).
 - Removed: the page only shows to someone with no role and the layout 404s those, so with a role it redirects to `/` and cannot be seen. It renders for nobody here.
 - Tickets: the thread, reply and resolve calls work on the sample in memory. Names in a thread are handles, with no avatar.

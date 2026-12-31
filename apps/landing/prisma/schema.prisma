@@ -355,6 +355,8 @@ model LedgerEntry {
   personId    String
   person      Person    @relation(fields: [personId], references: [id], onDelete: Restrict)
   amountOre   Int
+  // What the row reads minus the whole Ore it books, in tenths. Only staff pay has one. Spending never counts it.
+  partTenths  Int       @default(0)
   status      String    @default("confirmed")
   kind        String
   reason      String
@@ -695,7 +697,9 @@ model ReviewPayout {
   reviewerId String
   projectId  String?
   kind       String
-  amountOre  Int
+  amountOre  Int       @default(0)
+  // The pay in tenths of an Ore; amountOre keeps the whole Ore of it for the previous release. The database fills a missing value.
+  amountTenths Int?
   // pending | paid | cancelled
   status     String    @default("pending")
   createdAt  DateTime  @default(now())
@@ -1497,6 +1501,19 @@ model PaySetting {
   settings    Json     @db.JsonB
   updatedById String
   updatedAt   DateTime @updatedAt
+}
+
+// Staff pay as it lands, in tenths of an Ore (lib/platform/staff-pay.ts). The ledger only gets whole Ore.
+model StaffPay {
+  id           String   @id @default(cuid())
+  personId     String
+  // review | fulfilment
+  source       String
+  amountTenths Int
+  reason       String
+  createdAt    DateTime @default(now())
+
+  @@index([personId])
 }
 
 // Note shortcuts every reviewer gets, added by owners (lib/platform/team-macros-data.ts). The built-in ones stay in code.

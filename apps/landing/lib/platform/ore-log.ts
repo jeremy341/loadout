@@ -3,7 +3,7 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { pageSlot, type Paged } from "@/reviewer-dash/lib/paging";
 import { db } from "./db";
-import { balances, earnedAndSpent, isLedgerKind, kindLabel, LEDGER_STATUSES, statusLabel, type LedgerKind, type LedgerStatus } from "./ledger";
+import { balances, earnedAndSpent, isLedgerKind, kindLabel, LEDGER_STATUSES, shownAmount, statusLabel, type LedgerKind, type LedgerStatus } from "./ledger";
 
 export type OreLogFilters = { q: string; personId: string; kind: LedgerKind | null; status: LedgerStatus | null; from: string; to: string; page: number };
 
@@ -62,8 +62,8 @@ export type OreTotals = { given: number; spent: number; pending: number; outstan
 
 // Program-wide, whatever the filters say. given less spent is outstanding (ledger.ts earnedAndSpent); pending is apart.
 export async function oreTotals(): Promise<OreTotals> {
-  const groups = await db().ledgerEntry.groupBy({ by: ["kind", "status"], _sum: { amountOre: true } });
-  const rows = groups.map((group) => ({ kind: group.kind, status: group.status, amountOre: group._sum.amountOre ?? 0 }));
+  const groups = await db().ledgerEntry.groupBy({ by: ["kind", "status"], _sum: { amountOre: true, partTenths: true } });
+  const rows = groups.map((group) => ({ kind: group.kind, status: group.status, amountOre: shownAmount(group._sum) }));
   const { earned, spent } = earnedAndSpent(rows.filter((row) => row.status === "confirmed"));
   const sums = balances(rows);
   return { given: earned, spent, pending: sums.pending, outstanding: sums.confirmed };
@@ -89,9 +89,9 @@ export async function oreLog(filters: OreLogFilters): Promise<Paged<OreLogRow>> 
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: slot.skip,
     take: slot.per,
-    select: { id: true, createdAt: true, amountOre: true, status: true, kind: true, reason: true, personId: true, person: { select: { displayName: true, handle: true } } },
+    select: { id: true, createdAt: true, amountOre: true, partTenths: true, status: true, kind: true, reason: true, personId: true, person: { select: { displayName: true, handle: true } } },
   });
-  return { ...slot, rows: rows.map(({ person, ...row }) => ({ ...row, name: person.displayName, handle: person.handle })) };
+  return { ...slot, rows: rows.map(({ person, partTenths, ...row }) => ({ ...row, amountOre: shownAmount({ amountOre: row.amountOre, partTenths }), name: person.displayName, handle: person.handle })) };
 }
 
 export type ManualNote = { by: string; canUndo: boolean; undone: boolean };
@@ -120,8 +120,8 @@ export async function manualNotes(rows: readonly { id: string; personId: string 
 
 // Confirmed Ore by kind for the filtered rows, largest first. Pending Ore is not counted, so a status filter of pending is empty.
 export async function oreByKind(filters: OreLogFilters): Promise<{ kind: string; amountOre: number }[]> {
-  const groups = await db().ledgerEntry.groupBy({ by: ["kind"], where: { AND: [whereFor(filters), { status: "confirmed" }] }, _sum: { amountOre: true } });
-  return groups.map((group) => ({ kind: group.kind, amountOre: group._sum.amountOre ?? 0 })).filter((row) => row.amountOre !== 0).sort((a, b) => Math.abs(b.amountOre) - Math.abs(a.amountOre));
+  const groups = await db().ledgerEntry.groupBy({ by: ["kind"], where: { AND: [whereFor(filters), { status: "confirmed" }] }, _sum: { amountOre: true, partTenths: true } });
+  return groups.map((group) => ({ kind: group.kind, amountOre: shownAmount(group._sum) })).filter((row) => row.amountOre !== 0).sort((a, b) => Math.abs(b.amountOre) - Math.abs(a.amountOre));
 }
 
 export const ORE_CHART_DAYS = 90;
@@ -137,14 +137,14 @@ export async function oreSeries(filters: OreLogFilters, now: Date = new Date()):
   const first = Math.max(start, end - 730 * DAY_MS);
   const rows = await db().ledgerEntry.findMany({
     where: { AND: [whereFor(filters), { status: "confirmed", createdAt: { gte: new Date(first), lt: new Date(end) } }] },
-    select: { createdAt: true, amountOre: true, kind: true },
+    select: { createdAt: true, amountOre: true, partTenths: true, kind: true },
   });
   const step = (end - first) / DAY_MS > 31 ? 7 * DAY_MS : DAY_MS;
   const day = (at: number) => new Date(at).toISOString().slice(0, 10);
   const points: OrePoint[] = [];
   for (let at = first; at < end; at += step) {
     const until = Math.min(end, at + step);
-    const { earned, spent } = earnedAndSpent(rows.filter((row) => row.createdAt.getTime() >= at && row.createdAt.getTime() < until));
+    const { earned, spent } = earnedAndSpent(rows.filter((row) => row.createdAt.getTime() >= at && row.createdAt.getTime() < until).map((row) => ({ kind: row.kind, amountOre: shownAmount(row) })));
     points.push({ from: day(at), to: day(until - DAY_MS), given: earned, spent });
   }
   return points;
@@ -165,13 +165,13 @@ export async function oreCsv(filters: OreLogFilters, max = ORE_CSV_MAX): Promise
     where: whereFor(filters),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: max + 1,
-    select: { createdAt: true, amountOre: true, status: true, kind: true, reason: true, person: { select: { displayName: true, handle: true } } },
+    select: { createdAt: true, amountOre: true, partTenths: true, status: true, kind: true, reason: true, person: { select: { displayName: true, handle: true } } },
   });
   const lines = [["When (UTC)", "Builder", "Handle", "Ore", "Kind", "Status", "Reason"].map(cell).join(",")];
   const rows = found.slice(0, max);
   for (const row of rows) {
     // The amount is our own number, so a minus stays a number.
-    lines.push([cell(row.createdAt.toISOString()), cell(row.person.displayName), cell(row.person.handle), String(row.amountOre), cell(kindLabel(row.kind)), cell(statusLabel(row.status)), cell(row.reason)].join(","));
+    lines.push([cell(row.createdAt.toISOString()), cell(row.person.displayName), cell(row.person.handle), String(shownAmount(row)), cell(kindLabel(row.kind)), cell(statusLabel(row.status)), cell(row.reason)].join(","));
   }
   if (found.length > max) lines.push(cell(`Cut off: only the newest ${max} rows are in this file. Narrow the filters to get the rest.`));
   return { csv: `${lines.join("\n")}\n`, rows: rows.length };

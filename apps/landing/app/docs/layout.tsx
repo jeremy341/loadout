@@ -21,10 +21,10 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
   const groups = getDocsGroups();
   const viewer = await docsViewer();
   if (docsLayoutFor(viewer) === "platform" && viewer) {
-    const [{ confirmed, pending }, profile] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id)]);
+    const [{ shown, pending }, profile] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id)]);
     return (
       <div style={{ display: "contents" }}>
-        <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null} docsSide={<DocsGuides groups={groups} />}>
+        <PlatformShell ore={shown} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null} docsSide={<DocsGuides groups={groups} />}>
           <div className="docs-embedded" data-docs-layout="platform">
             {children}
           </div>

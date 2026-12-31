@@ -21,12 +21,18 @@ export type Balances = {
   available: number;
 };
 
+// Adds Ore amounts in tenths, so 1.2 and 2.4 make 3.6 and not 3.5999999999999996.
+export const addOre = (a: number, b: number): number => (Math.round(a * 10) + Math.round(b * 10)) / 10;
+
+// What a row, or a sum of rows, reads as: the whole Ore it books plus its part. For showing only; spending counts amountOre alone.
+export const shownAmount = (row: { amountOre: number | null; partTenths?: number | null }): number => ((row.amountOre ?? 0) * 10 + (row.partTenths ?? 0)) / 10;
+
 export function balances(entries: readonly Pick<LedgerLike, "amountOre" | "status">[]): Balances {
   let confirmed = 0;
   let pending = 0;
   for (const entry of entries) {
-    if (entry.status === "confirmed") confirmed += entry.amountOre;
-    else if (entry.status === "pending") pending += entry.amountOre;
+    if (entry.status === "confirmed") confirmed = addOre(confirmed, entry.amountOre);
+    else if (entry.status === "pending") pending = addOre(pending, entry.amountOre);
   }
   return { confirmed, pending, available: confirmed };
 }
@@ -39,8 +45,8 @@ export function earnedAndSpent(rows: readonly { kind: string; amountOre: number 
   let earned = 0;
   let spent = 0;
   for (const row of rows) {
-    if (SPEND_KINDS.includes(row.kind)) spent -= row.amountOre;
-    else earned += row.amountOre;
+    if (SPEND_KINDS.includes(row.kind)) spent = addOre(spent, -row.amountOre);
+    else earned = addOre(earned, row.amountOre);
   }
   return { earned, spent };
 }
@@ -84,8 +90,9 @@ export function clawbackPlan({ netEarnedOre, confirmedBalanceOre }: { netEarnedO
 
 // "1,250 Ore", "+40 Ore" when signed, and a real minus sign for spends: "−120 Ore".
 export function formatOre(amount: number, opts: { signed?: boolean } = {}): string {
-  const rounded = Math.round(amount);
-  const digits = Math.abs(rounded).toLocaleString("en-US");
+  // A part Ore keeps its one decimal; a whole number reads without one.
+  const rounded = Math.round(amount * 10) / 10;
+  const digits = Math.abs(rounded).toLocaleString("en-US", { maximumFractionDigits: 1 });
   const sign = rounded < 0 ? "−" : opts.signed && rounded > 0 ? "+" : "";
   return `${sign}${digits} Ore`;
 }
@@ -129,7 +136,7 @@ export function groupByDay<T extends LedgerLike>(entries: readonly T[]): DayGrou
     const last = groups[groups.length - 1];
     if (last && last.day === day) {
       last.entries.push(entry);
-      last.net += entry.amountOre;
+      last.net = addOre(last.net, entry.amountOre);
     } else {
       groups.push({ day, entries: [entry], net: entry.amountOre });
     }

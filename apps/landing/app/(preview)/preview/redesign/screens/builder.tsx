@@ -21,7 +21,7 @@ export default function BuilderScreen() {
         person={{ handle: "juniper", bio: "Old hardware, new insides. Ask me about cassette shells." }}
         own={false}
         tab="overview"
-        balance={{ confirmed: 420, pending: 0, available: 420 }}
+        balance={{ confirmed: 420, pending: 0, available: 420, shown: 420 }}
         counts={{ followers: 14, following: 9 }}
         progress={trackProgress(ROWS)}
         rows={ROWS}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LedgerView } from "@/app/_components/platform/LedgerView";
 import { confirmedNewerThan, ledgerEarnedSpent } from "@/lib/platform/ledger-totals-data";
 import { ledgerBalances, ledgerCount, listLedger } from "@/lib/platform/ledger-data";
-import { runningBalance } from "@/lib/platform/ledger";
+import { addOre, runningBalance } from "@/lib/platform/ledger";
 import { clampPage, LEDGER_PAGE_SIZE, ledgerKindOptions, pageCount, parseLedgerQuery } from "@/lib/platform/ledger-view";
 import { requireViewer } from "@/lib/platform/session";
 
@@ -27,9 +27,9 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const balanceAfter = query.kind ? null : new Map<string, number>();
   if (balanceAfter && rows.length > 0) {
     const newer = await confirmedNewerThan(viewer.id, rows[0]);
-    const pageConfirmed = rows.reduce((sum, row) => sum + (row.status === "confirmed" ? row.amountOre : 0), 0);
-    const opening = balances.confirmed - newer - pageConfirmed;
-    for (const row of runningBalance([...rows].reverse())) balanceAfter.set(row.id, opening + row.balanceAfter);
+    const pageConfirmed = rows.reduce((sum, row) => (row.status === "confirmed" ? addOre(sum, row.amountOre) : sum), 0);
+    const opening = addOre(addOre(balances.shown, -newer), -pageConfirmed);
+    for (const row of runningBalance([...rows].reverse())) balanceAfter.set(row.id, addOre(opening, row.balanceAfter));
   }
 
   return (

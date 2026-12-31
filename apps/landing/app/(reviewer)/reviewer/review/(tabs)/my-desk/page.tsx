@@ -1,4 +1,5 @@
 import { databaseConfigured } from "@/lib/platform/db";
+import { formatOre } from "@/lib/platform/ledger";
 import { loadMyDesk, WAIT_DAYS, type DeskShip } from "@/lib/platform/my-desk";
 import { requirePage, requireGuidelinesAck } from "@/reviewer-dash/lib/guard";
 import { loadCountedAudits } from "@/reviewer-dash/lib/real";
@@ -80,9 +81,9 @@ export default async function MyDeskPage() {
           <CardHeader title="Pay and pace" icon="analytics" />
           <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
             <dt>Pay pending</dt>
-            <dd className="hc-mono text-right">{desk.pay.pendingOre} Ore</dd>
+            <dd className="hc-mono text-right">{formatOre(desk.pay.pendingOre)}</dd>
             <dt>Pay paid</dt>
-            <dd className="hc-mono text-right">{desk.pay.paidOre} Ore</dd>
+            <dd className="hc-mono text-right">{formatOre(desk.pay.paidOre)}</dd>
             <dt title={`Ship to first verdict, ships of your queues from the last ${WAIT_DAYS} days`}>Team median wait</dt>
             <dd className="hc-mono text-right">{desk.medianWaitHours === null ? "Not enough ships" : hoursText(desk.medianWaitHours)}</dd>
           </dl>

@@ -325,6 +325,7 @@ async function redactRetainedRows(
   await tx.customOrderEvent.updateMany({ where: { actorId: personId }, data: { actorId: "system", note: "Account erased" } });
   await tx.customOrderQuote.updateMany({ where: { createdById: personId }, data: { createdById: "system" } });
   await tx.ledgerEntry.updateMany({ where: { personId }, data: { reason: "Account erased", projectId: null } });
+  await tx.staffPay.updateMany({ where: { personId }, data: { reason: "Account erased" } });
   await tx.shopOrder.updateMany({
     where: { personId },
     data: { region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null, note: null, cancelReason: null, deliveryCode: null },

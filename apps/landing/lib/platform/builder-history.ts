@@ -2,6 +2,7 @@
 // note or delivery code is read. A banned builder's rows show too: their Ore is frozen, not gone.
 import { db } from "./db";
 import { DESK_STAGE_LABEL, deskRefFor, deskStage } from "./fulfilment-desk";
+import { shownAmount } from "./ledger";
 
 export const BUILDER_HISTORY_MAX = 100;
 
@@ -13,7 +14,7 @@ export type BuilderHistory = { ore: BuilderOreRow[]; oreCount: number; orders: B
 export async function builderHistory(personId: string): Promise<BuilderHistory> {
   const newest = [{ createdAt: "desc" as const }, { id: "desc" as const }];
   const [ore, oreCount, orders, orderCount] = await Promise.all([
-    db().ledgerEntry.findMany({ where: { personId }, orderBy: newest, take: BUILDER_HISTORY_MAX, select: { id: true, createdAt: true, amountOre: true, status: true, reason: true } }),
+    db().ledgerEntry.findMany({ where: { personId }, orderBy: newest, take: BUILDER_HISTORY_MAX, select: { id: true, createdAt: true, amountOre: true, partTenths: true, status: true, reason: true } }),
     db().ledgerEntry.count({ where: { personId } }),
     db().shopOrder.findMany({
       where: { personId },
@@ -32,7 +33,7 @@ export async function builderHistory(personId: string): Promise<BuilderHistory> 
     db().shopOrder.count({ where: { personId } }),
   ]);
   return {
-    ore,
+    ore: ore.map(({ partTenths, ...row }) => ({ ...row, amountOre: shownAmount({ amountOre: row.amountOre, partTenths }) })),
     oreCount,
     orderCount,
     orders: orders.map((order) => {

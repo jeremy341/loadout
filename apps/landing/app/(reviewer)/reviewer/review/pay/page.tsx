@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import "@/reviewer-dash/app/_ui/stacked-table.css";
 import { requirePage } from "@/reviewer-dash/lib/guard";
 import { databaseConfigured, db } from "@/lib/platform/db";
+import { formatOre } from "@/lib/platform/ledger";
 import { BONUS_MAX, PAY_MAX, PERK_TEXT_MAX, RATE_LABELS, type RateKey } from "@/lib/platform/pay-settings";
 import { loadPaySettings, payableByReviewer } from "@/lib/platform/pay-settings-data";
 import { perkProgress } from "@/lib/reviewer/desk/records-perks";
@@ -48,7 +49,7 @@ export default async function ReviewPayPage() {
     );
   }
   const [settings, rows] = await Promise.all([loadPaySettings(), reviewerRows()]);
-  const totalDue = rows.reduce((sum, row) => sum + row.ore, 0);
+  const totalDue = rows.reduce((sum, row) => sum + Math.round(row.ore * 10), 0) / 10;
   const milestones = settings.perks.map((p, i) => ({ id: `perk-${i + 1}`, reviews: p.reviews, label: p.perk || `Milestone ${i + 1}`, perk: p.perk }));
   const perkRows = [...settings.perks, ...Array.from({ length: SPARE_PERK_ROWS }, () => null)];
 
@@ -69,7 +70,7 @@ export default async function ReviewPayPage() {
                 <span>{row.label}</span>
                 {row.keys.map((key, i) =>
                   key ? (
-                    <Input key={key} name={key} type="number" min={0} max={PAY_MAX} step={1} required defaultValue={settings[key]} aria-label={RATE_LABELS[key]} />
+                    <Input key={key} name={key} type="number" min={0} max={PAY_MAX} step={0.1} required defaultValue={settings[key]} aria-label={RATE_LABELS[key]} />
                   ) : (
                     <span key={i} className="hc-caption" aria-hidden="true">–</span>
                   ),
@@ -85,7 +86,7 @@ export default async function ReviewPayPage() {
               <Input name="bonusEndsAt" type="date" defaultValue={settings.bonusEndsAt?.slice(0, 10) ?? ""} />
             </Field>
           </div>
-          <p className="hc-caption text-sm">100% doubles pay. First-pass pay lands at the final verdict.</p>
+          <p className="hc-caption text-sm">Ore to one decimal. 100% doubles pay. First-pass pay lands at the final verdict.</p>
           <Details summary="Milestone perks">
             <p className="hc-caption mb-3 text-sm">Reviews needed, and what the perk is. A perk that says “food grant” lets the reviewer buy one Reviewer Food Grant in the shop. Clear a count to remove that row.</p>
             <div className="flex flex-col gap-2">
@@ -113,7 +114,7 @@ export default async function ReviewPayPage() {
               <input type="hidden" name="autoPay" value={settings.autoPay ? "off" : "on"} />
             </DeskForm>
             {totalDue > 0 && (
-              <DeskForm action={payEveryone} submit={`Pay all ${totalDue} Ore`} pending="Paying..." confirm={`Put ${totalDue} Ore on reviewers' balances?`}>
+              <DeskForm action={payEveryone} submit={`Pay all ${formatOre(totalDue)}`} pending="Paying..." confirm={`Put ${formatOre(totalDue)} on reviewers' balances?`}>
                 {null}
               </DeskForm>
             )}
@@ -132,11 +133,11 @@ export default async function ReviewPayPage() {
                   <td className="font-bold">{row.name}</td>
                   <td className="hc-mono" data-label="Reviews">{row.reviews}</td>
                   <td data-label="Next perk">{next ? `${next.label}, ${next.remaining} to go` : "All reached"}</td>
-                  <td className="hc-mono" data-label="Waiting">{row.waiting} Ore</td>
-                  <td className="hc-mono" data-label="Due">{row.ore} Ore</td>
+                  <td className="hc-mono" data-label="Waiting">{formatOre(row.waiting)}</td>
+                  <td className="hc-mono" data-label="Due">{formatOre(row.ore)}</td>
                   <td>
                     {row.ore > 0 && (
-                      <DeskForm action={payOut} submit={`Pay ${row.ore} Ore`} pending="Paying..." variant="outline" confirm={`Put ${row.ore} Ore on ${row.name}'s balance?`}>
+                      <DeskForm action={payOut} submit={`Pay ${formatOre(row.ore)}`} pending="Paying..." variant="outline" confirm={`Put ${formatOre(row.ore)} on ${row.name}'s balance?`}>
                         <input type="hidden" name="reviewerId" value={row.id} />
                       </DeskForm>
                     )}

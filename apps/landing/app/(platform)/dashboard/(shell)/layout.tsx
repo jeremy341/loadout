@@ -39,9 +39,9 @@ export default async function PlatformShellLayout({ children }: { children: Reac
       </PlatformPlain>
     );
   }
-  const [{ confirmed, pending }, profile, core] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id), coreForPerson(viewer.id)]);
+  const [{ shown, pending }, profile, core] = await Promise.all([ledgerBalances(viewer.id), getOwnProfile(viewer.id), coreForPerson(viewer.id)]);
   return (
-    <PlatformShell ore={confirmed} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null} core={<CoreBox core={core} />}>
+    <PlatformShell ore={shown} orePending={pending} handle={profile?.handle ?? null} avatar={profile?.avatar?.url ?? null} core={<CoreBox core={core} />}>
       <ImpersonationBanner />
       {children}
     </PlatformShell>

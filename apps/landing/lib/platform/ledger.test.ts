@@ -101,7 +101,7 @@ describe("formatOre", () => {
     expect(formatOre(-5, { signed: true })).toBe("−5 Ore");
     expect(formatOre(40)).toBe("40 Ore");
   });
-  it("rounds fractions", () => expect(formatOre(12.6)).toBe("13 Ore"));
+  it("keeps one decimal for a part Ore", () => expect([formatOre(360.2), formatOre(-0.5), formatOre(1200)]).toEqual(["360.2 Ore", "−0.5 Ore", "1,200 Ore"]));
 });
 
 describe("labels", () => {

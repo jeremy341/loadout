@@ -23,6 +23,7 @@ describe.skipIf(!HAS_DB)("ore log against the database", () => {
   const itemId = `${RUN}-item`;
   afterAll(async () => {
     await db().ledgerEntry.deleteMany({ where: { personId: { in: ids } } });
+    await db().staffPay.deleteMany({ where: { personId: { in: ids } } });
     await db().shopOrder.deleteMany({ where: { personId: { in: ids } } });
     await db().shopItem.deleteMany({ where: { id: itemId } });
     await db().person.deleteMany({ where: { id: { in: ids } } });
@@ -46,6 +47,8 @@ describe.skipIf(!HAS_DB)("ore log against the database", () => {
         entry(sender, 5, "fulfilment_payout", "2026-03-04T00:00:00Z"),
       ],
     });
+    // The history a fulfiller is paid for is the staff pay record; the ledger above holds the whole Ore of it.
+    await db().staffPay.create({ data: { personId: sender, source: "fulfilment", amountTenths: 55, reason: `${RUN} fulfilment` } });
     await db().shopItem.create({ data: { id: itemId, name: "Test widget", kind: "gear", baseOre: 40, tracks: [], active: false } });
     await db().shopOrder.create({
       data: { number: `${RUN}-1`, personId: builder, totalOre: 40, status: "shipped", shippedById: sender, lines: { create: { itemId, quantity: 2, unitOre: 20 } } },
@@ -73,7 +76,7 @@ describe.skipIf(!HAS_DB)("ore log against the database", () => {
 
     const rank = (await fulfillerLeaderboard()).find((row) => row.personId === sender);
     const profile = await fulfillerProfile(sender);
-    expect(rank).toMatchObject({ completed: 1, paidOre: 5 });
+    expect(rank).toMatchObject({ completed: 1, paidOre: 5.5 });
     expect(rank).toMatchObject({ completed: profile!.shipped.length, paidOre: profile!.paidOre });
     expect((await fulfillerLeaderboard()).some((row) => row.personId === builder)).toBe(false);
   });

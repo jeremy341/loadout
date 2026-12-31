@@ -4,6 +4,7 @@ import { customOrderShortId } from "./custom-fulfilment-data";
 import { db } from "./db";
 import { deskRefFor } from "./fulfilment-desk";
 import { rosterRows, type RosterRow } from "./fulfilment-desk-data";
+import { oreOf } from "./staff-pay";
 
 export const FULFILLER_HISTORY_MAX = 100;
 
@@ -23,9 +24,6 @@ export type FulfillerProfile = {
   // All their payout rows, of which the newest FULFILLER_HISTORY_MAX are listed.
   payoutCount: number;
 };
-
-// Undoing a shipment keeps the payout now. Older undos took it back with an adjustment row, and those rows still count.
-export const PAYOUT_WHERE = { OR: [{ kind: "fulfilment_payout" }, { kind: "adjustment", reason: { startsWith: "Shipment of ", endsWith: " undone" } }] };
 
 const itemsOf = (lines: { quantity: number; item: { name: string } }[]): string =>
   lines.map((line) => `${line.item.name}${line.quantity > 1 ? ` ×${line.quantity}` : ""}`).join(", ");
@@ -51,9 +49,9 @@ export async function fulfillerProfile(personId: string): Promise<FulfillerProfi
     }),
     db().customOrder.findMany({ where: { claimedById: personId, shippedAt: null, status: "accepted" }, select: CUSTOM_SELECT }),
     db().customOrder.findMany({ where: { claimedById: personId, shippedAt: { not: null } }, select: CUSTOM_SELECT, orderBy: { shippedAt: "desc" }, take: FULFILLER_HISTORY_MAX }),
-    db().ledgerEntry.findMany({ where: { personId, ...PAYOUT_WHERE }, select: { id: true, createdAt: true, reason: true, amountOre: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: FULFILLER_HISTORY_MAX }),
-    db().ledgerEntry.aggregate({ where: { personId, status: "confirmed", ...PAYOUT_WHERE }, _sum: { amountOre: true } }),
-    db().ledgerEntry.count({ where: { personId, ...PAYOUT_WHERE } }),
+    db().staffPay.findMany({ where: { personId, source: "fulfilment" }, select: { id: true, createdAt: true, reason: true, amountTenths: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: FULFILLER_HISTORY_MAX }),
+    db().staffPay.aggregate({ where: { personId, source: "fulfilment" }, _sum: { amountTenths: true } }),
+    db().staffPay.count({ where: { personId, source: "fulfilment" } }),
   ]);
   // Somebody who never fulfilled anything and holds no role has no page.
   if (!roster && claims.length + shipped.length + customOpen.length + customShipped.length + payouts.length === 0) return null;
@@ -79,8 +77,8 @@ export async function fulfillerProfile(personId: string): Promise<FulfillerProfi
       ...shipped.map((order) => ({ key: order.id, ref: deskRefFor({ kind: "shop", number: order.number }), number: order.number, item: itemsOf(order.lines), status: order.status, at: order.events[0]?.at ?? order.updatedAt })),
       ...customShipped.map((row) => custom(row, row.shippedAt ?? row.updatedAt, row.deliveredAt ? "delivered" : "shipped")),
     ].sort((a, b) => b.at.getTime() - a.at.getTime()),
-    payouts: payouts.map((entry) => ({ id: entry.id, at: entry.createdAt, reason: entry.reason, amountOre: entry.amountOre })),
-    paidOre: total._sum.amountOre ?? 0,
+    payouts: payouts.map((entry) => ({ id: entry.id, at: entry.createdAt, reason: entry.reason, amountOre: oreOf(entry.amountTenths) })),
+    paidOre: oreOf(total._sum.amountTenths ?? 0),
     payoutCount,
   };
 }

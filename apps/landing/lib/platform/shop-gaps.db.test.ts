@@ -55,6 +55,10 @@ async function bought(buyer: string, itemId: string): Promise<string> {
   return placed.orderId;
 }
 
+const { creditStaffPay } = await import("./staff-pay");
+const { ledgerBalances } = await import("./ledger-data");
+// The part of an Ore paid but not yet spendable.
+const staffCarryTenths = async (personId: string) => (await db().ledgerEntry.aggregate({ where: { personId }, _sum: { partTenths: true } }))._sum.partTenths ?? 0;
 const ledger = async (personId: string) => (await db().ledgerEntry.aggregate({ where: { personId }, _sum: { amountOre: true } }))._sum.amountOre ?? 0;
 const stored = async (id: string) => db().shopOrder.findUniqueOrThrow({ where: { id }, select: { status: true, shipTo: true, deliveryCode: true, shippedById: true } });
 
@@ -68,8 +72,21 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     await db().shopItem.deleteMany({ where: { OR: [{ id: { in: items } }, { name: { contains: RUN } }] } });
     await db().auditEvent.deleteMany({ where: { OR: [{ actorId: { in: people } }, { targetId: { in: [...people, ...items, ...orderIds, ...customOrders] } }] } });
     await db().ledgerEntry.deleteMany({ where: { personId: { in: people } } });
+    await db().staffPay.deleteMany({ where: { personId: { in: people } } });
     await db().fulfiller.deleteMany({ where: { personId: { in: people } } });
     await db().person.deleteMany({ where: { id: { in: people } } });
+  });
+
+  test("a balance of 360.2 checks out a 360 item and keeps the 0.2, and is refused a 361 item", async () => {
+    const owner = await person("owner");
+    const buyer = await person("buyer", { balance: 360 });
+    await db().$transaction((tx) => creditStaffPay(tx, { personId: buyer, tenths: 2, source: "review", reason: `${RUN} part Ore` }, new Date()));
+    const dearer = await item(owner, "Dearer", { baseOre: 361 });
+    const exact = await item(owner, "Exact", { baseOre: 360 });
+    expect(await buy(buyer, dearer)).toMatchObject({ ok: false, refusal: { code: "insufficient_ore", message: "This order costs 361 Ore and you have 360.2 Ore." } });
+    await bought(buyer, exact);
+    expect(await ledger(buyer)).toBe(0);
+    expect(await ledgerBalances(buyer)).toMatchObject({ available: 0, shown: 0.2 });
   });
 
   test("buyers see the price, hidden and sold-out state that checkout uses", async () => {
@@ -150,7 +167,9 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     const notices = await db().notification.findMany({ where: { personId: buyer } });
     const records = await grantRecords("all");
     for (const text of [JSON.stringify(audit), JSON.stringify(notices), grantCsv(records, "all"), grantCsv(records, "waiting")]) expect(text).not.toContain(SECRET);
-    expect(await ledger(fulfiller)).toBe(1);
+    // A link or code pays 0.5 Ore: nothing whole for the ledger yet.
+    expect(await ledger(fulfiller)).toBe(0);
+    expect(await staffCarryTenths(fulfiller)).toBe(5);
   });
 
   test("each replaced link or code tells the buyer once", async () => {
@@ -199,15 +218,16 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect((await commitOrder(id, fulfiller, false)).ok).toBe(true);
     expect((await orders.packOrder(id, fulfiller, { costCents: 1 }, false)).ok).toBe(true);
     expect((await orders.shipOrder(id, fulfiller, { trackingNumber: "EX9" }, false)).ok).toBe(true);
-    expect(await ledger(fulfiller)).toBe(2);
+    // 1.5 Ore for the order: one on the balance, half carried.
+    expect(await ledger(fulfiller)).toBe(1);
 
     // They have already spent the pay: undoing must not put them below zero.
-    await db().ledgerEntry.create({ data: { personId: fulfiller, amountOre: -2, status: "confirmed", kind: "shop_purchase", reason: "Spent the pay", confirmedAt: new Date() } });
+    await db().ledgerEntry.create({ data: { personId: fulfiller, amountOre: -1, status: "confirmed", kind: "shop_purchase", reason: "Spent the pay", confirmedAt: new Date() } });
     expect((await orders.unfulfilOrder(id, owner, "The parcel never left the shop.")).ok).toBe(true);
     expect(await ledger(fulfiller)).toBe(0);
     expect((await stored(id)).status).toBe("placed");
     const profile = await fulfillerProfile(fulfiller);
-    expect(profile?.paidOre).toBe(2);
+    expect(profile?.paidOre).toBe(1.5);
     expect(profile?.payouts).toHaveLength(1);
     expect(profile?.claims.map((claim) => claim.key)).toContain(id);
     expect((await orders.unfulfilOrder(id, owner, "The parcel never left the shop.")).ok).toBe(false);
@@ -215,7 +235,8 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect((await orders.packOrder(id, fulfiller, { costCents: 1 }, false)).ok).toBe(true);
     expect((await orders.shipOrder(id, fulfiller, { trackingNumber: "EX10" }, false)).ok).toBe(true);
     expect(await ledger(fulfiller)).toBe(2);
-    expect((await fulfillerProfile(fulfiller))?.paidOre).toBe(4);
+    expect(await staffCarryTenths(fulfiller)).toBe(0);
+    expect((await fulfillerProfile(fulfiller))?.paidOre).toBe(3);
   });
 
   test("an accepted Custom Order is claimed, bought, shipped and delivered, paying once", async () => {
@@ -242,7 +263,8 @@ describe.skipIf(!HAS_DB)("shop and fulfilment additions against the database", (
     expect((await custom.claimCustomOrder(request.id, fulfiller, false)).ok).toBe(true);
     expect((await custom.shipCustomOrder(request.id, fulfiller, { trackingNumber: "C1" })).ok).toBe(true);
     expect((await custom.shipCustomOrder(request.id, fulfiller, { trackingNumber: "C2" })).ok).toBe(false);
-    expect(await ledger(fulfiller)).toBe(2);
+    expect(await ledger(fulfiller)).toBe(1);
+    expect(await staffCarryTenths(fulfiller)).toBe(5);
     expect((await custom.deliverCustomOrder(request.id, owner, true)).ok).toBe(true);
     expect((await db().customOrder.findUniqueOrThrow({ where: { id: request.id }, select: { shipTo: true } })).shipTo).toBeNull();
   });

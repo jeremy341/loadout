@@ -7,7 +7,7 @@ import {
   canReceiveFulfilmentPayout,
   FLAG_CLEARED_STATUS,
   FLAG_STATUS,
-  fulfilmentPayoutOre,
+  fulfilmentPayoutTenths,
   GRANT_CARRIER,
   isFlaggedFromEvents,
   itemCountOf,
@@ -59,19 +59,19 @@ describe("payouts", () => {
     expect(canReceiveFulfilmentPayout("fulfiller", "buyer")).toBe(true);
   });
 
-  test("2 Ore per item shipped, counting each unit", () => {
-    expect(fulfilmentPayoutOre({ items: 1, grant: false })).toBe(2);
-    expect(fulfilmentPayoutOre({ items: 3, grant: false })).toBe(6);
+  test("1.5 Ore per item order, however many items are in it, in tenths", () => {
+    expect(fulfilmentPayoutTenths({ items: 1, grant: false })).toBe(15);
+    expect(fulfilmentPayoutTenths({ items: 3, grant: false })).toBe(15);
   });
 
-  test("1 Ore per grant, whatever the number of items", () => {
-    expect(fulfilmentPayoutOre({ items: 0, grant: true })).toBe(1);
-    expect(fulfilmentPayoutOre({ items: 7, grant: true })).toBe(1);
+  test("0.5 Ore per grant, whatever the number of items", () => {
+    expect(fulfilmentPayoutTenths({ items: 0, grant: true })).toBe(5);
+    expect(fulfilmentPayoutTenths({ items: 7, grant: true })).toBe(5);
   });
 
   test("nothing to pay is zero, never negative", () => {
-    expect(fulfilmentPayoutOre({ items: 0, grant: false })).toBe(0);
-    expect(fulfilmentPayoutOre({ items: -4, grant: false })).toBe(0);
+    expect(fulfilmentPayoutTenths({ items: 0, grant: false })).toBe(0);
+    expect(fulfilmentPayoutTenths({ items: -4, grant: false })).toBe(0);
   });
 
   test("items add up across lines", () => {

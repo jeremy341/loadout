@@ -32,6 +32,7 @@ import { noOtherGuests } from "../sponsor-login";
 import type { SelfPerson } from "./serializers";
 import type { OwnProjectRow, PublicProjectRow, JournalRowLike, BuilderRow, LedgerRowLike } from "./serializers";
 import { dayKey } from "../hackatime/rules";
+import { shownAmount } from "../ledger";
 
 // Projects a visitor may see: not banned, the owner has a handle and is not banned, and no block either way with the viewer.
 function visibleProjectWhere(viewerId: string) {
@@ -118,12 +119,13 @@ export async function ownHackatimeTracks(personId: string): Promise<Map<string, 
 }
 
 export async function ownLedger(personId: string, cursor: { at: Date; id: string } | null, limit: number): Promise<LedgerRowLike[]> {
-  return db().ledgerEntry.findMany({
+  const rows = await db().ledgerEntry.findMany({
     where: { personId, ...newestFirstAfter(cursor?.at ?? null, cursor?.id ?? null) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
-    select: { id: true, amountOre: true, status: true, kind: true, reason: true, projectId: true, createdAt: true, confirmedAt: true },
+    select: { id: true, amountOre: true, partTenths: true, status: true, kind: true, reason: true, projectId: true, createdAt: true, confirmedAt: true },
   });
+  return rows.map(({ partTenths, ...row }) => ({ ...row, amountOre: shownAmount({ amountOre: row.amountOre, partTenths }) }));
 }
 
 export async function ownJournalWindow(personId: string, from: string, to: string): Promise<{ createdAt: Date; hours: number }[]> {

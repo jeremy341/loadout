@@ -4,15 +4,15 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { formatOre, groupByDay, kindLabel, type Balances, type LedgerKind } from "@/lib/platform/ledger";
-import type { LedgerRow } from "@/lib/platform/ledger-data";
+import { formatOre, groupByDay, kindLabel, type LedgerKind } from "@/lib/platform/ledger";
+import type { LedgerBalances, LedgerRow } from "@/lib/platform/ledger-data";
 import { ledgerHref, ledgerRowView } from "@/lib/platform/ledger-view";
 import { LedgerKindSelect } from "./LedgerKindSelect";
 import "./ledger.css";
 import "./records.css";
 
 type Props = {
-  balances: Balances;
+  balances: LedgerBalances;
   // Confirmed Ore in and out.
   totals: { earned: number; spent: number };
   // One page of entries, newest first, and the confirmed balance after each one. Null while a kind filter is on, because a balance only
@@ -55,7 +55,7 @@ function Balance({ balances, totals }: Readonly<Pick<Props, "balances" | "totals
           <div>
             <p className="pf-z-label">You can spend</p>
             <p className="pf-ledger-hero pf-z-figure">
-              <span data-testid="ledger-available">{formatOre(balances.available)}</span>
+              <span data-testid="ledger-available">{formatOre(balances.shown)}</span>
             </p>
           </div>
         </div>

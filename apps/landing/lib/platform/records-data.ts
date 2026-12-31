@@ -4,6 +4,7 @@
 // privacy-data.ts (requestErasure revokes API keys) and privacy-erasure.ts.
 import { checkReason, recordAudit } from "./audit";
 import { db } from "./db";
+import { addOre, oreOf, payoutTenths } from "./staff-pay";
 import { USD_PER_TEN_ORE } from "./review";
 import { checkException } from "../reviewer/desk/records-age";
 import { normaliseHandle } from "../reviewer/desk/records-erasure";
@@ -28,7 +29,7 @@ export function payoutCents(ore: number): number {
 }
 
 export function checkPayoutAmount(ore: unknown): Check {
-  if (typeof ore !== "number" || !Number.isSafeInteger(ore) || ore <= 0) return { ok: false, reason: "Enter a whole number of Ore above zero." };
+  if (typeof ore !== "number" || !(ore > 0) || !Number.isSafeInteger(Math.round(ore * 10)) || Math.abs(ore * 10 - Math.round(ore * 10)) >= 1e-9) return { ok: false, reason: "Enter Ore above zero, with at most one decimal." };
   return { ok: true };
 }
 
@@ -48,8 +49,8 @@ export function reviewerPayoutTotals(rows: readonly PayoutRowLike[]): Map<string
   for (const row of rows) {
     if (row.status !== "paid" && row.status !== "pending") continue;
     const have = totals.get(row.reviewerId) ?? { paid: 0, pending: 0 };
-    if (row.status === "paid") have.paid += row.amountOre;
-    else have.pending += row.amountOre;
+    if (row.status === "paid") have.paid = addOre(have.paid, row.amountOre);
+    else have.pending = addOre(have.pending, row.amountOre);
     totals.set(row.reviewerId, have);
   }
   return new Map(
@@ -92,10 +93,10 @@ export function payoutCountsByReviewer(rows: readonly { reviewerId: string; stat
     const have = out.get(row.reviewerId) ?? { paid: 0, pending: 0, paidOre: 0, pendingOre: 0 };
     if (row.status === "paid") {
       have.paid += 1;
-      have.paidOre += row.amountOre;
+      have.paidOre = addOre(have.paidOre, row.amountOre);
     } else {
       have.pending += 1;
-      have.pendingOre += row.amountOre;
+      have.pendingOre = addOre(have.pendingOre, row.amountOre);
     }
     out.set(row.reviewerId, have);
   }
@@ -166,7 +167,7 @@ export async function createReviewPayout(
   const name = input.kind.trim();
   return db().$transaction(async (tx) => {
     const row = await tx.reviewPayout.create({
-      data: { reviewerId: input.reviewerId, projectId: input.projectId, kind: name, amountOre: input.amountOre },
+      data: { reviewerId: input.reviewerId, projectId: input.projectId, kind: name, amountOre: Math.floor(input.amountOre), amountTenths: Math.round(input.amountOre * 10) },
     });
     await recordAudit(tx, {
       actorId,
@@ -174,11 +175,14 @@ export async function createReviewPayout(
       targetType: "review_payout",
       targetId: row.id,
       reason: "Staff logged a reviewer payout on the Pay page.",
-      after: { reviewerId: row.reviewerId, kind: row.kind, amountOre: row.amountOre },
+      after: { reviewerId: row.reviewerId, kind: row.kind, amountOre: oreOf(payoutTenths(row)) },
     });
-    return row;
+    return inOre(row);
   });
 }
+
+// The rows as the pages read them: amountOre carries the part Ore.
+const inOre = <Row extends { amountOre: number; amountTenths: number | null }>(row: Row): Row => ({ ...row, amountOre: oreOf(payoutTenths(row)) });
 
 export async function markReviewPayoutPaid(id: string, actorId: string, now: Date = new Date()): Promise<ReviewPayoutRow> {
   return db().$transaction(async (tx) => {
@@ -187,7 +191,7 @@ export async function markReviewPayoutPaid(id: string, actorId: string, now: Dat
     if (row.status !== "pending") throw new Error("Only a pending payout can be marked paid.");
     const changed = await tx.reviewPayout.updateMany({ where: { id, status: "pending" }, data: { status: "paid", paidAt: now } });
     if (changed.count !== 1) throw new Error("Only a pending payout can be marked paid.");
-    const updated = { ...row, status: "paid", paidAt: now };
+    const updated = inOre({ ...row, status: "paid", paidAt: now });
     await recordAudit(tx, {
       actorId,
       action: "review_payout.mark_paid",
@@ -202,16 +206,16 @@ export async function markReviewPayoutPaid(id: string, actorId: string, now: Dat
 }
 
 export async function listReviewPayouts(limit = 200): Promise<ReviewPayoutRow[]> {
-  return db().reviewPayout.findMany({ orderBy: { createdAt: "desc" }, take: limit });
+  return (await db().reviewPayout.findMany({ orderBy: { createdAt: "desc" }, take: limit })).map(inOre);
 }
 
 export async function reviewerPayoutTotalsFromDb(): Promise<Map<string, ReviewerPayoutTotal>> {
   const groups = await db().reviewPayout.groupBy({
     by: ["reviewerId", "status"],
     where: { status: { in: ["paid", "pending"] } },
-    _sum: { amountOre: true },
+    _sum: { amountTenths: true },
   });
-  return reviewerPayoutTotals(groups.map((group) => ({ reviewerId: group.reviewerId, status: group.status, amountOre: group._sum.amountOre ?? 0 })));
+  return reviewerPayoutTotals(groups.map((group) => ({ reviewerId: group.reviewerId, status: group.status, amountOre: oreOf(group._sum.amountTenths ?? 0) })));
 }
 
 export async function acknowledgeGuidelines(personId: string, version: string, now: Date = new Date()): Promise<void> {

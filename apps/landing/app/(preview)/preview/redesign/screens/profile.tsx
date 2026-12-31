@@ -34,7 +34,7 @@ function ProfilePreview({ tab }: Readonly<{ tab: ProfileTab }>) {
         person={{ handle: "drillbit", bio: "I build small machines and the software that keeps them level." }}
         own
         tab={tab}
-        balance={{ confirmed: 385, pending: 90, available: 385 }}
+        balance={{ confirmed: 385, pending: 90, available: 385, shown: 385 }}
         counts={{ followers: 12, following: 7 }}
         rows={ROWS}
         progress={trackProgress(ROWS)}

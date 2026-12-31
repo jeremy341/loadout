@@ -3,6 +3,7 @@
 // is already paid is left alone. Every removal writes one audit row, which the review history and the ending score read.
 import type { Prisma } from "../generated/prisma/client";
 import { recordAudit } from "./audit";
+import { oreOf, payoutTenths } from "./staff-pay";
 
 export const PAYOUT_REMOVED_ACTION = "review.payout_removed";
 
@@ -29,9 +30,9 @@ export async function removeFirstPassPayout(
     targetId: input.projectId,
     reason: input.reason.slice(0, 500),
     before: { payoutId: row.id, status: "pending" },
-    after: { payoutId: row.id, status: "cancelled", reviewerId: row.reviewerId, amountOre: row.amountOre, verdict: "payout_removed" },
+    after: { payoutId: row.id, status: "cancelled", reviewerId: row.reviewerId, amountOre: oreOf(payoutTenths(row)), verdict: "payout_removed" },
   });
-  return { kind: "removed", reviewerId: row.reviewerId, amountOre: row.amountOre };
+  return { kind: "removed", reviewerId: row.reviewerId, amountOre: oreOf(payoutTenths(row)) };
 }
 
 export function payoutRemovalNote(result: PayoutRemoval): string {
@@ -46,7 +47,7 @@ export async function pendingFirstPassPay(client: Prisma.TransactionClient, proj
   const row = await client.reviewPayout.findFirst({
     where: { projectId, reviewerId, kind: "first-pass-approve" },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { status: true, amountOre: true },
+    select: { status: true, amountOre: true, amountTenths: true },
   });
-  return row?.status === "pending" ? row.amountOre : null;
+  return row?.status === "pending" ? oreOf(payoutTenths(row)) : null;
 }

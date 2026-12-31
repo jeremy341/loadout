@@ -1,6 +1,7 @@
 // Per-reviewer figures read straight from the database: what each has earned in reviewer pay, and the reviews an ending score
 // counts. Server only. Real reviews only, never sample ones.
 import { databaseConfigured, db } from "@/lib/platform/db";
+import { addOre } from "@/lib/platform/ledger";
 import { PAYOUT_REMOVED_ACTION } from "@/lib/platform/payout-removal";
 import { listPersonNames } from "@/lib/platform/review-data";
 import { endingScores, type RemovedPass, type ScoredReview, type ScoreRow, type ScoringWindow } from "./endingScore";
@@ -9,13 +10,13 @@ import { labelOf, staffPeople } from "./real";
 // Ore of reviewer pay, pending or paid, by the label the history uses ("Name (staff id)").
 export async function earningsByReviewer(): Promise<Map<string, number>> {
   if (!databaseConfigured()) return new Map();
-  const sums = await db().reviewPayout.groupBy({ by: ["reviewerId"], where: { status: { in: ["pending", "paid"] } }, _sum: { amountOre: true } });
+  const sums = await db().reviewPayout.groupBy({ by: ["reviewerId"], where: { status: { in: ["pending", "paid"] } }, _sum: { amountTenths: true } });
   const people = await staffPeople(sums.map((row) => row.reviewerId));
   const out = new Map<string, number>();
   for (const row of sums) {
     const person = people.get(row.reviewerId);
     const label = labelOf(person?.name ?? "", person?.handle ?? row.reviewerId);
-    out.set(label, (out.get(label) ?? 0) + (row._sum.amountOre ?? 0));
+    out.set(label, addOre(out.get(label) ?? 0, (row._sum.amountTenths ?? 0) / 10));
   }
   return out;
 }

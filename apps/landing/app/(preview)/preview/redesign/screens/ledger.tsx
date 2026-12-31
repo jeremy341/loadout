@@ -31,7 +31,7 @@ export default function LedgerScreen() {
   return (
     <PreviewShell current="/dashboard/ledger">
       <LedgerView
-        balances={balances(ROWS)}
+        balances={{ ...balances(ROWS), shown: balances(ROWS).confirmed }}
         totals={earnedAndSpent(ROWS.filter((entry) => entry.status === "confirmed"))}
         rows={ROWS}
         balanceAfter={new Map(runningBalance(ROWS).map((entry) => [entry.id, entry.balanceAfter]))}

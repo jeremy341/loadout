@@ -15,7 +15,7 @@
 //   isFlaggedFromEvents(events)               over-budget flag: the newest flag event decides
 //   checkStaffCancel / checkFlaggable         which statuses staff can cancel or flag
 //   checkShipmentEdit                         shipment edits that never clear a field
-//   fulfilmentPayoutOre({ items, grant })     2 Ore per item shipped, 1 Ore per grant (settled at ship in orders-data.ts)
+//   fulfilmentPayoutTenths({ items, grant })  1.5 Ore per order shipped, 0.5 per grant, in tenths (settled at ship in orders-data.ts)
 
 import { formatOre, dayKey } from "./ledger";
 import { REVIEWER_GRANT } from "./food-grant";
@@ -194,6 +194,8 @@ export function priceOrder(input: {
   available: RequisitionCounts;
   requisitionTrack: Track | null;
   confirmedOre: number;
+  // What the buyer's balance reads, part Ore included. Only for the refusal's wording.
+  heldOre?: number;
   // The shop-wide sale running at checkout, 0 when none.
   salePercent?: number;
   // The total the buyer was shown and confirmed. A different total is refused, so nobody pays a price they did not see.
@@ -238,7 +240,7 @@ export function priceOrder(input: {
     return refuse("price_changed", `The price changed while you were on this page. This order now costs ${formatOre(totalOre)}. Check it and place it again.`);
   }
   if (totalOre > input.confirmedOre) {
-    return refuse("insufficient_ore", `This order costs ${formatOre(totalOre)} and you have ${formatOre(input.confirmedOre)}.`);
+    return refuse("insufficient_ore", `This order costs ${formatOre(totalOre)} and you have ${formatOre(input.heldOre ?? input.confirmedOre)}.`);
   }
   return pass({ lines: priced, totalOre, requisitionTrack: usedOn ? track : null, requisitionSavedOre });
 }
@@ -433,17 +435,18 @@ export function checkFlaggable(status: string): Verdict {
 // buyer reads it the same way as a tracking number. The desk no longer sends new grants.
 export const GRANT_CARRIER = "Grant";
 
-// Fulfiller payouts, settled when the order ships: 2 Ore per item, and 1 Ore per grant (owner, 22 Nov 2026).
-const FULFILMENT_PAYOUT_ORE_PER_ITEM = 2;
-const FULFILMENT_PAYOUT_ORE_PER_GRANT = 1;
+// Fulfiller payouts, settled when the order ships, in tenths of an Ore: 1.5 Ore per item order, however many items are in it,
+// and 0.5 Ore per grant (owner, 30 Dec 2026).
+const FULFILMENT_PAYOUT_TENTHS_PER_ORDER = 15;
+const FULFILMENT_PAYOUT_TENTHS_PER_GRANT = 5;
 
 export function itemCountOf(lines: readonly { quantity: number }[]): number {
   return lines.reduce((sum, line) => sum + Math.max(0, Math.trunc(line.quantity)), 0);
 }
 
-export function fulfilmentPayoutOre(input: { items: number; grant: boolean }): number {
-  if (input.grant) return FULFILMENT_PAYOUT_ORE_PER_GRANT;
-  return Math.max(0, Math.trunc(input.items)) * FULFILMENT_PAYOUT_ORE_PER_ITEM;
+export function fulfilmentPayoutTenths(input: { items: number; grant: boolean }): number {
+  if (input.grant) return FULFILMENT_PAYOUT_TENTHS_PER_GRANT;
+  return Math.trunc(input.items) > 0 ? FULFILMENT_PAYOUT_TENTHS_PER_ORDER : 0;
 }
 
 // Edits to the shipment after it left: a blank field is left alone, never cleared, so a tracking number cannot be wiped by a later edit.

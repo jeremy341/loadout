@@ -34,6 +34,7 @@ import type { AdminAccess, Requirement } from "../roles";
 import { finiteNumber, isoOrNull, safeHttp, safeText } from "./safe";
 import type { McpSources, McpToolDef } from "./tools";
 import { openGoals } from "@/lib/platform/community-data";
+import { shownAmount } from "@/lib/platform/ledger";
 
 const DAY_MS = 86_400_000;
 const OPEN_ORDER = ["placed", "packed"];
@@ -117,7 +118,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
     if (!person) throw fail("No builder with an account has that id.");
     return person;
   };
-  const balanceOf = async (id: string) => (await db().ledgerEntry.aggregate({ where: { personId: id, status: "confirmed" }, _sum: { amountOre: true } }))._sum.amountOre ?? 0;
+  const balanceOf = async (id: string) => shownAmount((await db().ledgerEntry.aggregate({ where: { personId: id, status: "confirmed" }, _sum: { amountOre: true, partTenths: true } }))._sum);
   const orderByNumber = async (number: string) => {
     const order = await db().shopOrder.findUnique({
       where: { number: number.trim().toUpperCase() },
@@ -158,13 +159,13 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       if (!p || !visible(access, p)) throw fail("No project with that number is visible to your review scope.");
       const [events, ledger] = await Promise.all([
         db().auditEvent.findMany({ where: { targetType: "project", targetId: p.id }, orderBy: { createdAt: "asc" }, take: 100, select: { createdAt: true, action: true, actorId: true } }),
-        db().ledgerEntry.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" }, take: 50, select: { createdAt: true, amountOre: true, kind: true, status: true } }),
+        db().ledgerEntry.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" }, take: 50, select: { createdAt: true, amountOre: true, partTenths: true, kind: true, status: true } }),
       ]);
       const who = await names(events.map((e) => e.actorId));
       return {
         created_at: isoOrNull(p.createdAt), first_shipped_at: isoOrNull(p.firstShippedAt), shipped_at: isoOrNull(p.submittedAt),
         events: events.map((e) => ({ at: isoOrNull(e.createdAt), action: safeText(e.action, 40), by: who(e.actorId) })),
-        ore: ledger.map((l) => ({ at: isoOrNull(l.createdAt), ore: l.amountOre, kind: safeText(l.kind, 24), status: safeText(l.status, 16) })),
+        ore: ledger.map((l) => ({ at: isoOrNull(l.createdAt), ore: shownAmount(l), kind: safeText(l.kind, 24), status: safeText(l.status, 16) })),
       };
     });
 
@@ -203,14 +204,14 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       const [balance, projects, ledger, bans, violations] = await Promise.all([
         balanceOf(person.id),
         db().project.findMany({ where: { ownerId: person.id }, orderBy: { createdAt: "desc" }, take: 30, select: PROJECT_SELECT }),
-        db().ledgerEntry.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 20, select: { createdAt: true, amountOre: true, status: true, reason: true } }),
+        db().ledgerEntry.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 20, select: { createdAt: true, amountOre: true, partTenths: true, status: true, reason: true } }),
         db().ban.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 10, select: { createdAt: true, liftedAt: true, expiresAt: true, reason: true } }),
         db().violation.groupBy({ by: ["kind"], where: { personId: person.id }, _count: { _all: true } }),
       ]);
       return {
         id: person.id, name: label(person.handle, person.id), handle: safeText(person.handle, 40), joined_at: isoOrNull(person.createdAt), banned: Boolean(person.bannedAt), balance_ore: balance,
         projects: projects.map(projectLite),
-        ore: ledger.map((l) => ({ at: isoOrNull(l.createdAt), ore: l.amountOre, status: l.status, reason: safeText(l.reason, 160) })),
+        ore: ledger.map((l) => ({ at: isoOrNull(l.createdAt), ore: shownAmount(l), status: l.status, reason: safeText(l.reason, 160) })),
         bans: bans.map((b) => ({ at: isoOrNull(b.createdAt), lifted_at: isoOrNull(b.liftedAt), until: isoOrNull(b.expiresAt), reason: safeText(b.reason, 200) })),
         violations: Object.fromEntries(violations.map((v) => [v.kind, v._count._all])),
       };
@@ -222,7 +223,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       const person = await personOr404(a.builderId);
       const [projects, ledger, actions, bans, orders] = await Promise.all([
         db().project.findMany({ where: { ownerId: person.id, submittedAt: { not: null } }, select: { seq: true, submittedAt: true } }),
-        db().ledgerEntry.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 50, select: { createdAt: true, amountOre: true, kind: true } }),
+        db().ledgerEntry.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 50, select: { createdAt: true, amountOre: true, partTenths: true, kind: true } }),
         db().modAction.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 50, select: { createdAt: true, action: true } }),
         db().ban.findMany({ where: { personId: person.id }, select: { createdAt: true } }),
         db().shopOrder.findMany({ where: { personId: person.id }, orderBy: { createdAt: "desc" }, take: 30, select: { createdAt: true, number: true, status: true } }),
@@ -230,7 +231,7 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
       const events = [
         { at: person.createdAt, what: "joined" },
         ...projects.map((p) => ({ at: p.submittedAt!, what: `shipped #${p.seq}` })),
-        ...ledger.map((l) => ({ at: l.createdAt, what: `${l.amountOre} Ore (${l.kind})` })),
+        ...ledger.map((l) => ({ at: l.createdAt, what: `${shownAmount(l)} Ore (${l.kind})` })),
         ...actions.map((m) => ({ at: m.createdAt, what: `moderation: ${m.action}` })),
         ...bans.map((b) => ({ at: b.createdAt, what: "banned" })),
         ...orders.map((o) => ({ at: o.createdAt, what: `order ${o.number} (${o.status})` })),
@@ -251,10 +252,10 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
     async (a, _access, src) => {
       const rows = await db().ledgerEntry.findMany({
         where: { ...(a.builderId ? { personId: a.builderId } : {}), ...(a.days ? { createdAt: { gte: since(src.now(), a.days) } } : {}) },
-        orderBy: { createdAt: "desc" }, take: a.limit ?? 30, select: { id: true, createdAt: true, amountOre: true, status: true, kind: true, reason: true, personId: true, projectId: true },
+        orderBy: { createdAt: "desc" }, take: a.limit ?? 30, select: { id: true, createdAt: true, amountOre: true, partTenths: true, status: true, kind: true, reason: true, personId: true, projectId: true },
       });
       const who = await names(rows.map((r) => r.personId));
-      return { entries: rows.map((r) => ({ entry_id: r.id, at: isoOrNull(r.createdAt), builder: who(r.personId), builder_id: r.personId, ore: r.amountOre, status: r.status, kind: r.kind, reason: safeText(r.reason, 160) })) };
+      return { entries: rows.map((r) => ({ entry_id: r.id, at: isoOrNull(r.createdAt), builder: who(r.personId), builder_id: r.personId, ore: shownAmount(r), status: r.status, kind: r.kind, reason: safeText(r.reason, 160) })) };
     });
 
   const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("UTC day, YYYY-MM-DD");
@@ -471,9 +472,9 @@ export function moreTools({ confirmed, fail }: WriteHelpers): McpToolDef[] {
 
   tool("reviewer_leaderboard", "Reviewer leaderboard", "owner", "Verdicts per reviewer over the last N days, most first.", z.object({ days, limit }),
     async (a, _access, src) => {
-      const rows = await db().reviewPayout.groupBy({ by: ["reviewerId"], where: { status: { not: "cancelled" }, kind: { in: VERDICT_PAY }, createdAt: { gte: since(src.now(), a.days ?? 30) } }, _count: { _all: true }, _sum: { amountOre: true } });
+      const rows = await db().reviewPayout.groupBy({ by: ["reviewerId"], where: { status: { not: "cancelled" }, kind: { in: VERDICT_PAY }, createdAt: { gte: since(src.now(), a.days ?? 30) } }, _count: { _all: true }, _sum: { amountTenths: true } });
       const who = await names(rows.map((r) => r.reviewerId));
-      return { reviewers: rows.sort((x, y) => y._count._all - x._count._all).slice(0, a.limit ?? 20).map((r) => ({ name: who(r.reviewerId), verdicts: r._count._all, pay_ore: r._sum.amountOre ?? 0 })) };
+      return { reviewers: rows.sort((x, y) => y._count._all - x._count._all).slice(0, a.limit ?? 20).map((r) => ({ name: who(r.reviewerId), verdicts: r._count._all, pay_ore: (r._sum.amountTenths ?? 0) / 10 })) };
     });
 
   tool("level_distribution", "Builders per level", "owner", "How many builders sit at each level. No identities.", none,

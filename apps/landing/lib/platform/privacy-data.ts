@@ -19,6 +19,7 @@ import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
 import { botExportFor } from "./bot/export-data";
 import { canCancelErasure, canRequestErasure, erasureScheduledFor, exportEnvelope, exportedFormSubmission } from "./privacy";
+import { shownAmount } from "./ledger";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
 
@@ -190,7 +191,7 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
       db().ledgerEntry.findMany({
         where: { personId },
         orderBy: { createdAt: "asc" },
-        select: { id: true, amountOre: true, status: true, kind: true, reason: true, projectId: true, createdAt: true, confirmedAt: true },
+        select: { id: true, amountOre: true, partTenths: true, status: true, kind: true, reason: true, projectId: true, createdAt: true, confirmedAt: true },
       }),
       db().shopOrder.findMany({
         where: { personId },
@@ -372,7 +373,7 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
     hackatime: hackatime ? { linked: true, ...hackatime } : { linked: false },
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
     hoursAtSubmit: shipHours.map((h) => ({ projectId: h.projectId, project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds })),
-    ledger,
+    ledger: ledger.map(({ partTenths, ...row }) => ({ ...row, amountOre: shownAmount({ amountOre: row.amountOre, partTenths }) })),
     orders: orders.map(({ shipTo, deliveryCode, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo), deliveryLinkOrCode: deliveryCode ? DELIVERY_HELD : null })),
     customOrders: customOrders.map(({ shipTo, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo) })),
     notifications,

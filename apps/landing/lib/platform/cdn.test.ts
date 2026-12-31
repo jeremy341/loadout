@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cdnKey, cdnRead, cdnRemove, cdnUpload } from "./cdn";
+import { cdnKey, cdnRead, cdnRemove, cdnUpload, cdnUploadsOn } from "./cdn";
 import { cdnFileId, isHostedPhoto } from "./media-url";
 
 const id = "0199a0b1-aaaa-bbbb-cccc-0123456789ab";
@@ -21,6 +21,16 @@ describe("the CDN key", () => {
     expect(cdnKey({ NODE_ENV: "test", LOADOUT_HACKCLUB_CDN_KEY: key })).toBeNull();
     expect(cdnKey({ NODE_ENV: "production", LOADOUT_HACKCLUB_CDN_KEY: ` ${key} ` })).toBe(key);
     expect(cdnKey({ NODE_ENV: "production" })).toBeNull();
+  });
+});
+
+describe("the CDN switch", () => {
+  test("uploads go there only with the switch on and a key", () => {
+    const env = { NODE_ENV: "production", LOADOUT_HACKCLUB_CDN: "on", LOADOUT_HACKCLUB_CDN_KEY: key };
+    expect(cdnUploadsOn(env)).toBe(true);
+    expect(cdnUploadsOn({ ...env, LOADOUT_HACKCLUB_CDN: undefined })).toBe(false);
+    expect(cdnUploadsOn({ ...env, LOADOUT_HACKCLUB_CDN: "true" })).toBe(false);
+    expect(cdnUploadsOn({ ...env, LOADOUT_HACKCLUB_CDN_KEY: "" })).toBe(false);
   });
 });
 

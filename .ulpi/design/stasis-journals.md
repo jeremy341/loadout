@@ -42,7 +42,8 @@ Closes the three open points in `docs/source-audit/reference-audits.md`.
 - **Retention:** removing a photo from an entry, or deleting the entry, project or account, deletes the CDN file. A failed delete is
   logged and leaves the file.
 - Only journal photos go there, after the server re-encodes them without location data. Covers and reviewer screenshots stay local.
-- Without a key, photos use the local store, as before.
+- **Switched off for now (owner, 31 December 2026):** photos use the local store, as before. Uploading to the CDN needs
+  `LOADOUT_HACKCLUB_CDN` set to `on` as well as the key.
 
 ## Acceptance
 

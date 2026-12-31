@@ -1,8 +1,10 @@
-// The Hack Club CDN for journal photos (https://cdn.hackclub.com/docs/api). Server only. With LOADOUT_HACKCLUB_CDN_KEY set, a new
-// journal photo is uploaded there and its row keeps the CDN address; without it, the photo stays in the local store. A CDN
-// address is permanent and public: anyone who has the link can open the file. Callers re-encode the image first (processImage),
-// so no location or camera data ever leaves the server.
+// The Hack Club CDN for journal photos (https://cdn.hackclub.com/docs/api). Server only. With LOADOUT_HACKCLUB_CDN exactly "on"
+// and LOADOUT_HACKCLUB_CDN_KEY set, a new journal photo is uploaded there and its row keeps the CDN address; otherwise the photo
+// stays in the local store. The switch covers new uploads only: a photo already on the CDN is still read, and still deleted while
+// the key is set. A CDN address is permanent and public: anyone who has the link can open the file. Callers re-encode the image
+// first (processImage), so no location or camera data ever leaves the server.
 //
+//   cdnUploadsOn(env)            -> true when new journal photos go to the CDN
 //   cdnKey(env)                  -> the key, or null when unset or under a test run
 //   cdnUpload(bytes, name, type) -> the file's https://cdn.hackclub.com/<id>/<name> address
 //   cdnRead(url)                 -> Buffer | null
@@ -18,6 +20,10 @@ export class CdnError extends Error {}
 export function cdnKey(env: Record<string, string | undefined> = process.env): string | null {
   if (env.NODE_ENV === "test") return null;
   return env.LOADOUT_HACKCLUB_CDN_KEY?.trim() || null;
+}
+
+export function cdnUploadsOn(env: Record<string, string | undefined> = process.env): boolean {
+  return env.LOADOUT_HACKCLUB_CDN === "on" && cdnKey(env) !== null;
 }
 
 type Options = { key?: string | null; request?: typeof fetch };

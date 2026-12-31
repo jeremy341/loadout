@@ -33,7 +33,7 @@ const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 // The tests named here need levels to look at; see e2e/approved-hours.ts.
 const NEEDS_APPROVED_HOURS = [
   "a track page opens its levels",
-  "a level cell gives its hours by keyboard and by tap, and the row is one tab stop",
+  "picking a level by keyboard or click shows its hours and discount, and the row is one tab stop",
   "the Shop lists the proposed items with track tags, discounts and a plain notice that nothing can be ordered",
   "a Shop item shows how its price is worked out and nothing to buy, and an unknown item is a 404",
 ];
@@ -84,22 +84,22 @@ test("a track page opens its levels", async ({ page }) => {
   await expect(page.locator('.pf-strip-cells li[data-state="done"]')).toHaveCount(8);
   await expect(cells.nth(8)).toHaveAttribute("data-state", "next");
   await expect(page.locator(".pf-strip-pending")).toHaveCount(0);
-  const flags = page.locator(".pf-strip-rewards li");
-  // Reward flags at LV.5, 8, 11, 15, 18 and 20. LV.5 and LV.8 are reached at 58 H; LV.11 is not.
-  await expect(flags).toHaveCount(6);
-  await expect(flags.first()).toContainText("LV.5 / 23 H");
-  await expect(flags.first()).toHaveAttribute("data-reached", "true");
-  await expect(flags.nth(1)).toContainText("LV.8 / 58 H");
-  await expect(flags.nth(1)).toHaveAttribute("data-reached", "true");
-  await expect(flags.nth(2)).toContainText("LV.11 / 104 H");
-  await expect(flags.nth(2)).toHaveAttribute("data-reached", "false");
-  await expect(flags.last()).toContainText("LV.20 / 275 H");
-  await expect(flags.last()).toContainText("10% coupon");
+  // Cells that earn a Field Requisition: LV.5, 8, 11, 15, 18 and 20. LV.5 and LV.8 are reached at 58 H; LV.11 is not.
+  const earning = page.locator('.pf-strip-cells li[data-requisition="true"]');
+  await expect(earning).toHaveCount(6);
+  await expect(earning.nth(1)).toHaveAttribute("data-state", "done");
+  await expect(earning.nth(2)).toHaveAttribute("data-state", "locked");
+  await expect(earning.first().getByRole("button")).toHaveAttribute("aria-label", "Level 5, 23 hours, reached, Field Requisition");
   await expect(page.locator(".pf-strip-max")).toHaveCount(0);
-  // No level cell carries a percentage; only the coupon list below the cells name a coupon.
-  await expect(page.locator(".pf-strip-cells").getByText(/%/)).toHaveCount(0);
-  // The page ends with the Docs links; the builder's projects live on Projects, not here.
-  await expect(page.locator(".pf-track-page h2")).toHaveText(["Level and discount"]);
+  // Under the levels, this track's six requisitions: two ready, the next one 46 H away. The builder's projects live on Projects.
+  await expect(page.locator(".pf-track-page h2")).toHaveText(["Levels", "Field Requisitions"]);
+  const slots = page.locator(".pf-req");
+  await expect(slots).toHaveCount(6);
+  await expect(page.locator('.pf-req[data-state="ready"]')).toHaveCount(2);
+  await expect(slots.nth(2)).toHaveAttribute("data-state", "next");
+  await expect(slots.nth(2).locator(".pf-req-state")).toHaveText("46 H to go");
+  await expect(slots.nth(5).locator(".pf-req-state")).toHaveText("at 275 H");
+  await expect(page.getByRole("link", { name: "LV.5 Spend it" })).toHaveAttribute("href", /\/dashboard\/shop/);
   const switcher = page.getByRole("navigation", { name: "Switch track" }).getByRole("link");
   await expect(switcher).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
   await expect(switcher.first()).toHaveAttribute("aria-current", "page");
@@ -108,12 +108,10 @@ test("a track page opens its levels", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Compute" })).toBeVisible({ timeout: 30000 });
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Tools" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole("link", { name: "How levels work" })).toHaveAttribute("href", "/docs/progress#levels");
-  await expect(page.getByRole("link", { name: "What counts in Tools" })).toHaveAttribute("href", "/docs/tracks");
   await expect(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
-test("a level cell gives its hours by keyboard and by tap, and the row is one tab stop", async ({ page }) => {
+test("picking a level by keyboard or click shows its hours and discount, and the row is one tab stop", async ({ page }) => {
   await page.goto("/dashboard/tracks/tools");
   const cells = page.locator(".pf-strip-cell");
   await expect(cells).toHaveCount(20, { timeout: 30000 });
@@ -123,41 +121,34 @@ test("a level cell gives its hours by keyboard and by tap, and the row is one ta
   await expect(page.locator('.pf-strip-cell[tabindex="0"]')).toHaveCount(1);
   await expect(cells.nth(8)).toHaveAttribute("tabindex", "0");
 
-  const tip = page.locator(".pf-strip-tip");
+  // The line under the cells starts on the next level.
+  const line = page.locator(".pf-lv-line");
+  await expect(line).toHaveText("LV.9 72 H, 6% off");
   await cells.nth(8).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(tip).toHaveText("LV.10 / 87 H");
+  await expect(line).toContainText("LV.10 87 H");
   await expect(cells.nth(9)).toBeFocused();
+  await expect(cells.nth(9)).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("End");
-  await expect(tip).toHaveText("LV.20 / 275 H");
-  await page.keyboard.press("Escape");
-  await expect(tip).toHaveCount(0);
+  await expect(line).toContainText("LV.20 275 H");
 
-  // A mouse shows it on hover, a click keeps it, and moving away hides it.
   await cells.nth(2).click();
-  await expect(tip).toHaveText("LV.3 / 9 H");
-  await cells.nth(2).click();
-  await expect(tip).toHaveText("LV.3 / 9 H");
-  await page.mouse.move(0, 0);
-  await expect(tip).toHaveCount(0);
+  await expect(line).toContainText("LV.3 9 H");
+  await expect(page.locator('.pf-strip-cell[aria-pressed="true"]')).toHaveCount(1);
 });
 
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
 
-  test("tapping a level cell shows its hours, a second tap or a tap elsewhere hides them", async ({ page }) => {
+  test("tapping a level cell picks it", async ({ page }) => {
     await page.goto("/dashboard/tracks/tools");
     const cells = page.locator(".pf-strip-cell");
     await expect(cells).toHaveCount(20, { timeout: 30000 });
-    const tip = page.locator(".pf-strip-tip");
-    await cells.nth(8).tap();
-    await expect(tip).toHaveText("LV.9 / 72 H");
-    await cells.nth(8).tap();
-    await expect(tip).toHaveCount(0);
+    const line = page.locator(".pf-lv-line");
+    await cells.nth(9).tap();
+    await expect(line).toContainText("LV.10 87 H");
     await cells.nth(10).tap();
-    await expect(tip).toHaveText("LV.11 / 104 H");
-    await page.getByRole("heading", { level: 1, name: "Tools" }).tap();
-    await expect(tip).toHaveCount(0);
+    await expect(line).toContainText("LV.11 104 H");
   });
 });
 

@@ -23,7 +23,7 @@
 2. **One headline voice.** Pixel type for titles and sheet headings. IBM Plex Mono for everything people read.
 3. **Blunt figures.** A number that matters is big, in Jersey 10, with a short label under it.
 4. **Rust points, ink says.** Rust marks headings, accents and key figures. Body text is ink.
-5. **A tool first.** The zine is a poster. This is used every day, so ornament is rare and nothing decorative moves.
+5. **A tool first.** The zine is a poster. This is used every day, so ornament is rare and nothing decorative moves, with one owner exception: the dark theme's pointer lamp (30 Dec 2026, see [Page background](#page-background)).
 
 ## Colour
 
@@ -33,7 +33,7 @@ Light is the zine. Dark is the same layout in graphite. Pages read tokens only; 
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--pf-page-top`, `-mid`, `-end` | `#E9DFC9`, `#DDD3BF`, `#CFC4AC` | `#262A2B`, `#222627`, `#1C2021` | Page shade, top to bottom (165 degrees, middle at 55%) |
+| `--pf-page-top`, `-mid`, `-end` | `#E9DFC9`, `#DDD3BF`, `#CFC4AC` | `#212526`, `#1C2021`, `#15191A` | Page shade, top to bottom (165 degrees, middle at 55%) |
 | `--pf-page-glow` | gold `#E3C26B` at 38% | the same gold at 7% | One soft glow near the middle |
 | `--pf-page-line` | ink at 5.5% | text at 4.5% | The 24px grid |
 | `--pf-bg` | `#E9DFC9` | `#222627` | Flat ground under the page layer |
@@ -246,6 +246,11 @@ The owner's four zine drawings are `public/loadout/sprites/track-{tools,systems,
 ## Page background
 
 One fixed layer behind the shell: the shade, the glow and the 24px grid, with the shared film grain above everything. This is the one allowed gradient and glow on the platform; sheets, buttons and text stay flat. Do not add a second background to a page.
+
+Two owner-approved additions (30 Dec 2026), both in `styles/platform/lamp.css` and both behind or above the whole frame, never on one page only:
+
+- A fixed shade that darkens the edges (`--pf-rim-mid`, `--pf-rim-edge`). It sits behind the sheets; the light theme gets a faint one.
+- In the dark theme, a warm light of 300px radius that follows a fine pointer, brightens the grid near it and replaces the fixed glow while it shows. It uses color-dodge so text contrast does not drop. It is off for touch, reduced motion, either contrast setting, forced colours, print and the light theme.
 
 ## Motion
 

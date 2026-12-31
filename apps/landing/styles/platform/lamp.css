@@ -1,0 +1,59 @@
+/* ---- Darker edges and the pointer lamp (docs/design/system/ui-theme.md) ----
+   The edges and the bright grid sit behind the sheets, on the page layer drawn by base.css. The light sits above the page and
+   multiplies what is under it (color-dodge), so paper warms and text gets brighter instead of being washed over. The light is off
+   unless every condition below allows it. */
+.pf .pf-rim, .pf .pf-lamp-grid, .pf .pf-lamp { display: none; }
+
+.pf:is(.pf-workbench, .pf-focus, .pf-signin) > .pf-rim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 72% 80% at 52% 46%, transparent 30%, var(--pf-rim-mid) 66%, var(--pf-rim-edge) 100%);
+}
+
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"], [data-display-theme="light"])
+    .pf:is(.pf-workbench, .pf-focus, .pf-signin) > :is(.pf-lamp-grid, .pf-lamp) {
+    display: block;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--pf-dur-slide) ease-out;
+  }
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"], [data-display-theme="light"])
+    .pf:is(.pf-workbench, .pf-focus, .pf-signin) > :is(.pf-lamp-grid, .pf-lamp)[data-lit] { opacity: 1; }
+  /* The one glow moves to the pointer: the fixed one goes while the lamp is lit. */
+  html:not([data-motion-paused="true"], [data-strong-contrast="true"], [data-system-contrast="true"], [data-display-theme="light"])
+    .pf:is(.pf-workbench, .pf-focus, .pf-signin):has(> .pf-lamp[data-lit]) { --pf-page-glow: transparent; }
+}
+
+/* A 300px radius. The box starts centred on the top left corner and is moved to the pointer. */
+.pf > .pf-lamp {
+  position: fixed;
+  top: -300px;
+  left: -300px;
+  z-index: var(--pf-z-drawer);
+  width: 600px;
+  height: 600px;
+  mix-blend-mode: color-dodge;
+  background: radial-gradient(closest-side, var(--pf-lamp-core), var(--pf-lamp-mid) 48%, var(--pf-lamp-none) 100%);
+}
+
+/* The page grid, brighter within 200px of the pointer. Its lines sit on the lines of the page grid. */
+.pf > .pf-lamp-grid {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--pf-lamp-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pf-lamp-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(circle 200px at var(--pf-lamp-x, 0) var(--pf-lamp-y, 0), var(--pf-lamp-none), transparent 100%);
+}
+html[data-hide-grid="true"] .pf > .pf-lamp-grid { display: none; }
+
+@media print, (forced-colors: active), (prefers-contrast: more) {
+  .pf.pf > .pf-rim { display: none; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf.pf > .pf-rim { display: none; }

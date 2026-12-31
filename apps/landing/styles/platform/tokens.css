@@ -100,13 +100,20 @@ html[data-display-theme="light"] .pf {
    The page behind the sheets (base.css draws it), the big-figure colour and the sticker edge. The zine surfaces are the
    participant shell, the focus frame and sign-in; Docs inside the shell and the reviewer host keep their own page. */
 .pf {
-  --pf-page-top: #262a2b;
-  --pf-page-mid: #222627;
-  --pf-page-end: #1c2021;
+  --pf-page-top: #212526;
+  --pf-page-mid: #1c2021;
+  --pf-page-end: #15191a;
   --pf-page-glow: rgb(227 194 107 / 7%);
   --pf-page-line: rgb(233 235 231 / 4.5%);
   --pf-figure: #f1ae89;
   --pf-sticker-edge: #fbf3e4;
+  /* The darker edges and the pointer lamp (lamp.css). The lamp colours are used with color-dodge, where black changes nothing. */
+  --pf-rim-mid: rgb(0 0 0 / 34%);
+  --pf-rim-edge: rgb(0 0 0 / 72%);
+  --pf-lamp-core: rgb(58 48 28);
+  --pf-lamp-mid: rgb(28 23 14);
+  --pf-lamp-none: rgb(0 0 0);
+  --pf-lamp-line: rgb(236 210 150 / 20%);
 }
 html[data-display-theme="light"] .pf {
   --pf-page-top: #e9dfc9;
@@ -115,6 +122,8 @@ html[data-display-theme="light"] .pf {
   --pf-page-glow: rgb(227 194 107 / 38%);
   --pf-page-line: rgb(26 23 20 / 5.5%);
   --pf-figure: #c4491f;
+  --pf-rim-mid: rgb(70 52 24 / 4%);
+  --pf-rim-edge: rgb(70 52 24 / 15%);
 }
 /* One accent: on the participant surfaces, titles, tab marks and big figures follow --pf-ac in dark, as on the homepage.
    The light and colour-vision rules are more specific and keep their own colour. */

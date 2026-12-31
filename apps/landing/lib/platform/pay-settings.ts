@@ -24,13 +24,13 @@ export const PAY_MAX = 1000;
 export const BONUS_MAX = 300;
 export const PERK_TEXT_MAX = 120;
 
-// The rates the owner decided on 22 Nov 2026, used until an owner saves others.
+// The rates the owner decided on 30 Dec 2026, used until an owner saves others. Above Pixl's, the final approval most of all. In Ore, to one decimal.
 export const DEFAULT_PAY: PaySettings = {
-  t1Approve: 2,
-  t1Changes: 1,
+  t1Approve: 1,
+  t1Changes: 0.5,
   t2Approve: 2,
-  t2Changes: 1,
-  t2Ban: 2,
+  t2Changes: 0.5,
+  t2Ban: 1,
   bonusPercent: 100,
   bonusEndsAt: null,
   // Pixl's milestones. A perk whose text says "food grant" unlocks the Reviewer Food Grant in the shop (food-grant.ts).
@@ -60,10 +60,10 @@ export function bonusOn(settings: PaySettings, now: Date): boolean {
   return settings.bonusPercent > 100 && (!settings.bonusEndsAt || new Date(settings.bonusEndsAt).getTime() > now.getTime());
 }
 
-// Whole Ore for one verdict, at the rate and bonus in force when it is given.
+// Ore for one verdict to one decimal, at the rate and bonus in force when it is given.
 export function payFor(settings: PaySettings, kind: PayKind, stage: PayStage, now: Date): number {
   const base = settings[rateKey(kind, stage)];
-  return bonusOn(settings, now) ? Math.round((base * settings.bonusPercent) / 100) : base;
+  return bonusOn(settings, now) ? Math.round((base * 10 * settings.bonusPercent) / 100) / 10 : base;
 }
 
 export function payText(settings: PaySettings, now: Date): string {
@@ -76,6 +76,13 @@ export function payText(settings: PaySettings, now: Date): string {
 const whole = (value: unknown, min: number, max: number): number | null => {
   const n = value === null || (typeof value === "string" && value.trim() === "") ? Number.NaN : Number(value);
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
+};
+
+// A rate in Ore with at most one decimal.
+const rateOf = (value: unknown): number | null => {
+  const n = value === null || (typeof value === "string" && value.trim() === "") ? Number.NaN : Number(value);
+  const tenths = Math.round(n * 10);
+  return Math.abs(n * 10 - tenths) < 1e-9 && tenths >= 0 && tenths <= PAY_MAX * 10 ? tenths / 10 : null;
 };
 
 type Checked = { ok: true; value: PaySettings } | { ok: false; message: string };
@@ -96,8 +103,8 @@ function perkList(raw: unknown): Perk[] | null {
 export function checkPaySettings(input: Record<string, unknown>): Checked {
   const value: PaySettings = { ...DEFAULT_PAY };
   for (const key of RATE_KEYS) {
-    const rate = whole(input[key], 0, PAY_MAX);
-    if (rate === null) return { ok: false, message: `${RATE_LABELS[key]} must be a whole number from 0 to ${PAY_MAX}.` };
+    const rate = rateOf(input[key]);
+    if (rate === null) return { ok: false, message: `${RATE_LABELS[key]} must be from 0 to ${PAY_MAX} Ore, with at most one decimal.` };
     value[key] = rate;
   }
   const bonus = whole(input.bonusPercent, 100, BONUS_MAX);

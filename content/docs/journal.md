@@ -10,7 +10,7 @@ A journal is optional. An entry is a short devlog that shows what happened in a 
 
 ## What goes in an entry? {#entry}
 
-- **What you did**, up to 5,000 characters. This is the only part you must fill in. You can use simple Markdown for headings, lists, links and images.
+- **What you did**, up to 5,000 characters. This is the only part you must fill in. You can use simple Markdown for headings, lists, links, tables and photos.
 - **A title**, if you want one, up to 120 characters.
 - **Hours**, if the entry logs time: from 0 up to 100 in one entry. Leave it at 0 for an entry that just shows progress.
 
@@ -24,7 +24,11 @@ LOADOUT checks the length when you save an entry. If it says an entry is too sho
 
 ## Photos {#photos}
 
-When photo uploads are switched on, an entry needs **one photo for every 4 hours it logs**, and at least one, up to the 6 photos an entry can hold. Each photo needs a short description for people who can't see it, up to 200 characters.
+When photo uploads are switched on, an entry needs **one photo for every 4 hours it logs**, and at least one, up to the 6 photos an entry can hold.
+
+You put each photo in your text where you want it: use the picture button, drop the file on the editor or paste it. Only photos that are in the text are part of the entry. The words in the square brackets describe the photo for people who can't see it, so change the file name to a short description.
+
+Photos may be kept on the Hack Club CDN. A photo there has its own web address, and **anyone who has that address can open it**, without signing in. Don't upload anything private.
 
 ## Hardware and Lapse {#lapse}
 

@@ -36,28 +36,30 @@ export function CustomOrderRequestForm({ orderId, values = {} }: Readonly<{ orde
   });
 
   return (
-    <form action={action} className="pf-co-form pf-paper pf-z-sheet" aria-label={resubmitting ? "Update Custom Order request" : "New Custom Order request"}>
+    <form action={action} className="pf-co-form pf-rec-plate pf-plate" aria-label={resubmitting ? "Update Custom Order request" : "New Custom Order request"}>
       {orderId ? <input type="hidden" name="orderId" value={orderId} /> : null}
       <h2 className="pf-z-heading">{resubmitting ? "Update your request" : "Request an item"}</h2>
-      <p className="pf-co-form-note">Include enough detail for the team to check the technical use, supplier, cost, and delivery to your country.</p>
-      <Field label="Item name" required error={error("itemName")}>
-        <Input {...bind("itemName")} required maxLength={160} autoComplete="off" />
-      </Field>
-      <Field label="Supplier link" hint="Use an HTTPS link to the exact supplier listing." required error={error("supplierUrl")}>
-        <Input {...bind("supplierUrl")} type="url" pattern="https://.+" required maxLength={2000} autoComplete="url" />
-      </Field>
-      <Field label="Key specifications" hint="Include the details that matter for this item." required error={error("specifications")}>
-        <Textarea {...bind("specifications")} required maxLength={2000} rows={4} />
-      </Field>
-      <Field label="Technical use" hint="Explain what you will build, run, test, or learn with it." required error={error("technicalUse")}>
-        <Textarea {...bind("technicalUse")} required maxLength={3000} rows={5} />
-      </Field>
-      <Field label="Project link" hint="Optional. Link a related reviewed project if you have one." error={error("projectUrl")}>
-        <Input {...bind("projectUrl")} type="text" inputMode="url" maxLength={2000} autoComplete="url" />
-      </Field>
-      <Field label="Country" hint="The team uses this to check delivery." required error={error("country")}>
-        <Input {...bind("country")} required maxLength={100} autoComplete="country-name" />
-      </Field>
+      <p className="pf-co-muted">Include enough detail for the team to check the technical use, supplier, cost, and delivery to your country.</p>
+      <div className="pf-co-fields">
+        <Field label="Item name" hint="Use the name the supplier uses." required error={error("itemName")}>
+          <Input {...bind("itemName")} required maxLength={160} autoComplete="off" />
+        </Field>
+        <Field label="Country" hint="The team uses this to check delivery." required error={error("country")}>
+          <Input {...bind("country")} required maxLength={100} autoComplete="country-name" />
+        </Field>
+        <Field label="Supplier link" hint="Use an HTTPS link to the exact supplier listing." required error={error("supplierUrl")}>
+          <Input {...bind("supplierUrl")} type="url" pattern="https://.+" required maxLength={2000} autoComplete="url" />
+        </Field>
+        <Field label="Project link" hint="Optional. Link a related reviewed project if you have one." error={error("projectUrl")}>
+          <Input {...bind("projectUrl")} type="text" inputMode="url" maxLength={2000} autoComplete="url" />
+        </Field>
+        <Field label="Key specifications" hint="Include the details that matter for this item." required error={error("specifications")}>
+          <Textarea {...bind("specifications")} required maxLength={2000} rows={5} />
+        </Field>
+        <Field label="Technical use" hint="Explain what you will build, run, test, or learn with it." required error={error("technicalUse")}>
+          <Textarea {...bind("technicalUse")} required maxLength={3000} rows={5} />
+        </Field>
+      </div>
       {state.status === "error" && !state.field ? <Callout tone="error" title="Request not saved" live>{state.message}</Callout> : null}
       {state.status === "saved" ? <Callout tone="success" title="Request updated" live>{state.message}</Callout> : null}
       <ActionBar>

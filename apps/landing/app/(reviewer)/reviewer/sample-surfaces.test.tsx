@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test, afterEach } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as realGuard from "@/reviewer-dash/lib/guard";
 import * as realDataScopeNote from "@/reviewer-dash/app/_ui/DataScopeNote";
@@ -46,11 +46,10 @@ beforeEach(() => {
 
 const sampleOnlyPages = [
   ["pay", async () => (await import("./review/pay/page")).default()],
-  ["ideas", async () => (await import("./ideas/page")).default({ searchParams: Promise.resolve({}) })],
 ] as const;
 
 describe("sample-only reviewer pages", () => {
-  // With a database the Ideas page reads real ideas, so the unavailable state is checked without one.
+  // With a database the pay page reads real records, so the unavailable state is checked without one.
   const url = process.env.DATABASE_URL;
   beforeEach(() => { delete process.env.DATABASE_URL; });
   afterEach(() => { if (url !== undefined) process.env.DATABASE_URL = url; });
@@ -89,13 +88,6 @@ describe("sample-only reviewer pages", () => {
     }
   });
 
-  test("production does not enable the sample Ideas actions via the preview flag", async () => {
-    process.env.LOADOUT_REVIEWER_SAMPLES = "1";
-    const renderIdeas = sampleOnlyPages.find(([name]) => name === "ideas")![1];
-    const html = renderToStaticMarkup(await renderIdeas());
-    expect(html).toContain("Not available yet");
-    expect(html).not.toContain("sample_builder");
-  });
   test("the pay page reads real records, so even in development it lists no sample reviewer", async () => {
     testEnv.NODE_ENV = "development";
     const html = renderToStaticMarkup(await sampleOnlyPages[0][1]());

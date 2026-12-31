@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import "./journal-cards.css";
 
 const Arrow = ({ flip = false }: Readonly<{ flip?: boolean }>) => (
   <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-    <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
+    <path d="M1 5h1v2H1zM2 4h1v4H2zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM6 4h5v4H6z" />
   </svg>
 );
 
@@ -68,7 +69,8 @@ export function JournalRail({ head, children }: Readonly<{ head: ReactNode; chil
 
   const move = useCallback((direction: 1 | -1) => {
     const node = strip.current;
-    const card = node?.querySelector("li");
+    // The last one: on a phone the "Log a session" slot in front is narrower than a card.
+    const card = node?.querySelector("li:last-child");
     if (!node || !card) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     node.scrollBy({ left: (card.getBoundingClientRect().width + 16) * direction, behavior: calm ? "auto" : "smooth" });
@@ -79,6 +81,7 @@ export function JournalRail({ head, children }: Readonly<{ head: ReactNode; chil
     <>
       <div className="pf-jc-head">
         {head}
+        <span className="pf-jc-hatch" aria-hidden="true" />
         <div className="pf-jc-arrows">
           <button type="button" className="pf-jc-arrow" aria-label="Newer entries" aria-controls={stripId} aria-keyshortcuts="ArrowLeft" disabled={edge.start} onClick={() => move(-1)}>
             <Arrow />

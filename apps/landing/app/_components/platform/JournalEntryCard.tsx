@@ -1,13 +1,11 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { JournalTape } from "@/components/effects/tape/JournalTape";
-import { Panel } from "@/components/ui/Panel";
 import { relativeTime } from "@/lib/platform/explore-feed";
-import { mediaUrl } from "@/lib/platform/media-url";
-import type { PreviewEntry } from "@/lib/platform/journal-writer";
+import { photoSrc } from "@/lib/platform/media-url";
+import { photosOutsideText, type PreviewEntry } from "@/lib/platform/journal-writer";
 import { JournalMarkdown } from "./JournalMarkdown";
 import "./project-journal.css";
 import "./project-stasis.css";
+import "./journal-entry.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -20,55 +18,42 @@ export function HandleMark({ handle }: Readonly<{ handle: string | null }>) {
   );
 }
 
-// One journal entry as a visitor reads it, drawn from the one preview model (previewEntry in journal-writer.ts). The public
-// timeline and the writer's Preview both render this, so what you preview is what visitors get. children is the owner's actions.
-export function JournalEntryCard({
-  entry,
-  handle,
-  titleId,
-  justSaved = false,
-  arrivalEntryId,
-  edited = false,
-  children,
-}: Readonly<{ entry: PreviewEntry; handle: string | null; titleId: string; justSaved?: boolean; arrivalEntryId?: string; edited?: boolean; children?: ReactNode }>) {
+// Who wrote the entry, the hours it logs and when, on one wrapping line.
+export function EntryFacts({ entry, handle, edited = false }: Readonly<{ entry: PreviewEntry; handle: string | null; edited?: boolean }>) {
   const when = new Date(entry.dateIso);
   return (
-    <article className="pf-spp-entry" aria-labelledby={titleId}>
-      <Panel
-        title={<span id={titleId}>{entry.title}</span>}
-        as="h3"
-        action={children}
-        className="pf-spp-entry-panel"
-        bodyClassName="pf-spp-entry-panel-body"
-      >
-        <header className="pf-spp-entry-head">
-          <p className="pf-spp-entry-who">
-            <HandleMark handle={handle} />
-            {handle ? <Link href={`/dashboard/builders/${handle}`}>{handle}</Link> : <span>a builder</span>}
-            <span className="pf-spp-muted">added to the journal</span>
-            <span className="pf-spp-hours">{entry.hoursText}</span>
-          </p>
-          <p className="pf-spp-entry-when">
-            <time dateTime={entry.dateIso} title={dateFormat.format(when)}>
-              {dateFormat.format(when)}
-            </time>
-            <span className="pf-spp-muted">{relativeTime(when)}</span>
-            {edited ? <span className="pf-spp-muted">(edited)</span> : null}
-          </p>
-        </header>
-        {entry.empty ? <p className="pf-muted">Nothing written yet.</p> : <JournalMarkdown source={entry.body} className="pf-md pf-spp-entry-body" />}
-        {entry.photos.length > 0 ? (
-          <ul className="pf-spp-photos" data-testid="entry-photos">
-            {entry.photos.map((photo) => (
-              <li key={photo.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={mediaUrl(photo.id)} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Panel>
-      {arrivalEntryId !== undefined || justSaved ? <JournalTape justSaved={justSaved} arrivalEntryId={arrivalEntryId} /> : null}
-    </article>
+    <span className="pf-spp-entry-head">
+      <span className="pf-spp-entry-who">
+        <HandleMark handle={handle} />
+        {handle ? <Link href={`/dashboard/builders/${handle}`}>{handle}</Link> : <span>a builder</span>}{" "}
+        <span>added to the journal</span>
+      </span>{" "}
+      <span className="pf-spp-hours">{entry.hoursText}</span>{" "}
+      <span className="pf-spp-entry-when">
+        <time dateTime={entry.dateIso}>{dateFormat.format(when)}</time>{" "}
+        <span>{relativeTime(when)}</span>
+        {edited ? <span> (edited)</span> : null}
+      </span>
+    </span>
+  );
+}
+
+export function EntryText({ entry }: Readonly<{ entry: PreviewEntry }>) {
+  return entry.empty ? <p className="pf-muted">Nothing written yet.</p> : <JournalMarkdown source={entry.body} className="pf-md pf-spp-entry-body" />;
+}
+
+// Photos the text does not place itself (entries saved before photos went into the text) follow it.
+export function EntryPhotos({ entry }: Readonly<{ entry: PreviewEntry }>) {
+  const rest = photosOutsideText(entry.body, entry.photos);
+  if (rest.length === 0) return null;
+  return (
+    <ul className="pf-spp-photos" data-testid="entry-photos">
+      {rest.map((photo) => (
+        <li key={photo.id}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photoSrc(photo)} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        </li>
+      ))}
+    </ul>
   );
 }

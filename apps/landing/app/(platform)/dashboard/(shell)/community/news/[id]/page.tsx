@@ -25,15 +25,18 @@ export default async function NewsItemPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <CommunityHead title={item.title} back={<BackLink href={`${COMMUNITY_HOME}/news`}>Back to News</BackLink>} />
+      <CommunityHead title={item.title} path={`${COMMUNITY_HOME}/news/${item.id}`} back={<BackLink href={`${COMMUNITY_HOME}/news`}>Back to News</BackLink>} />
 
-      <article className="cm-era-note">
+      <article className="cm-era-note pf-paper pf-z-sheet">
         <p className="cm-when">
-          <time dateTime={item.publishedAt.toISOString()}>{utcDay(item.publishedAt)}</time> &middot; {item.authorHandle ? `By ${item.authorHandle}` : "Team note"}
+          <time dateTime={item.publishedAt.toISOString()}>{utcDay(item.publishedAt)}</time>{" "}
+          <span>{item.authorHandle ? `By ${item.authorHandle}` : "Team note"}</span>
         </p>
-        {paragraphs.map((text, index) => (
-          <p key={index}>{text}</p>
-        ))}
+        <div className="cm-era-note-text">
+          {paragraphs.map((text, index) => (
+            <p key={index}>{text}</p>
+          ))}
+        </div>
       </article>
     </>
   );

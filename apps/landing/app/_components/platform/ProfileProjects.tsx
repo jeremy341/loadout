@@ -4,6 +4,7 @@ import { EXPLORE_PAGE_SIZE } from "@/lib/platform/explore";
 import { projectCardModel } from "@/lib/platform/project-card";
 import { projectHours } from "@/lib/platform/progress";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SectionLine } from "./SectionLine";
 import { PinGlyph } from "./PinGlyph";
 import { ProjectCover } from "./ProjectCover";
 import "./profile.css";
@@ -17,9 +18,7 @@ export function ProfileProjects({ rows, own, limit, allHref }: Readonly<{ rows: 
   const shown = rows.slice(0, Math.min(limit ?? EXPLORE_PAGE_SIZE, EXPLORE_PAGE_SIZE));
   return (
     <section className="pf-pr-section" aria-labelledby="projects-heading">
-      <h2 id="projects-heading" className="pf-z-heading">
-        Projects <span className="pf-pr-count">{rows.length}</span>
-      </h2>
+      <SectionLine id="projects-heading" title="Projects" count={<>{rows.length}<span className="pf-sr"> in all</span></>} />
       {rows.length === 0 ? (
         <EmptyState title="No projects yet" action={own ? <Link href="/dashboard/projects/new">Start a project</Link> : undefined}>
           {own ? "Projects you start show up here." : "This builder has not started a project."}

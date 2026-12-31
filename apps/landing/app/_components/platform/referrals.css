@@ -1,38 +1,42 @@
-/* Referrals: a header and one callout, the rule as five numbered steps across the page, then the invite link beside the list of
-   referred builders. Tokens only. The step list is the shared ex-flow (orders-live.css). */
-.pf .pf-ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-items: start; }
-.pf .pf-ref > .pf-head, .pf .pf-ref > .ui-callout { margin: 0; }
-.pf .pf-ref-section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-3); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
-.pf .pf-ref-section > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2) var(--pf-space-3); margin: 0; }
-.pf .pf-ref-section > p { max-width: 65ch; margin: 0; }
-.pf .pf-ref-invite { display: flex; flex-wrap: wrap; align-items: end; gap: var(--pf-space-3); }
-.pf .pf-ref-invite .ui-field { flex: 1 1 220px; margin: 0; }
-.pf .pf-ref .pf-empty { max-width: none; margin: 0; border: 0; background: var(--pf-paper-sunk); }
-.pf .pf-ref-section .pf-table-wrap { border: 0; background: transparent; box-shadow: none; }
-.pf .pf-ref-section .pf-table :is(td, tbody th) { border: 0; text-align: start; }
-.pf .pf-ref-section .pf-table tbody th { font: 400 var(--pf-text-16) var(--pf-font-ui); letter-spacing: 0; text-transform: none; color: var(--pf-fg); }
+/* Referrals: the rule as five numbered steps in one plate, then the invite link beside the list of referred builders. Tokens only. The
+   step list is ExFlow (expeditions/Flow.tsx). */
+.pf .pf-ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); align-items: start; }
+.pf .pf-ref > .pf-head { margin: 0; }
+.pf .pf-ref > section { min-width: 0; }
+.pf .pf-ref-text { max-width: 65ch; margin: 0 0 var(--pf-space-4); }
+.pf .pf-ref-note { margin: var(--pf-space-3) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-ref-invite { display: flex; flex-wrap: wrap; align-items: end; gap: var(--pf-space-3); padding: var(--pf-space-5); }
+.pf .pf-ref-invite .ui-field { flex: 1 1 220px; min-width: 0; margin: 0; }
+.pf .pf-ref .pf-empty { max-width: none; margin: 0; }
+.pf .pf-ref .pf-table-wrap { margin: 0; box-shadow: none; }
+.pf .pf-ref .pf-table :is(td, tbody th) { text-align: start; }
+.pf .pf-ref .pf-table tbody th { color: var(--pf-fg); font: 400 var(--pf-text-16) var(--pf-font-ui); letter-spacing: 0; text-transform: none; }
 
-/* The five steps: numbered rows, then five tiles across once the page is wide enough for all of them. */
-.pf .pf-ref .ex-flow { grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); margin: var(--pf-space-1) 0; }
-.pf .pf-ref .ex-flow-step { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; justify-items: start; gap: var(--pf-space-1) var(--pf-space-3); padding: var(--pf-space-3); background: var(--pf-paper-sunk); }
+/* The five steps: rows with a rule between them, then five columns once the page is wide enough for all of them. */
+.pf .pf-ref .ex-flow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; padding: 0; list-style: none; }
+.pf .pf-ref .ex-flow-step { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; justify-items: start; gap: var(--pf-space-1) var(--pf-space-3); padding: var(--pf-space-4); }
+.pf .pf-ref .ex-flow-step + .ex-flow-step { border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .pf-ref .ex-flow-step::after { content: none; }
-.pf .pf-ref .ex-flow-step .ex-node { grid-row: auto; border-color: var(--pf-fg); background: var(--pf-fg); color: var(--pf-paper); }
+.pf .pf-ref .ex-flow-step .ex-node { display: grid; grid-row: auto; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-fg); color: var(--pf-fg); font: 600 var(--pf-text-14)/1 var(--pf-font-mono); }
+/* The last step is the one that makes the referral count, so its number is filled. */
+.pf .pf-ref .ex-flow-step:last-child .ex-node { background: var(--pf-fg); color: var(--pf-paper); }
 .pf .pf-ref .ex-flow-label { align-self: center; color: var(--pf-fg); font: 600 var(--pf-text-16)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
-.pf .pf-ref .ex-flow-step .ex-flow-note { grid-column: 2; max-width: 65ch; color: var(--pf-mut); font-family: var(--pf-font-ui); line-height: 1.55; opacity: 1; }
-@media (min-width: 1359px) {
-  .pf .pf-ref .ex-flow { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--pf-space-3); }
-  .pf .pf-ref .ex-flow-step { row-gap: var(--pf-space-3); }
-  .pf .pf-ref .ex-flow-step .ex-flow-note { grid-column: 1 / -1; }
+.pf .pf-ref li.ex-flow-step .ex-flow-note { grid-column: 2; max-width: 65ch; margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14)/1.55 var(--pf-font-ui); opacity: 1; }
+@media (min-width: 1100px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow-step { grid-template-columns: minmax(0, 1fr); row-gap: var(--pf-space-2); }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow-step + .ex-flow-step { border-top: 0; border-left: var(--pf-bw-1) solid var(--pf-rule); }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref li.ex-flow-step .ex-flow-note { grid-column: 1; }
 }
 
 @media (min-width: 1024px) {
   .pf .pf-ref { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pf .pf-ref > .pf-head, .pf .pf-ref > .ui-callout, .pf .pf-ref > .pf-ref-rule { grid-column: 1 / -1; }
-  .pf .pf-ref > .pf-ref-section:not(.pf-ref-rule) { align-self: stretch; }
+  .pf .pf-ref > .pf-head, .pf .pf-ref > .pf-ref-rule { grid-column: 1 / -1; }
+  /* The empty slot ends level with the invite plate beside it. */
+  .pf .pf-ref > section:has(> .pf-empty) { display: grid; grid-template-rows: auto minmax(0, 1fr); align-self: stretch; }
 }
-
-/* Enlarged text on a phone: the note takes the whole tile, so its longest word stays inside it. */
 @media (max-width: 560px) {
-  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow-step { padding-inline: var(--pf-space-2); }
-  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref .ex-flow-step .ex-flow-note { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+  .pf .pf-ref-invite { padding: var(--pf-space-4); }
+  /* Enlarged text: the note takes the whole row, so its longest word stays inside it. */
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-ref li.ex-flow-step .ex-flow-note { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
 }

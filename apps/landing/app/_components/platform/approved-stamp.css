@@ -1,0 +1,35 @@
+/* The approval stamp (ApprovedStamp.tsx): two rings in the success colour, set crooked. A fixed size, so larger reading sizes and
+   the narrow phone rows drop it and leave the written status. */
+.pf .pf-stamp-anchor { position: relative; display: block; height: 0; z-index: 2; pointer-events: none; }
+.pf .pf-stamp {
+  position: absolute;
+  right: -10px;
+  bottom: -48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 112px;
+  height: 112px;
+  border: 3px solid var(--pf-ok);
+  border-radius: var(--pf-radius-full);
+  background: color-mix(in srgb, var(--pf-paper) 82%, transparent);
+  outline: 2px solid var(--pf-ok);
+  outline-offset: -8px;
+  color: var(--pf-ok);
+  rotate: -12deg;
+  text-transform: uppercase;
+}
+.pf .pf-stamp-word { font: 700 18px/1.2 var(--font-pixel-base), monospace; letter-spacing: 0.1em; }
+.pf .pf-stamp-note { font: 600 12px/1.4 var(--pf-font-ui); letter-spacing: 0.12em; }
+/* On the project page it sits higher: on a narrow screen the description follows the cover closely. */
+.pf .pf-wb-cover .pf-stamp { bottom: -18px; }
+/* A long title wraps before it reaches the stamp. */
+@media (min-width: 640px) { .pf .pf-sg-card[data-approved] .pf-sg-title { padding-right: 92px; } }
+/* In the phone's project rows the stamp would cover the row. */
+@media (max-width: 639px) { .pf .pf-sg-card .pf-stamp-anchor { display: none; } }
+html[data-hide-markings="true"] .pf .pf-stamp-anchor,
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-stamp-anchor { display: none; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-sg-card[data-approved] .pf-sg-title { padding-right: 0; }
+@media (forced-colors: active) { .pf .pf-stamp { border-color: CanvasText; outline-color: CanvasText; background: Canvas; color: CanvasText; } }

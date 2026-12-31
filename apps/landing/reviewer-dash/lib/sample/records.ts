@@ -4,6 +4,7 @@
 //
 // Database first. The sample answers only in development with an empty table (sampleFallbackAllowed), so a production table that is
 // empty stays empty. Writes need a signed-in person: their Person id is what the database keeps, never the sample handle.
+import { addOre } from "@/lib/platform/staff-pay";
 import { databaseConfigured, db } from "@/lib/platform/db";
 import * as content from "@/lib/platform/content-data";
 import * as records from "@/lib/platform/records-data";
@@ -67,7 +68,7 @@ export async function payoutTotalsBySlackId(): Promise<Map<string, PayoutTotals>
   if (rows === 0) return new Map();
   const totals = await records.reviewerPayoutTotalsFromDb();
   return new Map(
-    [...totals].map(([id, t]) => [id, { earnedPixels: t.paidOre + t.pendingOre, paid: t.paidOre, pending: t.pendingOre, cut: 0 }]),
+    [...totals].map(([id, t]) => [id, { earnedPixels: addOre(t.paidOre, t.pendingOre), paid: t.paidOre, pending: t.pendingOre, cut: 0 }]),
   );
 }
 

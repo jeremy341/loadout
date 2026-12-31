@@ -15,7 +15,7 @@ import { db } from "./db";
 import { Prisma } from "../generated/prisma/client";
 import { canQualify, canRecordReferral, qualifiedTitle, stepsFromFacts } from "./referral-rules";
 import type { ReferredBuilder } from "./referrals";
-import { notify } from "./notifications-data";
+import { tell } from "./notices";
 import { createRateLimiter } from "./rate-limit";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
@@ -70,10 +70,10 @@ export async function qualifyReferralFor(personId: string): Promise<boolean> {
   // The null check in the where clause is the race guard: only one call sets qualifiedAt.
   const moved = await db().referral.updateMany({ where: { id: referral.id, qualifiedAt: null }, data: { qualifiedAt: new Date() } });
   if (moved.count === 0) return false;
-  await notify(referral.referrerId, "referral-qualified", {
+  await tell(referral.referrerId, "referral-qualified", {
     title: qualifiedTitle(referral.referred.handle),
     href: "/dashboard/referrals",
-  });
+  }, `referral:${referral.id}`);
   return true;
 }
 

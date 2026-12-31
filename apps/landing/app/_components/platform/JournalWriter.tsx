@@ -1,66 +1,62 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { queueSavedJournalEntry } from "@/components/effects/tape/saved-journal-entry";
-import { ActionBar } from "@/components/ui/ActionBar";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
-import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { Field, Input } from "@/components/ui/Field";
 import { FormErrorSummary } from "@/components/ui/FormErrorSummary";
 import { InlineError } from "@/components/ui/InlineError";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Panel } from "@/components/ui/Panel";
-import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, lapseAdvice } from "@/lib/platform/journal";
+import { JOURNAL_BODY_MAX, JOURNAL_HOURS_MAX, JOURNAL_TITLE_MAX, journalTextLength, journalTextNeeded, lapseAdvice, writingLength } from "@/lib/platform/journal";
 import { addJournalEntry, updateJournalEntry, type JournalFormState } from "@/lib/platform/journal-actions";
 import {
   MAX_PHOTOS_PER_ENTRY,
+  bodyWithPhotos,
   draftKey,
+  insertBlock,
   joinHours,
   oreEstimateLine,
+  photoAltText,
+  photoMarkdown,
+  photosInText,
   photosNeeded,
-  previewEntry,
+  photosOutsideText,
   splitHours,
 } from "@/lib/platform/journal-writer";
 import type { WriterData } from "@/lib/platform/journal-writer-data";
-import { mediaUrl } from "@/lib/platform/media-url";
-import { journalTextLength, journalTextNeeded } from "@/lib/platform/journal";
+import { cdnFileId, photoSrc } from "@/lib/platform/media-url";
 import { journalLockedText } from "@/lib/platform/project-status";
-import { JournalEntryCard } from "./JournalEntryCard";
-import { PfModal } from "./PfModal";
+import { BackLink } from "./BackLink";
+import { DeleteJournalEntry } from "./DeleteJournalEntry";
 import "./journal-writer.css";
 import "./project-journal.css";
 
+const JournalEditor = dynamic(() => import("./JournalEditor"), {
+  ssr: false,
+  loading: () => <p className="pf-jw-loading">Loading the editor</p>,
+});
+
 const idle: JournalFormState = { status: "idle" };
-// The toolbar buttons: Markdown put around the selection, or around a placeholder word when nothing is selected.
-const TOOLS = [
-  { label: "Bold", before: "**", after: "**", fallback: "bold text", line: false },
-  { label: "Italic", before: "*", after: "*", fallback: "italic text", line: false },
-  { label: "Heading", before: "## ", after: "", fallback: "Heading", line: true },
-  { label: "Link", before: "[", after: "](https://)", fallback: "link text", line: false },
-  { label: "List", before: "- ", after: "", fallback: "List item", line: true },
-] as const;
-// Five minute steps. Hours are free-form as in Pixl (kept to two decimals), so an entry saved with another minute value keeps it
-// as an extra option instead of being rounded when it is edited.
-const MINUTE_STEPS = Array.from({ length: 12 }, (_, i) => i * 5);
-const minuteOptions = (current: string): number[] => {
-  const value = Number(current);
-  if (!Number.isInteger(value) || value < 0 || value > 59 || MINUTE_STEPS.includes(value)) return MINUTE_STEPS;
-  return [...MINUTE_STEPS, value].sort((a, b) => a - b);
-};
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 // Enter in a single-line field should not send the whole entry. Saving is the button at the bottom.
 function blockEnter(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
 }
-type PhotoDraft = { id: string; alt: string; width: number; height: number };
-type Draft = { title: string; body: string; hours: string; minutes: string; lapse: string };
+const digits = (value: string, length: number) => value.replace(/\D/g, "").slice(0, length);
+
+type PhotoDraft = { id: string; alt: string; width: number; height: number; src?: string };
+type Fields = { title: string; body: string; hours: string; minutes: string; lapse: string };
+// base: what the page held when the draft was written. A draft of an entry that has changed since is not brought back over it.
+type Draft = Fields & { base: string };
 
 function readDraft(key: string): Draft | null {
   try {
-    const raw = window.sessionStorage.getItem(key);
+    const raw = window.localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as Draft) : null;
   } catch {
     return null;
@@ -68,106 +64,114 @@ function readDraft(key: string): Draft | null {
 }
 function writeDraft(key: string, draft: Draft | null) {
   try {
-    if (draft) window.sessionStorage.setItem(key, JSON.stringify(draft));
-    else window.sessionStorage.removeItem(key);
+    if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
+    else window.localStorage.removeItem(key);
   } catch {
     // Storage can be blocked or full; the page works without it.
   }
 }
 
-// The full page journal writer, a focus page: the way back, the title, titled guideline and compose Panels, then Title, Time spent,
-// the writing box with its toolbar, photos, the Lapse link (Hardware only), and the one primary
-// Save with its inline state beside it. Preview is a button that swaps the writing box for
-// how a visitor will read the entry; it is not live. Unsent text is kept in sessionStorage only.
+// The full page journal writer, laid out and behaving like Stasis's (new and edit session pages): the guidelines, then one plate
+// with the title, the time as H : MM and the Markdown editor, then one full width Save. Photos go into the text where the builder
+// puts them: the toolbar button, a drop or a paste uploads and writes the image line at the cursor. What the text shows is what the
+// entry holds. Unsent text is kept in this browser as a draft. LOADOUT's own rules stay: title and time are optional.
 export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; uploadsOn: boolean }>) {
   const { project, entry } = data;
   const router = useRouter();
   const [state, action, pending] = useActionState(entry ? updateJournalEntry : addJournalEntry, idle);
   const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const initial = useMemo(() => {
+  const uploadCount = useRef(0);
+  const [initial] = useState<Fields>(() => {
     const parts = splitHours(entry?.hours ?? 0);
-    return { title: entry?.title ?? "", body: entry?.body ?? "", hours: entry ? String(parts.hours) : "", minutes: String(parts.minutes), lapse: entry?.lapseUrl ?? "" };
-  }, [entry]);
+    return {
+      title: entry?.title ?? "",
+      body: entry ? bodyWithPhotos(entry.body, data.photos.filter((photo) => photo.entryId)) : "",
+      hours: entry ? String(parts.hours) : "",
+      minutes: entry ? String(parts.minutes).padStart(2, "0") : "",
+      lapse: entry?.lapseUrl ?? "",
+    };
+  });
+  const base = useMemo(() => JSON.stringify(initial), [initial]);
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
   const [hoursPart, setHoursPart] = useState(initial.hours);
   const [minutesPart, setMinutesPart] = useState(initial.minutes);
   const [lapse, setLapse] = useState(initial.lapse);
-  const [photos, setPhotos] = useState<PhotoDraft[]>(data.photos.map((photo) => ({ id: photo.id, alt: photo.alt, width: photo.width, height: photo.height })));
-  const [preview, setPreview] = useState(false);
-  const [previewAt, setPreviewAt] = useState<Date>(() => entry?.createdAt ?? new Date(0));
+  const [photos, setPhotos] = useState<PhotoDraft[]>(() => data.photos.map(({ id, alt, width, height, src }) => ({ id, alt, width, height, src })));
   const [restored, setRestored] = useState(false);
   const [ready, setReady] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  // The photo waiting on the remove confirm, and whether its delete request is in flight.
-  const [removeId, setRemoveId] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
-  const removedRef = useRef(false);
-  const photosHeading = useRef<HTMLHeadingElement>(null);
   // The hours field is checked when it is left, then live once it has been checked.
   const [hoursTouched, setHoursTouched] = useState(false);
   const key = draftKey(project.id, entry?.id);
-  const ids = { title: useId(), body: useId(), hours: useId(), minutes: useId(), lapse: useId(), hoursHint: useId(), advice: useId(), photoHint: useId() };
-  const errIds = { title: useId(), body: useId(), hours: useId(), lapseUrl: useId() };
+  const ids = { title: useId(), body: useId(), hours: useId(), minutes: useId(), lapse: useId(), hoursHint: useId(), advice: useId(), bodyHint: useId(), guide: useId() };
+  const errIds = { body: useId(), hours: useId() };
   const hardware = project.track === "Hardware";
 
-  // Restore unsent text once, after the page has loaded in the browser. sessionStorage does not exist on the server, so this
-  // cannot be the initial state without a hydration mismatch.
+  // Restore unsent text once, after the page has loaded in the browser. localStorage does not exist on the server, so this cannot
+  // be the initial state without a hydration mismatch.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     const draft = readDraft(key);
-    if (draft) {
+    if (draft && draft.base === base) {
       setTitle(draft.title ?? "");
       setBody(draft.body ?? "");
       setHoursPart(draft.hours ?? "");
-      setMinutesPart(draft.minutes ?? "0");
+      setMinutesPart(draft.minutes ?? "");
       setLapse(draft.lapse ?? "");
       setRestored(true);
     }
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [key]);
+  }, [key, base]);
 
   const changed = title !== initial.title || body !== initial.body || hoursPart !== initial.hours || minutesPart !== initial.minutes || lapse !== initial.lapse;
   useEffect(() => {
     if (!ready || state.status === "saved") return;
-    writeDraft(key, changed ? { title, body, hours: hoursPart, minutes: minutesPart, lapse } : null);
-  }, [ready, changed, key, title, body, hoursPart, minutesPart, lapse, state.status]);
+    writeDraft(key, changed ? { title, body, hours: hoursPart, minutes: minutesPart, lapse, base } : null);
+    if (!changed) return;
+    const timer = window.setTimeout(() => setSavedAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })), 800);
+    return () => window.clearTimeout(timer);
+  }, [ready, changed, key, base, title, body, hoursPart, minutesPart, lapse, state.status]);
 
   useEffect(() => {
     if (state.status === "saved") {
       writeDraft(key, null);
+      // An upload that never made it into the text is not part of the entry, so its file goes now.
+      const attached = new Set(data.photos.filter((photo) => photo.entryId).map((photo) => photo.id));
+      for (const photo of photosOutsideText(body, photos)) {
+        if (!attached.has(photo.id)) void fetch(`/api/journal-media/${photo.id}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
+      }
       queueSavedJournalEntry(state.entryId);
       router.push(state.href ?? `/dashboard/projects/${project.id}`);
       router.refresh();
     }
     if (state.status === "error" && state.field) {
-      const name = state.field === "hours" ? "hoursPart" : state.field;
-      form.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+      const target = state.field === "body" ? document.getElementById(ids.body) : form.current?.querySelector<HTMLElement>(`[name="${state.field === "hours" ? "hoursPart" : state.field}"]`);
+      target?.focus();
     }
-  }, [state, key, router, project.id]);
+    // Only a new answer from the server runs this; the text and photos are read as they are at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   const hours = joinHours(hoursPart, minutesPart);
-  const hoursNumber = Number(hoursPart);
-  const hoursProblem =
-    hoursPart.trim() !== "" && (!Number.isFinite(hoursNumber) || hoursNumber < 0 || !Number.isInteger(hoursNumber))
-      ? "Enter whole hours, 0 or more."
-      : hours > JOURNAL_HOURS_MAX
-        ? `One entry covers up to ${JOURNAL_HOURS_MAX} hours.`
-        : null;
+  const hoursProblem = Number(minutesPart) > 59 ? "Minutes go from 0 to 59." : hours > JOURNAL_HOURS_MAX ? `One entry covers up to ${JOURNAL_HOURS_MAX} hours.` : null;
+  const inText = photosInText(body, photos);
+  const outside = photosOutsideText(body, photos);
   const textLen = journalTextLength(body);
   const textNeed = journalTextNeeded(hours);
   const photoNeed = photosNeeded(hours);
+  const written = writingLength(body);
   // The estimates only describe a value that can be saved, so a typo does not produce a made-up Ore figure.
   const ore = hoursProblem ? null : oreEstimateLine(hours, true);
-  const charsMet = textLen >= textNeed;
-  const photosMet = !uploadsOn || photos.length >= photoNeed;
   const advice = lapseAdvice(hours, project.track ?? "");
+  const full = photos.length + uploading >= MAX_PHOTOS_PER_ENTRY;
   const err = (field: string) => (state.status === "error" && state.field === field ? state.message : undefined);
-  const clientHoursError = hoursTouched && hoursProblem ? hoursProblem : undefined;
-  const hoursError = clientHoursError ?? err("hours");
+  const hoursError = (hoursTouched && hoursProblem ? hoursProblem : undefined) ?? err("hours");
+  const bodyError = err("body");
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!hoursProblem) return;
@@ -176,81 +180,78 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
     form.current?.querySelector<HTMLElement>('[name="hoursPart"]')?.focus();
   };
 
-  async function upload(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    setUploading(true);
-    setPhotoError(null);
-    let count = photos.length;
-    for (const file of Array.from(files)) {
-      if (count >= MAX_PHOTOS_PER_ENTRY) {
-        setPhotoError(`One entry holds up to ${MAX_PHOTOS_PER_ENTRY} photos.`);
-        break;
-      }
-      const send = new FormData();
-      send.set("file", file);
-      send.set("projectId", project.id);
-      send.set("kind", "photo");
-      if (entry) send.set("entryId", entry.id);
-      try {
-        const res = await fetch("/api/journal-media", { method: "POST", body: send });
-        const json = (await res.json().catch(() => ({}))) as { id?: string; width?: number; height?: number; error?: string };
-        if (!res.ok || !json.id) {
-          setPhotoError(json.error ?? "The upload failed. Try again.");
-          break;
+  const upload = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
+      setPhotoError(null);
+      const images = files.filter((file) => PHOTO_TYPES.includes(file.type));
+      if (images.length < files.length) setPhotoError("Use a JPEG, PNG or WebP image.");
+      const accepted = images.slice(0, Math.max(0, MAX_PHOTOS_PER_ENTRY - photos.length - uploading));
+      if (accepted.length < images.length) setPhotoError(`One entry holds up to ${MAX_PHOTOS_PER_ENTRY} photos.`);
+      if (accepted.length === 0) return;
+
+      // A line per file holds its place at the cursor while it uploads, so the builder can keep writing.
+      const jobs = accepted.map((file) => {
+        uploadCount.current += 1;
+        return { file, mark: `![Uploading ${photoAltText(file.name)}...](uploading:${uploadCount.current})` };
+      });
+      const box = document.getElementById(ids.body) as HTMLTextAreaElement | null;
+      const at = box && (box.selectionStart > 0 || document.activeElement === box) ? box.selectionStart : null;
+      setBody((now) => insertBlock(now, at, jobs.map((job) => job.mark).join("\n\n")));
+      setUploading((count) => count + jobs.length);
+
+      for (const job of jobs) {
+        const send = new FormData();
+        send.set("file", job.file);
+        send.set("projectId", project.id);
+        send.set("kind", "photo");
+        if (entry) send.set("entryId", entry.id);
+        let line = "";
+        try {
+          const res = await fetch("/api/journal-media", { method: "POST", body: send });
+          const json = (await res.json().catch(() => ({}))) as { id?: string; url?: string; width?: number; height?: number; error?: string };
+          if (!res.ok || !json.id || !json.url) setPhotoError(json.error ?? "The upload failed. Try again.");
+          else {
+            const alt = photoAltText(job.file.name);
+            const src = cdnFileId(json.url) ? json.url : undefined;
+            const photo = { id: json.id, alt, width: json.width ?? 1, height: json.height ?? 1, src };
+            line = photoMarkdown(alt, photoSrc(photo));
+            setPhotos((list) => [...list, photo]);
+          }
+        } catch {
+          setPhotoError("The upload failed. Check your connection and try again.");
         }
-        count += 1;
-        setPhotos((list) => [...list, { id: json.id as string, alt: "", width: json.width ?? 1, height: json.height ?? 1 }]);
-      } catch {
-        setPhotoError("The upload failed. Check your connection and try again.");
-        break;
+        setBody((now) => now.replace(job.mark, () => line));
+        setUploading((count) => count - 1);
       }
-    }
-    setUploading(false);
-    if (fileInput.current) fileInput.current.value = "";
-  }
+    },
+    [entry, ids.body, photos.length, project.id, uploading],
+  );
 
-  // Toolbar: put Markdown around the selection (or a placeholder word) and keep the cursor on it, like Stasis's editor toolbar.
-  function format(before: string, after: string, fallback: string, linePrefix = false) {
-    const box = document.getElementById(ids.body) as HTMLTextAreaElement | null;
-    if (!box) return;
-    const start = box.selectionStart;
-    const end = box.selectionEnd;
-    const chosen = body.slice(start, end) || fallback;
-    const lead = linePrefix && start > 0 && body[start - 1] !== "\n" ? "\n" : "";
-    const next = body.slice(0, start) + lead + before + chosen + after + body.slice(end);
-    if (next.length > JOURNAL_BODY_MAX) return;
-    setBody(next);
-    const from = start + lead.length + before.length;
-    requestAnimationFrame(() => {
-      box.focus();
-      box.setSelectionRange(from, from + chosen.length);
-    });
-  }
+  const pick = useCallback(() => fileInput.current?.click(), []);
 
-  async function removePhoto(id: string) {
+  const onPaste = (event: ClipboardEvent) => {
+    const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+    if (!uploadsOn || files.length === 0) return;
+    event.preventDefault();
+    void upload(files);
+  };
+  const onDrop = (event: DragEvent) => {
+    if (!uploadsOn || event.dataTransfer.files.length === 0) return;
+    event.preventDefault();
+    void upload(Array.from(event.dataTransfer.files));
+  };
+
+  async function removeUpload(id: string) {
     setPhotoError(null);
-    setRemoving(true);
     try {
       const res = await fetch(`/api/journal-media/${id}`, { method: "DELETE" });
-      if (!res.ok) setPhotoError("That photo could not be removed. Try again.");
-      else {
-        removedRef.current = true;
-        setPhotos((list) => list.filter((photo) => photo.id !== id));
-      }
+      if (res.ok) setPhotos((list) => list.filter((photo) => photo.id !== id));
+      else setPhotoError("That photo could not be removed. Try again.");
     } catch {
       setPhotoError("That photo could not be removed. Check your connection and try again.");
     }
-    setRemoving(false);
-    setRemoveId(null);
   }
-
-  const model = previewEntry({
-    title,
-    body,
-    hours,
-    date: previewAt,
-    photos: photos.map((photo) => ({ id: photo.id, alt: photo.alt.trim() || "Photo for this entry", width: photo.width, height: photo.height })),
-  });
 
   const status = pending
     ? "Saving"
@@ -258,9 +259,11 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
       ? "Not saved. Check the marked fields."
       : state.status === "saved"
         ? "Saved"
-        : changed
-          ? "Not saved yet. Your text is kept in this tab."
-          : "No changes yet";
+        : !changed
+          ? "No changes yet"
+          : savedAt
+            ? `Not saved yet. Draft saved ${savedAt}.`
+            : "Not saved yet.";
   const bannerError = state.status === "error" && !state.field ? state.message : null;
   // The list above the long form: the server's field error, linking to its control. Focus already moves to that field on a failed save.
   const fieldTargets: Record<string, string> = { title: ids.title, body: ids.body, hours: ids.hours, lapseUrl: ids.lapse };
@@ -268,217 +271,168 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
   const summaryErrors = summaryTarget && state.status === "error" ? [{ fieldId: summaryTarget, message: state.message }] : [];
 
   return (
-    <div className="pf-jw" data-focus-width="wide">
-      <Link className="pf-back" href={`/dashboard/projects/${project.id}`}>
-        <svg viewBox="0 0 12 12" width="16" height="16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-          <path d="M1 5h10v2H1zM3 3h2v2H3zM3 7h2v2H3z" />
-        </svg>
-        Back to {project.title}
-      </Link>
+    <div className="pf-jw" data-focus-width="writer">
+      <BackLink href={`/dashboard/projects/${project.id}`}>Back to {project.title}</BackLink>
       <PageHeader title={entry ? "Edit journal entry" : "New journal entry"} lead={`Project: ${project.title}`} />
 
       {!data.open ? (
-        <Panel title="Journal locked" className="pf-jw-state-panel">
-          <p className="pf-journal-locked" role="note">
-            {journalLockedText(data.project.rejected)}
-          </p>
-        </Panel>
+        <section className="pf-jw-plate pf-plate" aria-labelledby={`${ids.body}-locked`}>
+          <h2 id={`${ids.body}-locked`}>Journal locked</h2>
+          <p className="pf-journal-locked" role="note">{journalLockedText(project.rejected)}</p>
+        </section>
       ) : (
         <>
-          <Panel title="Journal entry guidelines" className="pf-jw-guide-panel" action={<Image className="pf-z-icon pf-z-ornament" src="/loadout/sprites/document.png" alt="" width={32} height={32} unoptimized />}>
-            <ul className="pf-jw-guide">
+          <section className="pf-jw-guide pf-jw-plate pf-plate" aria-labelledby={ids.guide}>
+            <h2 id={ids.guide}>Journal entry guidelines</h2>
+            <ul>
               <li>Include your thoughts, failures and dead ends, not just the final steps.</li>
               <li>A journal is optional. Write an entry whenever you want to show your progress.</li>
               <li>If an entry logs time, write 100 characters for every hour, and at least 100. Images do not count.</li>
               <li>{uploadsOn ? "Add one photo for every 4 hours, and at least one." : "Photos are not required yet, because uploads are off on this site."}</li>
             </ul>
-          </Panel>
+          </section>
 
-          <Panel title="Entry details" className="pf-jw-compose-panel">
-            <form ref={form} action={action} onSubmit={onSubmit} className="pf-jw-form" noValidate>
-              <FormErrorSummary errors={summaryErrors} focusOnShow={false} />
-              <input type="hidden" name="projectId" value={project.id} />
-              {entry ? <input type="hidden" name="entryId" value={entry.id} /> : null}
-              <input type="hidden" name="hours" value={hours > 0 ? String(hours) : ""} />
-              <input type="hidden" name="photos" value={JSON.stringify(photos.map((photo) => ({ id: photo.id, alt: photo.alt })))} />
+          <form ref={form} action={action} onSubmit={onSubmit} className="pf-jw-form" noValidate>
+            <FormErrorSummary errors={summaryErrors} focusOnShow={false} />
+            <input type="hidden" name="projectId" value={project.id} />
+            {entry ? <input type="hidden" name="entryId" value={entry.id} /> : null}
+            <input type="hidden" name="hours" value={hours > 0 ? String(hours) : ""} />
+            <input type="hidden" name="photos" value={JSON.stringify(inText)} />
+            <input type="hidden" name="body" value={body} />
 
-              <div className="pf-jw-section">
-                {restored ? (
-                  <p className="pf-hint" role="note">
-                    Your unsent text from this tab is back.
+            <div className="pf-jw-main pf-jw-plate pf-plate">
+              {restored ? (
+                <p className="pf-hint pf-jw-cap" role="note">Your unsent draft is back.</p>
+              ) : null}
+
+              <Field id={ids.title} label="Title (optional)" error={err("title")}>
+                <Input name="title" type="text" maxLength={JOURNAL_TITLE_MAX} placeholder="What did you work on?" value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={blockEnter} />
+              </Field>
+
+              <div className="pf-jw-time-field">
+                <span className="pf-jw-label" id={`${ids.hours}-label`}>Time Hackatime didn&rsquo;t track (optional)</span>
+                <p className="pf-hint pf-jw-cap" id={ids.hoursHint}>
+                  Hackatime time counts by itself, so don&rsquo;t enter it again. This is for work it can&rsquo;t see, such as art. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
+                </p>
+                <div className="pf-jw-time" role="group" aria-labelledby={`${ids.hours}-label`} data-invalid={hoursError ? true : undefined}>
+                  <input
+                    id={ids.hours}
+                    name="hoursPart"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="0"
+                    value={hoursPart}
+                    onChange={(event) => setHoursPart(digits(event.target.value, 3))}
+                    onFocus={(event) => event.target.select()}
+                    onBlur={() => setHoursTouched(true)}
+                    onKeyDown={blockEnter}
+                    aria-label="Hours"
+                    aria-describedby={[ids.hoursHint, advice && !hoursProblem ? ids.advice : null, hoursError ? errIds.hours : null].filter(Boolean).join(" ")}
+                    aria-invalid={hoursError ? true : undefined}
+                  />
+                  <span aria-hidden="true">H</span>
+                  <span aria-hidden="true">:</span>
+                  <input
+                    id={ids.minutes}
+                    name="minutesPart"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="00"
+                    value={minutesPart}
+                    onChange={(event) => setMinutesPart(digits(event.target.value, 2))}
+                    onFocus={(event) => event.target.select()}
+                    onBlur={() => setHoursTouched(true)}
+                    onKeyDown={blockEnter}
+                    aria-label="Minutes"
+                  />
+                  <span aria-hidden="true">MM</span>
+                </div>
+                {advice && !hoursProblem ? <p className="pf-jw-note pf-jw-note-hot" id={ids.advice} role="status">{advice}</p> : null}
+                {ore ? (
+                  <p className="pf-jw-note pf-jw-ore" data-testid="ore-line">
+                    <Image className="pf-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
+                    {ore} Only you see this.
+                  </p>
+                ) : null}
+                <InlineError id={errIds.hours}>{hoursError}</InlineError>
+              </div>
+
+              <div className="pf-jw-writing">
+                <label className="pf-jw-label" htmlFor={ids.body}>What did you work on?</label>
+                <p className="pf-hint pf-jw-cap" id={ids.bodyHint}>
+                  {uploadsOn
+                    ? `Write in Markdown. Drop, paste or add up to ${MAX_PHOTOS_PER_ENTRY} photos where you want them. JPEG, PNG or WebP, up to 10 MB. Location data is removed.`
+                    : "Write in Markdown. Photo uploads are off on this site for now."}
+                </p>
+                {data.keptPhotoIds.length > 0 ? (
+                  <p className="pf-hint pf-jw-cap" role="note">A reviewer has decided this entry, so its saved photos stay in the text.</p>
+                ) : null}
+                <div className="pf-jw-md" onPaste={onPaste} onDrop={onDrop} onDragOver={(event) => event.preventDefault()}>
+                  <JournalEditor
+                    id={ids.body}
+                    value={body}
+                    onChange={setBody}
+                    onPickPhoto={uploadsOn ? pick : null}
+                    describedBy={[ids.bodyHint, bodyError ? errIds.body : null].filter(Boolean).join(" ")}
+                    invalid={Boolean(bodyError)}
+                  />
+                </div>
+                {uploadsOn ? (
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept={PHOTO_TYPES.join(",")}
+                    multiple
+                    className="pf-sr"
+                    tabIndex={-1}
+                    aria-label="Photo files"
+                    disabled={full}
+                    onChange={(event) => {
+                      void upload(Array.from(event.target.files ?? []));
+                      event.target.value = "";
+                    }}
+                  />
+                ) : null}
+                <InlineError id={errIds.body}>{bodyError}</InlineError>
+                <InlineError>{photoError}</InlineError>
+                <p className="pf-jw-count" data-testid="chars-count" data-met={textLen >= textNeed}>
+                  {textNeed > 0 ? `${textLen} of ${textNeed} characters needed` : `${textLen} characters. No minimum, because this entry logs no time.`}
+                  <span className="pf-jw-count-max"> · {written} of {JOURNAL_BODY_MAX} allowed</span>
+                </p>
+                {uploadsOn ? (
+                  <p className="pf-jw-count" data-testid="photos-count" data-met={inText.length >= photoNeed} role="status">
+                    {uploading > 0 ? "Uploading. " : ""}
+                    {inText.length} of {photoNeed} photos needed
                   </p>
                 ) : null}
 
-                <Field id={ids.title} label="Title (optional)" error={err("title")}>
-                  <Input name="title" type="text" maxLength={JOURNAL_TITLE_MAX} placeholder="What did you work on?" value={title} onChange={(event) => setTitle(event.target.value)} onKeyDown={blockEnter} />
-                </Field>
-
-                <div className="pf-field pf-jw-time-field">
-                  <span className="pf-jw-label" id={`${ids.hours}-label`}>Time Hackatime didn&rsquo;t track (optional)</span>
-                  <p className="pf-hint pf-jw-cap" id={ids.hoursHint}>
-                    Hackatime time counts by itself, so don&rsquo;t enter it again. This is for work it can&rsquo;t see, such as art. Leave it at 0 for an entry that logs no time. Up to {JOURNAL_HOURS_MAX} hours in one entry. A reviewer approves them later.
-                  </p>
-                  <div className="pf-jw-time" role="group" aria-labelledby={`${ids.hours}-label`}>
-                    <span className="pf-jw-unit">
-                      <Input
-                        id={ids.hours}
-                        name="hoursPart"
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={JOURNAL_HOURS_MAX}
-                        step={1}
-                        placeholder="0"
-                        value={hoursPart}
-                        onChange={(event) => setHoursPart(event.target.value)}
-                        onBlur={() => setHoursTouched(true)}
-                        onKeyDown={blockEnter}
-                        aria-label="Hours"
-                        aria-describedby={[ids.hoursHint, advice && !hoursProblem ? ids.advice : null, hoursError ? errIds.hours : null].filter(Boolean).join(" ")}
-                        aria-invalid={hoursError ? true : undefined}
-                      />
-                      <label htmlFor={ids.hours}>hours</label>
-                    </span>
-                    <span className="pf-jw-unit">
-                      <Select id={ids.minutes} name="minutesPart" value={minutesPart} onChange={(event) => setMinutesPart(event.target.value)} aria-label="Minutes">
-                        {minuteOptions(minutesPart).map((minute) => (
-                          <option key={minute} value={minute}>
-                            {minute}
-                          </option>
-                        ))}
-                      </Select>
-                      <label htmlFor={ids.minutes}>minutes</label>
-                    </span>
-                  </div>
-                  {advice && !hoursProblem ? <p className="pf-jw-note pf-jw-note-hot" id={ids.advice} role="status">{advice}</p> : null}
-                  {ore ? (
-                    <p className="pf-jw-note pf-jw-ore" data-testid="ore-line">
-                      <Image className="pf-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
-                      {ore} Only you see this.
-                    </p>
-                  ) : null}
-                  <InlineError id={errIds.hours}>{hoursError}</InlineError>
-                </div>
-
-                <Field id={ids.body} label="What did you work on?" hint="Write in Markdown. Use the buttons or type it yourself." error={err("body")}>
-                  <div className="pf-jw-editor">
-                    <div className="pf-jw-toolbar" role="toolbar" aria-label="Formatting" aria-controls={ids.body}>
-                      {TOOLS.map((tool) => (
-                        <Button key={tool.label} variant="ghost" disabled={preview} onClick={() => format(tool.before, tool.after, tool.fallback, tool.line)}>
-                          {tool.label}
-                        </Button>
+                {outside.length > 0 ? (
+                  <div className="pf-jw-outside">
+                    <p className="pf-hint pf-jw-cap">These photos are not in your text, so they are not part of the entry.</p>
+                    <ul data-testid="photo-list">
+                      {outside.map((photo, index) => (
+                        <li key={photo.id}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photoSrc(photo)} alt={photo.alt || `Uploaded photo ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" referrerPolicy="no-referrer" />
+                          <Button onClick={() => setBody((now) => insertBlock(now, null, photoMarkdown(photo.alt, photoSrc(photo))))} aria-label={`Put photo ${index + 1} in the text`}>
+                            Put in text
+                          </Button>
+                          {data.photos.some((saved) => saved.id === photo.id && saved.entryId) ? null : (
+                            <Button variant="danger" onClick={() => void removeUpload(photo.id)} aria-label={`Delete photo ${index + 1}`}>
+                              Delete
+                            </Button>
+                          )}
+                        </li>
                       ))}
-                      {uploadsOn ? (
-                        <Button variant="ghost" disabled={uploading || photos.length >= MAX_PHOTOS_PER_ENTRY} onClick={() => fileInput.current?.click()}>
-                          Photo
-                        </Button>
-                      ) : null}
-                      <Button
-                        variant="ghost"
-                        className="pf-jw-toggle"
-                        aria-pressed={preview}
-                        onClick={() => {
-                          if (!preview && !entry) setPreviewAt(new Date());
-                          setPreview((on) => !on);
-                        }}
-                      >
-                        {preview ? "Write" : "Preview"}
-                      </Button>
-                    </div>
-                    {preview ? (
-                      <div className="pf-jw-preview" data-testid="journal-preview">
-                        <p className="pf-hint">This is how visitors read your entry.</p>
-                        <JournalEntryCard entry={model} handle={project.handle} titleId={`${ids.body}-preview-title`} />
-                      </div>
-                    ) : null}
-                    <Textarea
-                      hidden={preview}
-                      name="body"
-                      className="pf-journal-body pf-jw-body"
-                      maxLength={JOURNAL_BODY_MAX}
-                      placeholder="Describe what you did in this session..."
-                      value={body}
-                      onChange={(event) => setBody(event.target.value)}
-                      onPaste={(event) => {
-                        const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
-                        if (uploadsOn && files.length > 0) {
-                          event.preventDefault();
-                          const list = new DataTransfer();
-                          files.forEach((file) => list.items.add(file));
-                          void upload(list.files);
-                        }
-                      }}
-                      onDragOver={(event) => event.preventDefault()}
-                      onDrop={(event) => {
-                        if (uploadsOn && event.dataTransfer.files.length > 0) {
-                          event.preventDefault();
-                          void upload(event.dataTransfer.files);
-                        }
-                      }}
-                    />
+                    </ul>
                   </div>
-                </Field>
-                <p className="pf-jw-count" data-testid="chars-count" data-met={charsMet}>
-                  {textNeed > 0 ? `${textLen} of ${textNeed} characters needed` : `${textLen} characters. No minimum, because this entry logs no time.`}
-                  <span className="pf-jw-count-max"> · {body.length} of {JOURNAL_BODY_MAX} allowed</span>
-                </p>
+                ) : null}
               </div>
 
-              <section className="pf-jw-section pf-jw-photos" aria-labelledby={`${ids.photoHint}-h`}>
-                <h2 id={`${ids.photoHint}-h`} className="pf-jw-label" ref={photosHeading} tabIndex={-1}>Photos</h2>
-                {!uploadsOn ? (
-                  <p className="pf-hint" data-testid="photos-off">
-                    Photo uploads are off on this site for now, so photos are not required yet. When they are on, an entry needs one photo for every 4 hours it logs, and at least one.
-                  </p>
-                ) : (
-                  <>
-                    <p className="pf-hint pf-jw-cap" id={ids.photoHint}>
-                      JPEG, PNG or WebP, up to 10 MB each, up to {MAX_PHOTOS_PER_ENTRY} per entry. Drop or paste a picture into the writing box, or use the Photo button. Location data is removed. Describe each photo for people who can&apos;t see it.
-                    </p>
-                    {data.keptPhotoIds.length > 0 ? (
-                      <p className="pf-hint pf-jw-cap" role="note">A reviewer has decided this entry, so its saved photos stay. You can still add photos.</p>
-                    ) : null}
-                    {photos.length > 0 ? (
-                      <ul className="pf-jw-photolist" data-testid="photo-list">
-                        {photos.map((photo, index) => {
-                          const altId = `alt-${photo.id}`;
-                          return (
-                            <li key={photo.id}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={mediaUrl(photo.id)} alt={photo.alt || `Uploaded photo ${index + 1}`} width={photo.width} height={photo.height} loading="lazy" />
-                              <Field id={altId} label={`Describe photo ${index + 1}`} error={err(altId)}>
-                                <Input
-                                  name={altId}
-                                  type="text"
-                                  maxLength={200}
-                                  value={photo.alt}
-                                  onChange={(event) => setPhotos((list) => list.map((item) => (item.id === photo.id ? { ...item, alt: event.target.value } : item)))}
-                                />
-                              </Field>
-                              {data.keptPhotoIds.includes(photo.id) ? null : (
-                                <Button variant="danger" onClick={() => setRemoveId(photo.id)} aria-label={`Remove photo ${index + 1}`}>
-                                  Remove
-                                </Button>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : null}
-                    <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="pf-sr" tabIndex={-1} aria-label="Photo files" onChange={(event) => void upload(event.target.files)} />
-                    <Button disabled={uploading || photos.length >= MAX_PHOTOS_PER_ENTRY} onClick={() => fileInput.current?.click()}>
-                      {uploading ? "Uploading" : "Add photos"}
-                    </Button>
-                    <p className="pf-jw-count" data-testid="photos-count" data-met={photosMet}>
-                      {photos.length} of {photoNeed} photos needed
-                    </p>
-                    <InlineError>{photoError}</InlineError>
-                  </>
-                )}
-              </section>
-
               {hardware ? (
-                <div className="pf-jw-section">
+                <div className="pf-jw-lapse">
                   <Field id={ids.lapse} label="Lapse recording (optional per entry)" hint="Paste the recording for this entry. The project needs at least one recording, from a connected Hackatime project or a link here. Only reviewers see it." error={err("lapseUrl")}>
                     <Input
                       name="lapseUrl"
@@ -495,47 +449,24 @@ export function JournalWriter({ data, uploadsOn }: Readonly<{ data: WriterData; 
                   ) : null}
                 </div>
               ) : null}
-
-              {bannerError ? <Callout tone="error" live className="pf-jw-callout">{bannerError}</Callout> : null}
-              <ActionBar className="pf-jw-actions" label="Save">
-                <p className="pf-jw-saved" role="status" aria-live="polite" data-testid="save-status">
-                  {status}
-                </p>
-                <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving" disabled={uploading}>
-                  {entry ? "Save changes" : "Save journal entry"}
-                </Button>
-              </ActionBar>
-            </form>
-          </Panel>
-
-          <PfModal
-            open={removeId !== null}
-            onClose={() => {
-              setRemoveId(null);
-              // The Remove button is gone once the photo is, so focus goes to the Photos heading instead of the top of the page.
-              if (removedRef.current) {
-                removedRef.current = false;
-                photosHeading.current?.focus();
-              }
-            }}
-            title="Remove photo"
-            size="confirm"
-            variant="danger"
-            closeButton={false}
-            initialFocus="button[data-cancel]"
-            describedBy={`${ids.photoHint}-remove`}
-            busy={removing}
-          >
-            <div className="pf-confirm-form">
-              <div className="pf-confirm-body" id={`${ids.photoHint}-remove`}>
-                <p>{`Remove photo ${photos.findIndex((photo) => photo.id === removeId) + 1} from this entry? The file is deleted and this cannot be undone.`}</p>
-              </div>
-              <div className="pf-confirm-actions">
-                <Button data-cancel onClick={() => setRemoveId(null)} disabled={removing}>Cancel</Button>
-                <Button variant="danger" onClick={() => removeId && void removePhoto(removeId)} loading={removing} loadingLabel="Removing">Remove it</Button>
-              </div>
             </div>
-          </PfModal>
+
+            <div className="pf-jw-send" role="group" aria-label="Save">
+              {bannerError ? <Callout tone="error" live className="pf-jw-callout">{bannerError}</Callout> : null}
+              <Button type="submit" variant="primary" loading={pending} loadingLabel="Saving" disabled={uploading > 0}>
+                {entry ? "Save changes" : "Save journal entry"}
+              </Button>
+              <p className="pf-jw-saved" role="status" aria-live="polite" data-testid="save-status">
+                {status}
+              </p>
+            </div>
+          </form>
+
+          {entry && entry.status !== "approved" ? (
+            <div className="pf-jw-delete">
+              <DeleteJournalEntry id={entry.id} title={entry.title || "Untitled entry"} after={`/dashboard/projects/${project.id}`} label="Delete this entry..." />
+            </div>
+          ) : null}
         </>
       )}
     </div>

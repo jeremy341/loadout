@@ -57,6 +57,7 @@ Written from the code on this base. Each names its routes and code, and says wha
 | [`pixl-style-journals.md`](pixl-style-journals.md) | Scoped brief, 20 Dec 2026 | Journals are optional and work as Pixl's do: the writer, the project journal, the ship checklist and the verdict form's credit line |
 | [`reviewer-mcp.md`](reviewer-mcp.md) | Scoped brief, 21 Dec 2026 | The reviewer site's MCP access page (Pixl's `/mcp`), its owner rail entry and the Settings line |
 | [`platform-paper-refresh.md`](platform-paper-refresh.md) | Scoped brief, 21 Dec 2026 | The participant shell in the homepage look, the new home page at `/dashboard` and Projects |
+| [`platform-lamp-and-track-page.md`](platform-lamp-and-track-page.md) | Scoped brief, 30 Dec 2026 | The pointer lamp and darker edges on every platform frame, and the track page with its Field Requisition tickets | `components/shell/PlatformLamp.tsx`, `styles/platform/lamp.css`, `app/_components/platform/TrackView.tsx` |
 | [`reviewer-reship-clarity.md`](reviewer-reship-clarity.md) | Scoped brief, 21 Dec 2026 | A re-shipped ship shows one Update card, folds earlier journal entries and check results away, and the desk drops controls that did nothing |
 | [`reviewer-evidence.md`](reviewer-evidence.md) | Scoped brief, 21 Dec 2026 | Real ships' commits, diffs and README from GitHub, co-author lines, re-running the evidence and dismissable evidence flags |
 | [`reviewer-fields-deflation.md`](reviewer-fields-deflation.md) | Scoped brief, 21 Dec 2026 | Per-person hours on team ships and owner-defined review questions |
@@ -91,6 +92,7 @@ These belong to the reviewer desk and the staff stream. They were not edited in 
 | [`operations-airbridge.md`](operations-airbridge.md) | Untouched |
 | [`community-goals-management.md`](community-goals-management.md) | Untouched. Owner-managed goal records |
 | [`open-review-findings.md`](open-review-findings.md) | New, 25 Dec 2026. Fraud-score switch on the desk and the other open review fixes |
+| [`stasis-journals.md`](stasis-journals.md) | Scoped brief, 30 Dec 2026 | The journal writer and the entry page follow Stasis: inline photos placed where the builder wants them, and journal photos on the Hack Club CDN |
 
 ## Where the rest lives
 

@@ -107,7 +107,7 @@ function legacyHrefs(access: ReviewerAccess): string[] {
     [owner && access.isFulfiller, "/fulfillment"],
     // The moderator role added the Moderation hub (its three tabs) to a non-owner's bar.
     ...["/reports", "/violations", "/bans"].map((href): [boolean, string] => [!owner && access.isModerator, href]),
-    ...["/fulfillment/custom", "/fulfillment/grants", "/shop", "/events", "/show-n-tell", "/community-goals", "/ideas", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
+    ...["/fulfillment/custom", "/fulfillment/grants", "/shop", "/events", "/show-n-tell", "/community-goals", "/forms", "/reviewers", "/admins", "/reports", "/violations", "/bans", "/notify", "/budget"].map(
       (href): [boolean, string] => [owner, href],
     ),
   ];
@@ -278,10 +278,6 @@ describe("hubs and their tabs", () => {
     expect(shop?.active).toBe("/shop");
     expect(hubTabsFor("/fulfillment/lo-1101", nav)?.active).toBe("/fulfillment");
     expect(hubTabsFor("/bans", nav)?.hub.label).toBe("Moderation");
-    // Ideas are moderated, so they are a Moderation tab and not a Community one (owner decision, 21 Dec 2026).
-    expect(hubTabsFor("/ideas", nav)?.tabs.map((tab) => tab.label)).toEqual(["Reports", "Violations", "Bans", "Ideas"]);
-    expect(activeNavHref("/ideas", nav)).toBe("/reports");
-    expect(hubTabsFor("/events", nav)?.tabs.map((tab) => tab.label)).not.toContain("Ideas");
     expect(activeNavHref("/violations", nav)).toBe("/reports");
     expect(activeNavHref("/news", nav)).toBe("/events");
     expect(activeNavHref("/notify", nav)).toBe("/events");

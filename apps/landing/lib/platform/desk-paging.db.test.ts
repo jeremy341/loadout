@@ -8,7 +8,6 @@ const { db } = await import("./db");
 const { listDeskRows } = await import("./fulfilment-desk-data");
 const { parseDeskFilters } = await import("./fulfilment-desk");
 const moderation = await import("./moderation-data");
-const { pageStaffIdeas } = await import("./ideas-data");
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000);
 const ORDERS = 2010;
@@ -41,7 +40,6 @@ describe.skipIf(!HAS_DB)("long desk lists against the database", () => {
       ],
     });
     await db().customOrder.create({ data: { id: `${RUN}-custom`, personId: buyer, itemName: `Gadget ${RUN}`, createdAt: day(5000) } });
-    await db().idea.createMany({ data: Array.from({ length: 520 }, (_, n) => ({ authorId: buyer, title: `Idea ${n} ${RUN}`, body: "b", createdAt: day(n) })) });
   });
 
   afterAll(async () => {
@@ -91,12 +89,6 @@ describe.skipIf(!HAS_DB)("long desk lists against the database", () => {
     expect((await desk({ q: "%" })).total).toBe(0);
     // CO-XXXXXX, as the buyer's notices name a Custom Order.
     expect((await desk({ q: "co-custom", type: "custom" })).rows.map((row) => row.item)).toContain(`Gadget ${RUN}`);
-  });
-
-  test("ideas past 500 are counted and reachable", async () => {
-    const found = await pageStaffIdeas(RUN, "11");
-    expect(found).toMatchObject({ total: 520, pages: 11 });
-    expect(found.rows.at(-1)?.title).toBe(`Idea 0 ${RUN}`);
   });
 
   test("ban proposals page past 200 with the flagged projects merged in by date", async () => {

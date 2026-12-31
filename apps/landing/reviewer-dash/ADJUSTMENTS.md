@@ -210,7 +210,7 @@ For the adjustment pass (not changed):
   shows it to everyone. A grant order (conference and book grants) uses Pixl's grant flow ("grant link" is an HCB link).
 - Honesty: Operations, Budget and Fulfilment need the one "Sample data" line the layout shows; the budget figures (cash, wallets, reviewer earnings, rates) are invented and not LOADOUT's
   decided numbers. [Budget and rate figures removed from this note pending owner review.] Reviewers are paid in Ore (owner, Kernel, 22 Dec 2026, confirming the
-  22 Nov 2026 rates: 2 Ore for an approval or a confirmed ban, 1 Ore for a request for changes). The Budget counts the pay owed as a reserve, and the Pay
+  22 Nov 2026 rates: 2 Ore for an approval or a confirmed ban, 1 Ore for a request for changes; lowered by the owner on 30 Dec 2026 to 1 Ore for a first-pass approval or a confirmed ban, 2 for a final approval and 0.5 for a request for changes, with fulfilment at 1.5 per item order and 0.5 per grant). The Budget counts the pay owed as a reserve, and the Pay
   and perks page and the review stats state the rates (`REVIEWER_PAY_TEXT` in `lib/platform/review-rules.ts`).
 - Removed: the page only shows to someone with no role and the layout 404s those, so with a role it redirects to `/` and cannot be seen. It renders for nobody here.
 - Tickets: the thread, reply and resolve calls work on the sample in memory. Names in a thread are handles, with no avatar.
@@ -218,7 +218,7 @@ For the adjustment pass (not changed):
 - Not seen in a browser (see the report): no dev server was running when this was made.
 - `app/(reviewer)/reviewer/projects/page.tsx`: the export link is an `<a download>` (a file download; the `download` attribute keeps the Next link rule quiet, so no disable comment is needed). New route
   `app/api/projects/export/route.ts` answers with a CSV of the approved sample projects (owner, review host only); entry added to `lib/reviewer/route-matrix.ts`.
-- `reviewer-dash/app/actions-people.ts` also holds `warnPlayer`, `banPlayer`, `liftBan`, `banIdea`, `unbanIdea` (the forms in `Moderate.tsx`), writing to the moderation and content in-memory stores.
+- `reviewer-dash/app/actions-people.ts` also holds `warnPlayer`, `banPlayer`, `liftBan` (the forms in `Moderate.tsx`), writing to the moderation and content in-memory stores.
 
 ## R roles (role model and access levels)
 
@@ -584,3 +584,8 @@ These copied files had been edited here but were not in `ADJUSTED.txt`, so a re-
 - `OptionsEditor.tsx`: accessible names on its controls.
 - `bklitTheme.ts`, `components/charts/grid-lines.tsx`: chart colours come from the desk tokens.
 - `lib/endingScore.ts`: the scoring window comes from LOADOUT's environment variables.
+
+## Ideas removed (owner decision, 28 Dec 2026)
+
+- The Ideas board is gone, and with it the staff Ideas page, its Moderation tab, its actions and its sample posts. A migration drops the three tables and the
+  old idea notifications.

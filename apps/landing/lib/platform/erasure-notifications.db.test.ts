@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inviteCollaborator, respondToInvite } from "./collaborators-data";
 import { db } from "./db";
 import { followBuilder } from "./follows-data";
-import { applyToIdea, createIdea } from "./ideas-data";
 import { completeErasureRequest } from "./privacy-erasure";
 
 const RUN = Date.now().toString(36);
@@ -11,6 +10,7 @@ const RUN = Date.now().toString(36);
 const HANDLE = `gone_${RUN}`;
 const LOOKALIKE = `gonex${RUN}`;
 const PAST = new Date(Date.now() - 60 * 86_400_000);
+const SLACK = `UFRIEND${RUN.toUpperCase()}`.slice(0, 11);
 const ids: string[] = [];
 
 async function builder(handle: string): Promise<string> {
@@ -26,20 +26,18 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
     const leaving = await builder(HANDLE);
     const lookalike = await builder(LOOKALIKE);
     friend = await builder(`friend_${RUN}`);
+    await db().person.update({ where: { id: friend }, data: { slackId: SLACK } });
     const friendProject = (await db().project.create({ data: { ownerId: friend, title: "Friend project", track: "Tools" } })).id;
     const leavingProject = (await db().project.create({ data: { ownerId: leaving, title: "Leaving project", track: "Tools" } })).id;
-    const idea = await createIdea(friend, { title: "Friend idea", body: "A long enough body for an idea post, written for this test." });
-    if (!idea.ok) throw new Error(idea.message);
 
     for (const result of [
       await followBuilder(leaving, `friend_${RUN}`),
       await followBuilder(lookalike, `friend_${RUN}`),
-      await applyToIdea(leaving, idea.id, "I would like to help with this one."),
       await inviteCollaborator(leaving, leavingProject, `friend_${RUN}`),
       await inviteCollaborator(friend, friendProject, HANDLE),
       await respondToInvite(leaving, friendProject, "accept"),
     ]) expect(result).toEqual({ ok: true });
-    expect((await titles()).filter((title) => title.startsWith(HANDLE))).toHaveLength(4);
+    expect((await titles()).filter((title) => title.startsWith(HANDLE))).toHaveLength(3);
 
     const request = await db().erasureRequest.create({ data: { personId: leaving, status: "requested", requestedAt: PAST, scheduledFor: PAST } });
     expect(await completeErasureRequest({ requestId: request.id, now: new Date() })).toBe(true);
@@ -47,6 +45,7 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
 
   afterAll(async () => {
     await db().erasureRequest.deleteMany({ where: { personId: { in: ids } } });
+    await db().botOutbox.deleteMany({ where: { slackId: SLACK } });
     await db().person.deleteMany({ where: { id: { in: ids } } });
   });
 
@@ -59,12 +58,25 @@ describe.skipIf(!process.env.DATABASE_URL)("an erased handle in other people's n
         "A deleted builder followed you",
         "A deleted builder invited you to Leaving project",
         "A deleted builder joined Friend project",
-        'A deleted builder wants to help with "Friend idea"',
         `${LOOKALIKE} followed you`,
       ].sort(),
     );
     const hrefs = (await rows()).map((row) => row.href);
     expect(hrefs).not.toContain(`/dashboard/builders/${HANDLE}`);
     expect(hrefs).toContain(`/dashboard/builders/${LOOKALIKE}`);
+  });
+
+  test("follows and invites reach Slack, and the queued messages lose the handle too", async () => {
+    const messages = await db().botOutbox.findMany({ where: { slackId: SLACK }, select: { kind: true, text: true, href: true } });
+    expect(messages.map((row) => row.text).sort()).toEqual(
+      [
+        "A deleted builder followed you",
+        "A deleted builder invited you to Leaving project",
+        "A deleted builder joined Friend project",
+        `${LOOKALIKE} followed you`,
+      ].sort(),
+    );
+    expect(messages.map((row) => row.kind).sort()).toEqual(["notice:collab-accepted", "notice:collab-invite", "notice:follow", "notice:follow"]);
+    expect(messages.map((row) => row.href)).not.toContain(`/dashboard/builders/${HANDLE}`);
   });
 });

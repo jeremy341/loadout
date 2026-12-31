@@ -19,6 +19,7 @@ import { recordAudit, type AuditInput } from "./audit";
 import { db } from "./db";
 import { botExportFor } from "./bot/export-data";
 import { canCancelErasure, canRequestErasure, erasureScheduledFor, exportEnvelope, exportedFormSubmission } from "./privacy";
+import { shownAmount } from "./ledger";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
 
@@ -144,15 +145,12 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
     keys,
     collaborations,
     collaboratorInvitations,
-    ideas,
     referrals,
     referralsReceived,
     formSubmissions,
     pollVotes,
     eventRsvps,
     projectComments,
-    ideaVotes,
-    ideaApplications,
     guidelinesAcknowledged,
     requisitionUses,
     hackatimeProjects,
@@ -193,7 +191,7 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
       db().ledgerEntry.findMany({
         where: { personId },
         orderBy: { createdAt: "asc" },
-        select: { id: true, amountOre: true, status: true, kind: true, reason: true, projectId: true, createdAt: true, confirmedAt: true },
+        select: { id: true, amountOre: true, partTenths: true, status: true, kind: true, reason: true, projectId: true, createdAt: true, confirmedAt: true },
       }),
       db().shopOrder.findMany({
         where: { personId },
@@ -278,7 +276,6 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
         orderBy: { createdAt: "asc" },
         select: { status: true, createdAt: true, project: { select: { title: true } }, person: { select: { handle: true } } },
       }),
-      db().idea.findMany({ where: { authorId: personId }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, status: true, createdAt: true } }),
       db().referral.findMany({ where: { referrerId: personId }, select: { createdAt: true, qualifiedAt: true } }),
       db().referral.findMany({
         where: { referredId: personId },
@@ -303,16 +300,6 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
         where: { authorId: personId },
         orderBy: { createdAt: "asc" },
         select: { body: true, createdAt: true, project: { select: { id: true, title: true } } },
-      }),
-      db().ideaVote.findMany({
-        where: { personId },
-        orderBy: { votedAt: "asc" },
-        select: { value: true, votedAt: true, idea: { select: { title: true } } },
-      }),
-      db().ideaCollabApplication.findMany({
-        where: { personId },
-        orderBy: { createdAt: "asc" },
-        select: { message: true, status: true, createdAt: true, idea: { select: { title: true } } },
       }),
       db().guidelinesAck.findMany({ where: { personId }, orderBy: { ackedAt: "asc" }, select: { version: true, ackedAt: true } }),
       db().requisitionUse.findMany({ where: { personId }, orderBy: { usedAt: "asc" }, select: { orderId: true, track: true, usedAt: true, itemId: true, savedOre: true } }),
@@ -386,7 +373,7 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
     hackatime: hackatime ? { linked: true, ...hackatime } : { linked: false },
     hours: hours.map((h) => ({ project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds, source: h.source })),
     hoursAtSubmit: shipHours.map((h) => ({ projectId: h.projectId, project: h.hackatimeName, day: h.day.toISOString().slice(0, 10), seconds: h.seconds })),
-    ledger,
+    ledger: ledger.map(({ partTenths, ...row }) => ({ ...row, amountOre: shownAmount({ amountOre: row.amountOre, partTenths }) })),
     orders: orders.map(({ shipTo, deliveryCode, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo), deliveryLinkOrCode: deliveryCode ? DELIVERY_HELD : null })),
     customOrders: customOrders.map(({ shipTo, ...order }) => ({ ...order, shippingAddress: shippingAddressNote(shipTo) })),
     notifications,
@@ -407,7 +394,6 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
       status: invitation.status,
       createdAt: invitation.createdAt,
     })),
-    ideas,
     referrals,
     referralsReceived: referralsReceived.map((referral) => ({
       createdAt: referral.createdAt,
@@ -432,17 +418,6 @@ export async function buildExport(personId: string, now: Date = new Date(), { pe
       title: comment.project.title,
       body: comment.body,
       createdAt: comment.createdAt,
-    })),
-    ideaVotes: ideaVotes.map((vote) => ({
-      ideaTitle: vote.idea.title,
-      value: vote.value,
-      votedAt: vote.votedAt,
-    })),
-    ideaApplications: ideaApplications.map((application) => ({
-      ideaTitle: application.idea.title,
-      message: application.message,
-      status: application.status,
-      createdAt: application.createdAt,
     })),
     guidelinesAcknowledged,
     requisitionUses,

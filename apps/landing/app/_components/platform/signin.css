@@ -26,6 +26,12 @@
 .pf .pf-signin-card .pf-signin-tabs { margin: 0; }
 .pf .pf-signin-card .pf-signin-tabs .ui-tabs-list > li { flex: 1; }
 .pf .pf-signin-card .pf-signin-tabs .ui-tab { width: 100%; justify-content: center; font-family: var(--pf-font-display); font-size: var(--pf-text-18, 18px); }
+/* The open one is ink, as in the platform. This frame has no workbench, so the tabs keep the plain style of tabs.css until told here. */
+.pf .pf-signin-card .pf-signin-tabs .ui-tab[aria-current="page"] { border-color: transparent; background: var(--pf-fg); color: var(--pf-paper); }
+/* The sliding mark is placed from the strip, so the strip has to be positioned. */
+.pf .pf-signin-card .pf-signin-tabs .ui-tabs-list { position: relative; }
+.pf .pf-signin-card .pf-signin-tabs .ui-tab-slide { border: 0; background: var(--pf-fg); }
+@media (forced-colors: active) { .pf .pf-signin-card .pf-signin-tabs .ui-tab[aria-current="page"] { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
 .pf .pf-signin-card .pf-z-title { margin: var(--pf-space-2) 0 0; }
 .pf .pf-signin-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pf-space-2) var(--pf-space-5); margin: 0; font-size: var(--pf-text-14, 14px); }
 .pf .pf-signin-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pf-fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }

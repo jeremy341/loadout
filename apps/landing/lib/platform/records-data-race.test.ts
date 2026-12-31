@@ -22,8 +22,8 @@ let releaseAgeExceptionReads: () => void = () => {};
 let ageExceptionReadBarrier: Promise<void>;
 let personLockTail: Promise<void> = Promise.resolve();
 const payoutGroups = [
-  { reviewerId: "reviewer-a", status: "paid", _sum: { amountOre: 20 } },
-  { reviewerId: "reviewer-a", status: "pending", _sum: { amountOre: 5 } },
+  { reviewerId: "reviewer-a", status: "paid", _sum: { amountTenths: 200 } },
+  { reviewerId: "reviewer-a", status: "pending", _sum: { amountTenths: 50 } },
 ];
 const payoutGroupBy = mock(async () => payoutGroups);
 const payoutFindMany = mock(async () => [
@@ -154,7 +154,7 @@ describe("review payout settlement", () => {
     expect(payoutGroupBy).toHaveBeenCalledWith({
       by: ["reviewerId", "status"],
       where: { status: { in: ["paid", "pending"] } },
-      _sum: { amountOre: true },
+      _sum: { amountTenths: true },
     });
     expect(payoutFindMany).not.toHaveBeenCalled();
     expect(totals.get("reviewer-a")).toEqual({ paidOre: 20, pendingOre: 5, paidUsdCents: 870, pendingUsdCents: 218 });

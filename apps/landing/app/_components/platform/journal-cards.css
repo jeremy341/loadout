@@ -1,0 +1,53 @@
+/* The journal as cards in a row (JournalRail, JournalCard; .ulpi/design/platform-layout-home-project-shop.md). Newest first on the
+   left, after the "Log a session" slot. A card is a plate that opens its entry. Scrolling is native, with snap points. */
+.pf .pf-jc-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-4); min-height: var(--pf-control); }
+.pf .pf-jc-head .pf-z-heading { margin: 0; color: var(--pf-fg); font-size: var(--pf-text-22); }
+.pf .pf-journal-total { margin: 0; color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-mono); }
+/* The hatched rule of the Projects list, between the heading and the arrows. */
+.pf .pf-jc-hatch { flex: 1 1 24px; height: 14px; background: repeating-linear-gradient(135deg, var(--pf-rule) 0 1px, transparent 1px 6px); }
+html[data-hide-markings="true"] .pf .pf-jc-hatch { background: none; }
+@media (max-width: 639px) { .pf .pf-jc-hatch { display: none; } }
+.pf .pf-jc-arrows { display: flex; gap: var(--pf-space-2); margin-inline-start: auto; }
+/* A row that fits has nowhere to go. The space stays, so nothing jumps once the row is measured. */
+.pf .pf-jc-arrows:not(:has(button:enabled)) { visibility: hidden; }
+.pf .pf-jc-arrow { display: grid; place-items: center; width: var(--pf-control); height: var(--pf-control); padding: 0; border: var(--pf-bw-1) solid var(--pf-fg); border-radius: var(--pf-radius-0); background: var(--pf-paper); color: var(--pf-fg); cursor: pointer; }
+.pf .pf-jc-arrow svg { width: 16px; height: 16px; fill: currentColor; }
+.pf .pf-jc-arrow:hover:enabled { background: var(--pf-field); }
+.pf .pf-jc-arrow:disabled { border-style: dashed; border-color: var(--pf-field-bd); background: transparent; color: var(--pf-mut); cursor: not-allowed; }
+
+/* The padding holds the cards' shadows and focus rings inside the scrolling box; the margin puts the first card back on the page's edge.
+   The gap is 16px because the arrows move by one card plus that (JournalRail.tsx). */
+.pf .pf-jc-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(84%, calc(288px * var(--reading-scale, 1)));
+  gap: 16px;
+  margin: 0 calc(-1 * var(--pf-space-2));
+  padding: var(--pf-space-2) var(--pf-space-2) var(--pf-space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--pf-space-2);
+  scroll-snap-type: x proximity;
+  list-style: none;
+}
+.pf .pf-jc-strip > li { display: flex; min-width: 0; scroll-snap-align: start; }
+
+/* On a phone the slot in front is a narrow one, so the newest entry shows beside it. */
+@media (max-width: 639px) {
+  .pf .pf-jc-strip:has(> li > .pf-jc-add):has(> li + li) { grid-template-columns: min(40%, calc(120px * var(--reading-scale, 1))); }
+}
+
+.pf .pf-jc { display: flex; flex-direction: column; width: 100%; min-width: 0; color: var(--pf-fg); text-decoration: none; }
+.pf .pf-jc-photo { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: var(--pf-bw-1) solid var(--pf-rule); background: var(--pf-paper-sunk); }
+.pf .pf-jc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pf .pf-jc-none { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-jc-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--pf-space-3); padding: var(--pf-space-3) var(--pf-space-4) 0; color: var(--pf-mut); font: 400 var(--pf-text-14)/1.5 var(--pf-font-mono); }
+.pf .pf-jc-hours { color: var(--pf-fg); font-weight: 600; }
+.pf .pf-jc-title { display: -webkit-box; margin: var(--pf-space-1) var(--pf-space-4) 0; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; color: var(--pf-fg); font-size: var(--pf-text-18); line-height: 1.3; }
+.pf .pf-jc-text { display: -webkit-box; margin: var(--pf-space-2) var(--pf-space-4) var(--pf-space-4); overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .pf-jc:is(:hover, :focus-visible) .pf-jc-title { text-decoration: underline; text-underline-offset: 3px; }
+
+.pf .pf-jc-add { display: grid; place-items: center; width: 100%; min-height: 200px; padding: var(--pf-space-4); color: var(--pf-fg); font: 600 var(--pf-text-16)/1.4 var(--pf-font-display); text-align: center; text-decoration: none; }
+.pf .pf-jc-add:is(:hover, :focus-visible) { border-color: var(--pf-link); color: var(--pf-link); }
+
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-jc-title { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }

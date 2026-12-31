@@ -35,8 +35,6 @@ html .pf .pf-modal-form .pf-field > label { font-size: var(--pf-text-14); }
 /* Journal tab */
 html .pf .pf-journal-locked { position: relative; padding: 0 0 0 20px; border: 0; color: var(--pf-mut); }
 html .pf .pf-journal-locked::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 8px; background: repeating-linear-gradient(45deg, var(--pf-mut) 0 2px, transparent 2px 5px); }
-html .pf .pf-spp-entry { padding: 18px 20px; background: var(--pf-panel); }
-html .pf .pf-spp-line { background: var(--pf-rule); }
 
 
 
@@ -58,26 +56,11 @@ html .pf .pf-section > .pf-lead { color: var(--pf-mut); }
 html .pf .pf-section + .pf-section { margin-top: 48px; }
 
 /* ---- Sidebar fixes ---- */
-/* The edge tab no longer sits over the open drawer. */
+/* The edge tab no longer sits over the open sheet. */
 body:has(.pf-side[data-open="true"]) .a11y-shortcut { visibility: hidden; }
-/* The drawer overlays the page; the document behind it must not scroll with a drag on the scrim. */
+/* The sheet overlays the page; the document behind it must not scroll with a drag on the scrim. */
 body:has(.pf-side[data-open="true"]) { overflow: hidden; }
-/* Short windows: tighter rows so the theme switch stays on screen, and a thin scrollbar if it still overflows. */
-html .pf .pf-side { scrollbar-width: thin; scrollbar-color: var(--pf-rule) transparent; }
-@media (min-width: 900px) and (max-height: 760px) {
-  html .pf .pf-tabs a { min-height: 44px; }
-  html .pf .pf-tabs ul { gap: 2px; }
-  html .pf .pf-side-head { min-height: 44px; padding-bottom: 4px; }
-  html .pf .pf-side-foot { padding-top: 8px; }
-}
-@media (min-width: 900px) and (max-height: 560px) {
-  html .pf .pf-tabs a { min-height: 44px; }
-}
-
-
-
-
-
+html .pf .pf-side-scroll { scrollbar-width: thin; scrollbar-color: var(--pf-rule) transparent; }
 
 /* The rest of the pages that still had boxed sections (order, referrals, track, shop item, public project): the same plain section as the project page, a small grey title over a rule. The shop price box stays a box because it is the one thing to act on. */
 html .pf :is(.pf-flat .pf-box, .pf-spp-box) { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
@@ -87,9 +70,6 @@ html .pf :is(.pf-flat, .pf-spp) .pf-box-head { padding-bottom: 8px; border-botto
 
 
 
-/* ---- Public project page: less air between sections ---- */
-html .pf .pf-spp > .pf-back { margin: 0; }
-html .pf .pf-spp > .pf-explore-saved-status:empty { margin: -10px 0; }
 
 
 /* ---- Fixes from the 1440 review ---- */

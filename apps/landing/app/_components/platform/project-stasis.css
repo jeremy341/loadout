@@ -1,52 +1,10 @@
-/* Project and journal layouts use Stasis as a layout reference only. LOADOUT tokens, type roles, and square corners supply all visual
-   styling. Both themes follow the existing platform tokens. */
-
-.pf .pf-spp { display: flex; flex-direction: column; gap: 24px; max-width: 960px; margin-inline: auto; min-width: 0; }
-.pf .pf-spp > .pf-back { align-self: flex-start; margin: 0 0 -8px; }
-.pf .pf-spp > .pf-explore-notice,
-.pf .pf-spp > .pf-explore-saved-status { margin: 0; }
-.pf .pf-spp-muted { color: var(--pf-mut); }
+/* The parts a journal entry is drawn from wherever it is read: the letter mark, the entry, its Markdown and its photos. LOADOUT tokens,
+   type roles and square corners supply all visual styling. Both themes follow the existing platform tokens. */
 
 .pf .pf-spp-avatar { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 2px solid var(--tk, var(--pf-link)); background: var(--pf-bg); font: 400 var(--pf-text-12)/1 var(--pf-font-display); color: var(--pf-fg); }
-.pf .pf-spp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
-.pf .pf-spp-tag { display: inline-flex; align-items: center; gap: 8px; padding: 2px 10px; border: 1px solid var(--pf-fg); background: var(--pf-bg); font: 500 var(--pf-text-12) var(--pf-font-ui); }
-.pf .pf-spp-tag .pf-swatch { width: 12px; height: 12px; }
-.pf .pf-spp-desc { margin: 0; max-width: 70ch; font-size: var(--pf-text-16); line-height: 1.6; overflow-wrap: anywhere; }
-.pf .pf-spp-id { display: grid; gap: 8px; }
-.pf .pf-spp-by { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-spp-by a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; color: var(--pf-fg); }
-.pf .pf-spp-by a:hover { color: var(--pf-link); }
-.pf .pf-spp-dot { color: var(--pf-mut); }
 
-/* Links: text links with the host beside them. */
-.pf .pf-spp-links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.pf .pf-spp-links:empty { display: none; }
-.pf .pf-spp-link { display: inline-flex; align-items: baseline; gap: 10px; min-height: 44px; padding-block: 10px; max-width: 100%; color: var(--pf-link); font-size: var(--pf-text-16); }
-.pf .pf-spp-link > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
-.pf .pf-spp-link-plain { color: var(--pf-fg); }
-.pf .pf-spp-link-plain > span:first-child { text-decoration: none; }
-.pf .pf-spp-link:hover > span:first-child { color: var(--pf-fg); }
-.pf .pf-spp-link:focus-visible { outline: 2px solid var(--pf-focus); outline-offset: 2px; }
-.pf .pf-spp-link-host { min-width: 0; overflow-wrap: anywhere; font: 400 var(--pf-text-14) var(--pf-font-mono); text-transform: none; color: var(--pf-mut); }
-
-/* Timeline: the line sits 16 px from the left; each item is indented 48 px; the mark is a 32 px square. */
-.pf article.pf-spp-entry { min-width: 0; padding: 0; border: 0; background: transparent; }
-.pf .pf-spp-entry-panel { margin: 0; }
-.pf .pf-spp-entry-panel .ui-panel-title { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
-.pf .pf-spp-entry-panel-body { display: grid; gap: var(--pf-space-3); }
-.pf .pf-spp-entry-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.pf .pf-spp-entry-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; min-width: 0; font-size: var(--pf-text-14); }
-.pf .pf-spp-entry-who a { display: inline-flex; align-items: center; min-height: 24px; color: var(--pf-fg); font-weight: 600; }
-.pf .pf-spp-entry-who a:hover { color: var(--pf-link); }
-.pf .pf-spp-hours { padding: 2px 8px; border: 1px solid var(--pf-rule); background: var(--pf-panel); font: 400 var(--pf-text-14) var(--pf-font-mono); }
-.pf .pf-spp-entry-when { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font: 400 var(--pf-text-14) var(--pf-font-mono); }
-.pf .pf-spp-entry-actions { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); }
-.pf .pf-spp-entry-actions .pf-btn { min-height: 44px; padding: 0 14px; }
-@media (max-width: 559px) {
-  .pf .pf-spp-entry-panel-body { padding: var(--pf-space-3); }
-  .pf .pf-spp-entry-actions { width: 100%; }
-  .pf .pf-spp-entry-actions .pf-btn { flex: 1; }
-}
+/* One journal entry's parts. Its own page puts them on a sheet (journal-entry.css). */
+.pf article.pf-spp-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3); min-width: 0; padding: 0; border: 0; background: transparent; }
 
 /* Markdown inside an entry. Headings are small (they are shifted below the entry title), images stay inside the card. */
 .pf .pf-md { min-width: 0; max-width: 70ch; font-size: var(--pf-text-16); line-height: 1.7; overflow-wrap: anywhere; }
@@ -58,6 +16,8 @@
 .pf .pf-md h6 { margin: 12px 0 6px; font: 600 var(--pf-text-16)/1.3 var(--pf-font-ui); color: var(--pf-fg); }
 .pf .pf-md ul,
 .pf .pf-md ol { margin: 0 0 8px; padding-left: 22px; }
+.pf .pf-md ul { list-style: disc; }
+.pf .pf-md ol { list-style: decimal; }
 .pf .pf-md li { margin: 2px 0; }
 .pf .pf-md a { color: var(--pf-link); text-decoration: underline; text-underline-offset: 3px; }
 .pf .pf-md blockquote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 3px solid var(--pf-rule); color: var(--pf-mut); }
@@ -65,13 +25,12 @@
 .pf .pf-md pre { margin: 0 0 8px; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--pf-rule); background: var(--pf-panel); }
 .pf .pf-md pre code { padding: 0; border: 0; background: none; }
 .pf .pf-md hr { margin: 12px 0; border: 0; border-top: 1px solid var(--pf-rule); }
+.pf .pf-md-table { max-width: 100%; margin: 0 0 8px; overflow-x: auto; }
+.pf .pf-md table { border-collapse: collapse; font-size: var(--pf-text-14); }
+.pf .pf-md :is(th, td) { padding: 4px 10px; border: 1px solid var(--pf-rule); text-align: left; }
 .pf .pf-md img { display: block; max-width: 100%; max-height: 256px; margin: 8px 0; border: 1px solid var(--pf-rule); }
 
-/* Journal write form. */
-.pf .pf-journal-body[hidden] { display: none; }
-
-/* A cover image fills the cover box; photos on an entry sit in a wrapping row under the text, each inside its card. */
-.pf .pf-project-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+/* Photos on an entry sit in a wrapping row under the text, each inside its card. */
 .pf .pf-spp-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
 .pf .pf-spp-photos li { min-width: 0; max-width: 100%; }
 .pf .pf-spp-photos img { display: block; width: auto; max-width: 100%; height: auto; max-height: 320px; border: 1px solid var(--pf-rule); background: var(--pf-panel); }

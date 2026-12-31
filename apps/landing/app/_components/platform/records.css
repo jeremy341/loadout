@@ -1,0 +1,29 @@
+/* Lists and records on plates (brief .ulpi/design/orders-money-plates.md): Orders, Custom Orders, the Ledger, Notifications and
+   Expeditions. A list is one plate with ruled rows. A record is a wide column beside a narrow one. Tokens only. */
+.pf .pf-rec-list { margin: 0; padding: 0; list-style: none; }
+.pf .pf-rec-list > li { position: relative; min-width: 0; }
+.pf .pf-rec-list > li + li { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+
+/* A plate and its heading. */
+.pf .pf-rec-plate { min-width: 0; margin: 0; padding: var(--pf-space-5); overflow-wrap: anywhere; }
+.pf .pf-rec-plate > h2 { margin: 0 0 var(--pf-space-4); }
+.pf .pf-rec-plate > .ui-data-list { margin: calc(-1 * var(--pf-space-3)) 0; }
+.pf .pf-rec-plate > p { margin: var(--pf-space-3) 0 0; }
+.pf .pf-rec-plate > h2 + p { margin-top: 0; }
+
+/* A record: what it is about, and beside it the facts. */
+.pf :is(.pf-rec-page, .pf-rec-main, .pf-rec-side) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-5); min-width: 0; }
+@media (min-width: 1024px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-rec-page { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; }
+  /* The narrow column can come first in the page, so that it comes first on a phone. */
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-rec-page > .pf-rec-side { grid-column: 2; grid-row: 1; }
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-rec-page > .pf-rec-main { grid-column: 1; grid-row: 1; }
+}
+
+/* Nothing here yet: one slot as wide as the list would be. */
+.pf .pf-empty.pf-rec-empty { display: grid; justify-items: center; max-width: none; margin: 0; padding: var(--pf-space-7) var(--pf-space-5); text-align: center; }
+
+@media (max-width: 560px) {
+  .pf .pf-rec-plate { padding: var(--pf-space-4); }
+  .pf .pf-empty.pf-rec-empty { padding: var(--pf-space-6) var(--pf-space-4); }
+}

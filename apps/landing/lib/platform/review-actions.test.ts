@@ -523,13 +523,13 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
   const statusWritten = () => (callsOf("project.updateMany").map((entry) => (entry.args[0] as { data: { status?: string } }).data.status).find((s) => s !== undefined));
   const ownerViewer = () => makeViewer({ access: { isOwner: true, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });
 
-  it("a first-pass approval parks the ship at fraud-review, not in the second pass, and pays the reviewer 2 Ore pending", async () => {
+  it("a first-pass approval parks the ship at fraud-review, not in the second pass, and pays the reviewer 1 Ore pending", async () => {
     viewer = makeViewer();
     ship = makeShip();
     const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
     expect(result.status).toBe("saved");
     expect(statusWritten()).toBe("fraud-review");
-    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "first-pass-approve", amountOre: 2, status: "pending" }]);
+    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "first-pass-approve", amountOre: 1, amountTenths: 10, status: "pending" }]);
     expect(result.status === "saved" && result.message).toContain("Parked");
   });
 
@@ -539,7 +539,7 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
     expect(result.status).toBe("saved");
     expect(statusWritten()).toBe("second-pass");
-    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "first-pass-approve", amountOre: 2, status: "pending" }]);
+    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "first-pass-approve", amountOre: 1, amountTenths: 10, status: "pending" }]);
   });
 
   it("a second-pass approval needs no fraud triage and pays the final reviewer 2 Ore", async () => {
@@ -548,14 +548,14 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     const result = await A.reviewVerdict(IDLE, form({ verdict: "approve", note: "Approved after reviewing the repo and demo.", auditNote: fullAuditNote() }));
     expect(result.status).toBe("saved");
     expect(statusWritten()).toBe("approved");
-    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "approve", amountOre: 2, status: "pending" }]);
+    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "approve", amountOre: 2, amountTenths: 20, status: "pending" }]);
   });
 
-  it("needs changes pays 1 Ore at either stage", async () => {
+  it("needs changes pays 0.5 Ore at either stage", async () => {
     ship = makeShip();
     const result = await A.reviewVerdict(IDLE, form({ verdict: "needs_changes", note: "The README is missing the build steps.", reasonCode: "readme" }));
     expect(result.status).toBe("saved");
-    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "needs-changes", amountOre: 1, status: "pending" }]);
+    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "needs-changes", amountOre: 0, amountTenths: 5, status: "pending" }]);
   });
 
   it("a first-pass ban is only a proposal and pays nothing", async () => {
@@ -566,13 +566,13 @@ describe("verdict routing, parking and reviewer pay (plans step 2.1, 2.3, 2.7)",
     expect(payouts()).toEqual([]);
   });
 
-  it("an owner's confirmed ban pays 2 Ore; a final reviewer who is not an owner cannot confirm one", async () => {
+  it("an owner's confirmed ban pays 1 Ore; a final reviewer who is not an owner cannot confirm one", async () => {
     viewer = ownerViewer();
     ship = makeShip({ status: "second-pass", proposedBanBy: "rev", facts: { status: "second-pass", proposedBanBy: "rev", triage: null, claimedBy: "rev" } });
     const confirmed = await A.reviewVerdict(IDLE, form({ verdict: "ban", note: "Confirmed: the ship is a copy of another project." }));
     expect(confirmed.status).toBe("saved");
     expect(statusWritten()).toBe("banned");
-    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "ban", amountOre: 2, status: "pending" }]);
+    expect(payouts()).toEqual([{ reviewerId: "rev", projectId: "p1", kind: "ban", amountOre: 1, amountTenths: 10, status: "pending" }]);
 
     calls.length = 0;
     viewer = makeViewer({ access: { isOwner: false, isReviewer: true, canSecondPass: true, reviewQueues: "both" } });

@@ -57,6 +57,8 @@ export default defineConfig({
       LOADOUT_FRAUD_WEBHOOK_SECRET: "loadout-test-webhook-secret-123456",
       // Force uploads and the platform password gate off so local .env.local values cannot break the suite; empty counts as unset.
       LOADOUT_UPLOADS: "",
+      // A test run never reaches the real photo host, whatever .env.local holds.
+      LOADOUT_HACKCLUB_CDN_KEY: "",
       // The suite ships made-up addresses, so submit does not request them.
       LOADOUT_LINK_CHECK: "off",
       LOADOUT_PLATFORM_PASSWORD: "",

@@ -1,16 +1,16 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { Avatar } from "@/lib/platform/avatar";
-import { formatOre, type Balances } from "@/lib/platform/ledger";
-import { Callout } from "@/components/ui/Callout";
-import { PROFILE_HEADING_ID, OpenProfileEditButton } from "./ProfileEditDialog";
+import { formatOre } from "@/lib/platform/ledger";
+import type { LedgerBalances } from "@/lib/platform/ledger-data";
+import { PROFILE_HEADING_ID, OpenProfileEditButton } from "./ProfileEditButton";
 import { ProfileShare } from "./ProfileShare";
 import "./profile.css";
 
 type Top = { track: string; level: number } | null;
 
-// The top of a profile: the avatar (the builder's picture when one is stored, else a plate with the first letter), the handle as the
-// h1, the bio, the follower counts, the Ore balance and the buttons. Everyone sees the balance. The balance is confirmed Ore and never
+// The top of a profile, and its one torn sheet: the avatar (the builder's picture when one is stored, else a plate with the first
+// letter), then the handle as the h1, the bio, the follower counts and the buttons, then the Ore balance at the end of the sheet. Everyone sees the balance. The balance is confirmed Ore and never
 // negative; pending Ore sits under it for the owner only. The plate's foot takes the colour of the builder's top track.
 export function ProfileIdentity({
   handle,
@@ -26,7 +26,7 @@ export function ProfileIdentity({
   bio: string | null;
   top: Top;
   own: boolean;
-  balance: Balances | null;
+  balance: LedgerBalances | null;
   avatar: Avatar | null;
   // Numbers only, for everyone. Never a list of names here.
   counts?: { followers: number; following: number };
@@ -57,39 +57,35 @@ export function ProfileIdentity({
             <span>{counts.following.toLocaleString("en-US")} following</span>
           </p>
         ) : null}
-        {balance ? (
-          <div className="pf-sp-ore">
-            <Image className="pf-z-icon pf-sp-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
-            <p className="pf-sp-ore-line">
-              <span className="pf-sp-ore-figure pf-z-figure">{formatOre(Math.max(0, balance.confirmed)).replace(/ Ore$/, "")}</span>
-              <span className="pf-sp-ore-label pf-z-label">Ore</span>
-            </p>
-            {pending > 0 ? <p className="pf-sp-pending">{pending.toLocaleString("en-US")} Ore pending review</p> : null}
-          </div>
-        ) : null}
         <div className="pf-sp-actions">
-          {own ? <OpenProfileEditButton primary>Edit profile</OpenProfileEditButton> : null}
+          {own ? <OpenProfileEditButton>Edit profile</OpenProfileEditButton> : null}
           <ProfileShare />
           {relation}
         </div>
       </div>
+      {balance ? (
+        <div className="pf-sp-ore">
+          <Image className="pf-z-icon pf-sp-ore-icon" src="/loadout/sprites/ore.png" alt="" width={32} height={32} unoptimized />
+          <p className="pf-sp-ore-line">
+            <span className="pf-sp-ore-figure pf-z-figure">{formatOre(Math.max(0, balance.shown)).replace(/ Ore$/, "")}</span>
+            <span className="pf-sp-ore-label pf-z-label">Ore</span>
+          </p>
+          {pending > 0 ? <p className="pf-sp-pending">{pending.toLocaleString("en-US")} Ore pending review</p> : null}
+        </div>
+      ) : null}
     </header>
   );
 }
 
-// Own profile, no handle yet: the h1 says "Your profile" and one callout asks for a handle.
+// Own profile, no handle yet: the page top, then the empty place a handle fills, with the one button.
 export function ChooseHandle(): ReactNode {
   return (
     <>
       <h1 id={PROFILE_HEADING_ID} tabIndex={-1} className="pf-prof-h1 pf-prof-h1-solo pf-z-title">Your profile</h1>
-      <section className="pf-pr-next pf-paper" aria-labelledby="choose-handle-heading">
-        <Callout tone="info" title="Next up">
-          <h2 id="choose-handle-heading" className="pf-pr-next-title">Choose a handle</h2>
-          <p>Your handle is how other builders see you. Until you choose one, you have no public profile.</p>
-          <p>
-            <OpenProfileEditButton primary>Choose a handle</OpenProfileEditButton>
-          </p>
-        </Callout>
+      <section className="pf-pr-next pf-slot" aria-labelledby="choose-handle-heading">
+        <h2 id="choose-handle-heading" className="pf-pr-next-title">Choose a handle</h2>
+        <p>Your handle is how other builders see you. Until you choose one, you have no public profile.</p>
+        <OpenProfileEditButton>Choose a handle</OpenProfileEditButton>
       </section>
     </>
   );

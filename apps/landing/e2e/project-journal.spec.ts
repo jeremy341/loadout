@@ -50,8 +50,13 @@ async function expectEntryControls(page: Page, count: number) {
   const project = page.url();
   await page.getByTestId("journal-entry").getByRole("link").click();
   await expect(page.getByTestId("journal-entry-full")).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole("link", { name: /^Edit entry/ })).toHaveCount(count);
-  await expect(page.getByRole("button", { name: /^Delete entry/ })).toHaveCount(count);
+  const edit = page.getByRole("link", { name: /^Edit entry/ });
+  await expect(edit).toHaveCount(count);
+  // Delete sits at the bottom of the editor, as in Stasis.
+  if (count > 0) {
+    await edit.click();
+    await expect(page.getByRole("button", { name: /^Delete this entry/ })).toHaveCount(count, { timeout: 30000 });
+  }
   await page.goto(project);
 }
 
@@ -71,12 +76,12 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The title is optional, as in Pixl; too many hours are refused beside the field, and a long session reminds only a Hardware project.
-  await page.getByLabel("Title").fill("Wired the first board");
+  await page.getByRole("textbox", { name: /^Title/ }).fill("Wired the first board");
   await page.getByLabel("What did you work on?").fill("Soldered the **header**.\nChecked each pin with a meter. <b>not bold</b> [bad](javascript:alert(1))\n\nThen I traced the power rail from the regulator to every chip, found one cold joint near the second header, reflowed it and measured the rail again under load. The second board came up clean on the first try, so I wrote the steps down for the third build.");
   // Preview shows how the Markdown will read, then goes back to the box.
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByTestId("journal-preview").locator("strong")).toHaveText("header");
-  await page.getByRole("button", { name: "Write" }).click();
+  await page.getByRole("button", { name: "Write", exact: true }).click();
   await expect(page.getByLabel("What did you work on?")).toBeVisible();
   await page.getByLabel("Hours", { exact: true }).fill("101");
   await page.getByRole("button", { name: "Save journal entry" }).click();
@@ -86,7 +91,7 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   await expect(page.getByText("needs at least one Lapse recording", { exact: false })).toHaveCount(0);
 
   await page.getByLabel("Hours", { exact: true }).fill("2");
-  await page.getByLabel("Minutes", { exact: true }).selectOption("30");
+  await page.getByLabel("Minutes", { exact: true }).fill("30");
   await expect(page.getByText("A session over 7 hours")).toHaveCount(0);
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page).toHaveURL(/\/dashboard\/projects\/[^/]+$/, { timeout: 15000 });
@@ -112,10 +117,10 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   // Edit: the owner changes the title and the text, and the entry shows the new words.
   await full.getByRole("link", { name: /^Edit entry/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Edit journal entry" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByLabel("Title")).toHaveValue("Wired the first board");
+  await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveValue("Wired the first board");
   await expect(page.getByLabel("Hours", { exact: true })).toHaveValue("2");
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("30");
-  await page.getByLabel("Title").fill("Wired the second board");
+  await page.getByRole("textbox", { name: /^Title/ }).fill("Wired the second board");
   // An edit is held to the same text rule as a new entry: 2.5 logged hours need 250 characters.
   await page.getByLabel("What did you work on?").fill("Checked *every* pin.");
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -139,8 +144,9 @@ test("a builder adds a journal entry, sees the hours, is told off for too many h
   await page.goto(projectPage);
   await entry.getByRole("link").click();
 
-  // Delete: the confirm modal is accepted, and the page goes back to the project.
-  await full.getByRole("button", { name: /^Delete entry/ }).click();
+  // Delete: from the bottom of the editor. The confirm modal is accepted, and the page goes back to the project.
+  await full.getByRole("link", { name: /^Edit entry/ }).click();
+  await page.getByRole("button", { name: /^Delete this entry/ }).click();
   await page.getByRole("dialog", { name: "Delete entry" }).getByRole("button", { name: "Delete it" }).click();
   await expect(page.getByTestId("journal-entry")).toHaveCount(0, { timeout: 15000 });
   await expect(page.getByTestId("journal-total")).toHaveText("0 entries, 0 hours logged");

@@ -71,9 +71,6 @@ model Person {
   notificationPrefs     NotificationPref[]
   following             Follow[]                @relation("Follower")
   followers             Follow[]                @relation("Followee")
-  ideas                 Idea[]
-  ideaVotes             IdeaVote[]
-  ideaApplications      IdeaCollabApplication[]
   collaborations        ProjectCollaborator[]
   referralsMade         Referral[]              @relation("Referrer")
   referredBy            Referral?               @relation("Referred")
@@ -358,6 +355,8 @@ model LedgerEntry {
   personId    String
   person      Person    @relation(fields: [personId], references: [id], onDelete: Restrict)
   amountOre   Int
+  // What the row reads minus the whole Ore it books, in tenths. Only staff pay has one. Spending never counts it.
+  partTenths  Int       @default(0)
   status      String    @default("confirmed")
   kind        String
   reason      String
@@ -698,7 +697,9 @@ model ReviewPayout {
   reviewerId String
   projectId  String?
   kind       String
-  amountOre  Int
+  amountOre  Int       @default(0)
+  // The pay in tenths of an Ore; amountOre keeps the whole Ore of it for the previous release. The database fills a missing value.
+  amountTenths Int?
   // pending | paid | cancelled
   status     String    @default("pending")
   createdAt  DateTime  @default(now())
@@ -836,7 +837,7 @@ model ModAction {
   @@index([createdAt])
 }
 
-// A person blocking another: follows, collaborator invites and idea applications between them are refused.
+// A person blocking another: follows and collaborator invites between them are refused.
 model Block {
   blockerId String
   blocker   Person   @relation("BlockMaker", fields: [blockerId], references: [id], onDelete: Cascade)
@@ -982,50 +983,6 @@ model Follow {
 
   @@id([followerId, followeeId])
   @@index([followeeId])
-}
-
-model Idea {
-  id           String                  @id @default(cuid())
-  authorId     String
-  author       Person                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  title        String
-  body         String
-  // open | taken | closed
-  status       String                  @default("open")
-  createdAt    DateTime                @default(now())
-  // Set while staff have removed it: hidden from every builder page, with the staff-only remover.
-  removedAt    DateTime?
-  removedBy    String?
-  removeReason String?
-  votes        IdeaVote[]
-  applications IdeaCollabApplication[]
-}
-
-model IdeaVote {
-  ideaId   String
-  idea     Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  personId String
-  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
-  // 1 or -1
-  value    Int
-  votedAt  DateTime @default(now())
-
-  @@id([ideaId, personId])
-}
-
-model IdeaCollabApplication {
-  id        String   @id @default(cuid())
-  ideaId    String
-  idea      Idea     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  personId  String
-  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
-  message   String
-  // pending | accepted | declined
-  status    String   @default("pending")
-  createdAt DateTime @default(now())
-
-  @@unique([ideaId, personId])
-  @@index([personId, status])
 }
 
 model ProjectCollaborator {
@@ -1544,6 +1501,19 @@ model PaySetting {
   settings    Json     @db.JsonB
   updatedById String
   updatedAt   DateTime @updatedAt
+}
+
+// Staff pay as it lands, in tenths of an Ore (lib/platform/staff-pay.ts). The ledger only gets whole Ore.
+model StaffPay {
+  id           String   @id @default(cuid())
+  personId     String
+  // review | fulfilment
+  source       String
+  amountTenths Int
+  reason       String
+  createdAt    DateTime @default(now())
+
+  @@index([personId])
 }
 
 // Note shortcuts every reviewer gets, added by owners (lib/platform/team-macros-data.ts). The built-in ones stay in code.

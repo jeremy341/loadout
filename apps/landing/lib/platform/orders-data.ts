@@ -47,11 +47,12 @@ import { checkReason, recordAudit } from "./audit";
 import { approvedSpendCents, budgetOreOf, checkOrderedCost } from "./fulfilment-desk";
 import { db } from "./db";
 import { fulfilmentCancelled, fulfilmentPaid, orderUpdate } from "./notices";
+import { creditStaffPay, oreOf } from "./staff-pay";
 import { getEarnedShopProgress } from "./earned-shop-progress";
 import { checkDelivery, DELIVERY_NOTE_MAX, openDelivery, sealDelivery } from "./delivery-code";
 import { REVIEWER_GRANT } from "./food-grant";
 import { foodGrantStatus } from "./food-grant-data";
-import { balances, checkLedgerEntry, type LedgerKind } from "./ledger";
+import { balances, checkLedgerEntry, shownAmount, type LedgerKind } from "./ledger";
 import type { OrderStatus } from "./orders";
 import type { Track } from "./progress";
 import { requisitionsAvailable, requisitionsEarned } from "./requisitions";
@@ -68,7 +69,7 @@ import {
   checkStaffCancel,
   FLAG_CLEARED_STATUS,
   FLAG_STATUS,
-  fulfilmentPayoutOre,
+  fulfilmentPayoutTenths,
   canFulfilOwnOrder,
   canReceiveFulfilmentPayout,
   isFlaggedFromEvents,
@@ -277,10 +278,11 @@ async function placeInTx(
   const { approved, usedRequisitions, sale } = await getEarnedShopProgress(input.personId, tx);
   const available = requisitionsAvailable(requisitionsEarned(approved), usedRequisitions);
 
-  const groups = await tx.ledgerEntry.groupBy({ by: ["status"], where: { personId: input.personId }, _sum: { amountOre: true } });
+  const groups = await tx.ledgerEntry.groupBy({ by: ["status"], where: { personId: input.personId }, _sum: { amountOre: true, partTenths: true } });
   const confirmedOre = balances(groups.map((group) => ({ status: group.status, amountOre: group._sum.amountOre ?? 0 }))).confirmed;
 
-  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre, salePercent: sale, expectedTotalOre: input.expectedTotalOre });
+  const heldOre = balances(groups.map((group) => ({ status: group.status, amountOre: shownAmount(group._sum) }))).confirmed;
+  const priced = priceOrder({ items, approved, available, requisitionTrack: input.useRequisition ?? null, confirmedOre, heldOre, salePercent: sale, expectedTotalOre: input.expectedTotalOre });
   if (!priced.ok) throw new Refused(priced.refusal);
 
   for (const need of stockNeeds(priced.value.lines)) {
@@ -432,7 +434,7 @@ export async function packOrder(
 }
 
 // Packed -> shipped. The claim holder records the tracking number (required), the carrier and the supplier. Eligible fulfillers get
-// the shipment payout (2 Ore per item) in the same transaction; nobody is paid for fulfilling their own order. The compare-and-set
+// the shipment payout (1.5 Ore per order) in the same transaction; nobody is paid for fulfilling their own order. The compare-and-set
 // on the status stops a double ship from paying twice.
 export async function shipOrder(
   orderId: string,
@@ -482,8 +484,9 @@ export async function shipOrder(
     await closeClaim(tx, orderId, actorId, now);
 
     const items = itemCountOf(order.lines);
-    const payout = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items, grant: false }) : 0;
-    if (payout > 0) await appendLedger(tx, actorId, { amountOre: payout, kind: "fulfilment_payout", reason: `Shipped ${order.number}, ${items} item${items === 1 ? "" : "s"}` });
+    const tenths = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutTenths({ items, grant: false }) : 0;
+    const payout = oreOf(tenths);
+    await creditStaffPay(tx, { personId: actorId, tenths, source: "fulfilment", reason: `Shipped ${order.number}, ${items} item${items === 1 ? "" : "s"}` }, now);
     if (payout > 0) paid = { number: order.number, ore: payout };
 
     await recordAudit(tx, {
@@ -797,9 +800,9 @@ async function finishDelivery(
   const now = new Date();
   await tx.orderStatusEvent.createMany({ data: [{ orderId, status: "shipped", actorId, at: now }, { orderId, status: "delivered", actorId, at: now }] });
   await tx.fulfillmentCommitment.updateMany({ where: { orderId, doneAt: null }, data: { doneAt: now } });
-  const payoutOre = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items: 1, grant: true }) : 0;
-  if (payoutOre > 0) await appendLedger(tx, actorId, { amountOre: payoutOre, kind: "fulfilment_payout", reason: `Sent ${order.number}` });
-  return { payoutOre };
+  const tenths = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutTenths({ items: 1, grant: true }) : 0;
+  await creditStaffPay(tx, { personId: actorId, tenths, source: "fulfilment", reason: `Sent ${order.number}` }, now);
+  return { payoutOre: oreOf(tenths) };
 }
 
 const NO_KEY_MESSAGE = "Links and codes can't be stored here: LOADOUT_PII_KEY is not set.";

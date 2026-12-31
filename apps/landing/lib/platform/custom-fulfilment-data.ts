@@ -19,13 +19,14 @@ import { holdsDeskRole } from "./fulfilment-data";
 import { fulfilmentCancelled, fulfilmentPaid } from "./notices";
 import { customOrderShortId } from "./custom-orders";
 import { appendLedger, lockPerson, type Result } from "./orders-data";
+import { creditStaffPay, oreOf } from "./staff-pay";
 import {
   canFulfilOwnOrder,
   canReceiveFulfilmentPayout,
   CHANGED_MESSAGE,
   checkCostCents,
   checkShipment,
-  fulfilmentPayoutOre,
+  fulfilmentPayoutTenths,
   ORDER_SUPPLIER_MAX,
   OWN_ORDER_MESSAGE,
 } from "./shop-rules";
@@ -150,10 +151,11 @@ export async function shipCustomOrder(id: string, actorId: string, input: { trac
       if (order.shippedAt) return no("changed", CHANGED_MESSAGE);
       if (await bannedSendBlocked(tx, "custom", id, order.personId)) return no("banned_buyer", BANNED_BUYER_MESSAGE);
       await tx.customOrder.update({ where: { id }, data: { shippedAt: new Date(), trackingNumber: shipment.value.trackingNumber, carrier: shipment.value.carrier } });
-      const payoutOre = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutOre({ items: 1, grant: false }) : 0;
+      const tenths = canReceiveFulfilmentPayout(actorId, order.personId) ? fulfilmentPayoutTenths({ items: 1, grant: false }) : 0;
+      const payoutOre = oreOf(tenths);
       const number = `CO-${customOrderShortId(id)}`;
       if (payoutOre > 0) {
-        await appendLedger(tx, actorId, { amountOre: payoutOre, kind: "fulfilment_payout", reason: `Shipped ${number}` });
+        await creditStaffPay(tx, { personId: actorId, tenths, source: "fulfilment", reason: `Shipped ${number}` }, new Date());
         paid = { number, ore: payoutOre };
       }
       await record(tx, order, actorId, {

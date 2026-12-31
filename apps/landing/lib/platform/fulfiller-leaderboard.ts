@@ -2,7 +2,7 @@
 // calls Shipped (shop orders they sent plus Custom Orders they claimed that have shipped) and the Ore is what a fulfiller's own page
 // shows as paid, so the three agree. Someone who no longer holds the role stays ranked; a banned person is left out, as on the roster.
 import { db } from "./db";
-import { PAYOUT_WHERE } from "./fulfiller-profile";
+import { oreOf } from "./staff-pay";
 
 export type FulfillerRank = { rank: number; personId: string; name: string; handle: string | null; completed: number; paidOre: number };
 
@@ -10,7 +10,7 @@ export async function fulfillerLeaderboard(): Promise<FulfillerRank[]> {
   const [shipped, custom, paid] = await Promise.all([
     db().shopOrder.groupBy({ by: ["shippedById"], where: { shippedById: { not: null } }, _count: { _all: true } }),
     db().customOrder.groupBy({ by: ["claimedById"], where: { claimedById: { not: null }, shippedAt: { not: null } }, _count: { _all: true } }),
-    db().ledgerEntry.groupBy({ by: ["personId"], where: { status: "confirmed", ...PAYOUT_WHERE }, _sum: { amountOre: true } }),
+    db().staffPay.groupBy({ by: ["personId"], where: { source: "fulfilment" }, _sum: { amountTenths: true } }),
   ]);
   const totals = new Map<string, { completed: number; paidOre: number }>();
   const of = (id: string) => {
@@ -20,7 +20,7 @@ export async function fulfillerLeaderboard(): Promise<FulfillerRank[]> {
   };
   for (const row of shipped) of(row.shippedById!).completed += row._count._all;
   for (const row of custom) of(row.claimedById!).completed += row._count._all;
-  for (const row of paid) of(row.personId).paidOre += row._sum.amountOre ?? 0;
+  for (const row of paid) of(row.personId).paidOre += oreOf(row._sum.amountTenths ?? 0);
   const people = await db().person.findMany({ where: { id: { in: [...totals.keys()] }, bannedAt: null }, select: { id: true, displayName: true, handle: true } });
   const rows = people
     .map((person) => ({ personId: person.id, name: person.displayName, handle: person.handle, ...totals.get(person.id)! }))

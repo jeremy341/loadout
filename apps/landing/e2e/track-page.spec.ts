@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The track page level strip: the coupon captions live in their own wrapping grid, so no two labels can overlap at any width.
-// (Before, the LV.18 and LV.20 captions were placed under their cells and collided at 1440.)
+// The track page: the standing figures, the twenty level cells and the six requisition slots must not overlap or push the page
+// sideways at any width.
 // Local development opens as the builder test account.
 
 type Box = { name: string; left: number; right: number; top: number; bottom: number };
@@ -30,25 +30,23 @@ function intersections(list: Box[]): string[] {
 }
 
 for (const [width, height] of [[1440, 900], [1024, 800], [390, 844], [320, 700]] as const) {
-  test(`no two labels on the Hardware level strip overlap at ${width}px`, async ({ page }) => {
+  test(`nothing on the Hardware track page overlaps at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/dashboard/tracks/hardware");
     await expect(page.getByRole("heading", { level: 1, name: "Hardware" })).toBeVisible({ timeout: 30000 });
-    const rewards = page.locator(".pf-strip-rewards li");
-    await expect(rewards).toHaveCount(6);
-    await expect(rewards.last()).toContainText("LV.20 / 275 H");
-    await expect(rewards.last()).toContainText("10% coupon");
-    await expect(rewards.last()).not.toContainText("Max level");
+    await expect(page.locator('.pf-strip-cells li[data-requisition="true"]')).toHaveCount(6);
+    await expect(page.locator(".pf-req")).toHaveCount(6);
 
     const strip = (await boxes(page, ".pf-lvstrip", "strip"))[0];
-    const items = await boxes(page, ".pf-strip-rewards li", "coupon caption");
     const numbers = await boxes(page, ".pf-strip-num", "cell number");
+    const line = await boxes(page, ".pf-lv-line", "picked level line");
     const header = [...(await boxes(page, ".pf-strip-n", "level")), ...(await boxes(page, ".pf-strip-off-value", "discount"))];
+    const slots = await boxes(page, ".pf-req", "requisition");
 
-    expect(intersections(items), "coupon captions").toEqual([]);
     expect(intersections(numbers), "cell numbers").toEqual([]);
     expect(intersections(header), "level and discount").toEqual([]);
-    for (const box of [...items, ...numbers, ...header]) {
+    expect(intersections(slots), "requisitions").toEqual([]);
+    for (const box of [...numbers, ...line]) {
       expect(box.left, `${box.name} inside the strip`).toBeGreaterThanOrEqual(strip.left - 0.5);
       expect(box.right, `${box.name} inside the strip`).toBeLessThanOrEqual(strip.right + 0.5);
     }
@@ -106,11 +104,12 @@ test.describe("track page edge cases", () => {
     await expect(page.locator('.pf-strip-cells li[data-state="done"]')).toHaveCount(0);
     await expect(page.locator('.pf-strip-cells li[data-state="next"]')).toHaveCount(1);
     await expect(page.locator('.pf-strip-cells li[data-state="locked"]')).toHaveCount(19);
-    const flags = page.locator(".pf-strip-rewards li");
-    await expect(flags).toHaveCount(6);
-    for (let index = 0; index < 6; index += 1) {
-      await expect(flags.nth(index)).toHaveAttribute("data-reached", "false");
-    }
+    await expect(page.locator('.pf-strip-cells li[data-requisition="true"]')).toHaveCount(6);
+    await expect(page.locator('.pf-strip-cells li[data-requisition="true"][data-state="done"]')).toHaveCount(0);
+    // No requisition yet: none ready, nothing to spend, and the first is the next one.
+    await expect(page.locator('.pf-req[data-state="next"] .pf-req-state')).toHaveText("23 H to go");
+    await expect(page.locator('.pf-req[data-state="locked"]')).toHaveCount(5);
+    await expect(page.getByRole("link", { name: /Spend it/ })).toHaveCount(0);
   });
 
   test("the track switcher is a non-empty list whose links all lead to real tracks", async ({ page }) => {
@@ -139,7 +138,7 @@ test.describe("track page edge cases", () => {
     await page.goto("/dashboard/tracks/hardware");
     await expect(page.getByRole("heading", { level: 1, name: "Hardware" })).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".pf-strip-cell")).toHaveCount(20);
-    await expect(page.locator(".pf-strip-rewards li")).toHaveCount(6);
+    await expect(page.locator(".pf-req")).toHaveCount(6);
     // The switcher and the level strip wrap instead of pushing the document wider than the viewport.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);

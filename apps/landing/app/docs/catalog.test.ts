@@ -9,9 +9,9 @@ describe('participant documentation scope', () => {
   const pages = getDocs();
   test('all public draft topics have a unique source and ordered directory', () => {
     expect(getDocsGroups().map((group) => group.label)).toEqual([...docsGroupLabels]);
-    expect(pages).toHaveLength(33);
-    expect(new Set(pages.map((page) => page.slug)).size).toBe(33);
-    for (const slug of ['start','projects','shipping','review','progress','prizes','eras','faq','toolbelt','journal','teams','bans','orders','community','ideas','privacy','api']) expect(pages.some((page) => page.slug === slug)).toBe(true);
+    expect(pages).toHaveLength(32);
+    expect(new Set(pages.map((page) => page.slug)).size).toBe(32);
+    for (const slug of ['start','projects','shipping','review','progress','prizes','eras','faq','toolbelt','journal','teams','bans','orders','community','privacy','api']) expect(pages.some((page) => page.slug === slug)).toBe(true);
     expect(pages.every((page) => page.status === 'draft')).toBe(true);
   });
   test('preserves existing heading links and redirects', () => {

@@ -2,6 +2,8 @@
 
 **Status:** 27 Dec 2026. Orders and Custom Orders: layout only. Expeditions: redesigned, with features cut. Paper sheets, torn edges, colours, faces, sprites, tokens and the sidebar stay as they are.
 
+**28 Dec 2026:** boxes are plates now, and expedition cards no longer scroll sideways. [orders-money-plates.md](orders-money-plates.md) says which, and wins where the two differ.
+
 **Design read.** A signed-in builder checking what to do next or where a parcel is. Each page has one main thing; only that is paper. Everything else sits on the page with rules between.
 
 ## Expeditions (redesign)

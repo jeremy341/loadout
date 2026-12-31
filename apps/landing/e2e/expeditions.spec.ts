@@ -53,14 +53,14 @@ async function setTheme(page: Page, width: number, height: number, scheme: (type
 
 const LIST = "/dashboard/shop/expeditions";
 
-test("Expeditions is four trails, one per track, in the order they open", async ({ page }) => {
+test("Expeditions is four rows of cards, one per track, in the order they open", async ({ page }) => {
   await page.goto(LIST);
   await expect(page.getByRole("heading", { level: 1, name: "Expeditions" })).toBeAttached({ timeout: 30000 });
   // Ten missions need no search, filter or pages.
   await expect(page.locator("main").getByRole("search")).toHaveCount(0);
   await expect(page.locator("main").getByRole("combobox")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Expedition pages" })).toHaveCount(0);
-  await expect(page.locator(".ex-track > h2")).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
+  await expect(page.locator(".ex-track[data-track] h2")).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
   await expect(page.locator(".ex-card")).toHaveCount(10);
   await expect(page.getByRole("region", { name: "Tools" }).getByRole("heading", { level: 3 })).toHaveText(["Build your first tool", "Profile before you optimise", "Ship a tool someone else uses"]);
   const card = page.locator(".ex-card").filter({ hasText: "Profile before you optimise" });
@@ -339,7 +339,7 @@ test("the order rail stands a loaded cart at the current stage, and sets the par
   ]);
 });
 
-// A narrow sheet gives the item name the whole line, with the quantity and price under it: at 320 wide, and at 200% text.
+// A narrow plate gives the item name the whole line, with the quantity and price under it: at 320 wide, and at 200% text.
 for (const [width, readingSize] of [[320, "100"], [390, "200"]] as const) {
   test(`an order line stacks at ${width} wide, reading size ${readingSize}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -368,7 +368,8 @@ test("the wishlist shows five shop items with prices, a lock note and disabled b
   const remove = page.getByRole("button", { name: /^Remove / });
   await expect(remove).toHaveCount(5);
   for (const button of await remove.all()) await expect(button).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Add an item" })).toBeDisabled();
+  // Nothing can be added here while ordering is closed; the sentence says so instead of a button that does nothing.
+  await expect(page.getByRole("button", { name: "Add an item" })).toHaveCount(0);
   await expect(page.getByText(`Ordering and wishlists open with the Shop release. ${CLOSED}`)).toBeVisible();
 });
 

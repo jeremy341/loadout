@@ -9,10 +9,9 @@ import {
   type EventWindow,
 } from "../lib/platform/community";
 
-// The Community section of the participant platform, as redesigned. This Era holds the Era, the next team event (Next up),
+// The Community section of the participant platform, as redesigned. This Era holds the Era, the next team event (Next event),
 // the shared goals and the two latest notes. Events holds the team's real events, then a Show & Tell section of sample sessions.
-// Leaderboard is real data. Three tabs sit on every page and mark the page's own tab. Builder ideas live on the Ideas board,
-// linked from This Era. Events, notes and goals are read from the database; the Era numbers and the sessions are sample content
+// Leaderboard is real data. Three tabs sit on every page and mark the page's own tab. Events, notes and goals are read from the database; the Era numbers and the sessions are sample content
 // with no label on the page. Goal rows are entered in the reviewer desk and intentionally do not come from the local seed script.
 // Local development opens without sign-in as the builder test account (see platform.spec.ts), so these tests need the same
 // local Postgres and the event/news fixtures scripts/seed-community.ts writes.
@@ -113,7 +112,7 @@ function communityTabs(page: Page) {
   return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link");
 }
 
-test("This Era has the three tabs, the Era, Next up, the shared goals and the two latest notes, with no counters or section cards", async ({ page }) => {
+test("This Era has the three tabs, the Era, the next event, the shared goals and the two latest notes, with no counters or section cards", async ({ page }) => {
   await page.goto("/dashboard/community");
   // The heading is visible and comes before the tab row.
   await expect(page.getByRole("heading", { level: 1, name: "Community" })).toBeVisible({ timeout: 30000 });
@@ -145,24 +144,26 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
   await expect(bar).toHaveAttribute("aria-valuemax", "2000");
   await expect(bar).toHaveAttribute("aria-valuenow", "1240");
   await expect(bar).toHaveAttribute("aria-valuetext", "1,240 of 2,000 Era Points, 62%");
-  // The page order: the Era, the viewer's part, the sealed line, Next up, Shared goals, the latest points, News.
-  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
-  // One filled button on the screen: RSVP in Next up, so starting a project is the quieter one.
-  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("data-variant", "secondary");
-  await expect(page.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
-  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Next up", "Shared goals", "Latest power added", "News"]);
+  // The page order: the Era with the key to the viewer's cells, Next event, the latest points, Shared goals, News.
+  await expect(era.locator(".cm-mine-key")).toContainText("from your approved hours");
+  // One filled button on the screen: RSVP in Next event. Starting a project is left to the Projects pages.
+  await expect(page.locator("#platform-main").getByRole("link", { name: "Start a project" })).toHaveCount(0);
+  await expect(era.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
+  // Latest power added is left out when no project has added points.
+  const latest = (await page.locator(".cm-latest").count()) > 0 ? ["Latest power added"] : [];
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Next event", ...latest, "Shared goals", "News"]);
   await expect(page.getByText("More in Community")).toHaveCount(0);
   await expect(page.locator(".cm-mini")).toHaveCount(0);
   // No peer scores.
   await expect(page.getByText(/peer (score|review)/i)).toHaveCount(0);
   // How points and the bonus work is in the documentation, one link away.
   await expect(page.getByRole("link", { name: "How Eras work" })).toHaveAttribute("href", "/docs/eras");
-  // Builder ideas have their own board; this page links to it.
-  await expect(page.locator("#platform-main").getByRole("link", { name: "Ideas", exact: true })).toHaveAttribute("href", "/dashboard/ideas");
+  // The Ideas board was removed, so nothing links to it.
+  await expect(page.locator('#platform-main a[href^="/dashboard/ideas"]')).toHaveCount(0);
 
-  // Next up: the soonest team event with its time in UTC, the count of builders going (never who) and the RSVP control.
+  // Next event: the soonest team event with its time in UTC, the count of builders going (never who) and the RSVP control.
   const next = page.locator(".cm-era-next");
-  await expect(next.getByRole("heading", { level: 2, name: "Next up" })).toBeVisible();
+  await expect(next.getByRole("heading", { level: 2, name: "Next event" })).toBeVisible();
   if (seeded.eventId) {
     await expect(next.locator("h3 a")).toHaveText(UPCOMING_EVENT);
     await expect(next.locator("h3 a")).toHaveAttribute("href", `/dashboard/community/events/${seeded.eventId}`);
@@ -172,11 +173,11 @@ test("This Era has the three tabs, the Era, Next up, the shared goals and the tw
     await expect(next).toContainText("No team event is planned yet.");
   }
 
-  // Shared goals sit under Next up, with their own anchor so the old goals address lands on them.
+  // Shared goals have their own anchor so the old goals address lands on them.
   await expect(page.locator("#goals").getByRole("heading", { level: 2, name: "Shared goals" })).toBeVisible();
 
   // The latest two notes, and a link to all of them.
-  await expect(page.locator(".cm-era-news .cm-news > li")).toHaveCount(Math.min(2, seeded.newsCount));
+  await expect(page.locator(".cm-era-news .cm-era-lines > li")).toHaveCount(Math.min(2, seeded.newsCount));
   await expect(page.getByRole("link", { name: "All news" })).toHaveAttribute("href", "/dashboard/community/news");
 });
 
@@ -192,17 +193,17 @@ test("exactly the three Community tabs, and the right one is current on every pa
   }
 });
 
-test("the removed addresses redirect: goals to This Era's shared goals, Show & Tell to its section, Suggestions to Ideas", async ({ page, request }) => {
+test("the removed addresses redirect: goals to This Era's shared goals, Show & Tell to its section, the removed boards to Explore", async ({ page, request }) => {
   const goals = await request.get("/dashboard/community/goals", { maxRedirects: 0 });
   expect(goals.status()).toBe(308);
   expect(goals.headers().location).toMatch(/\/dashboard\/community#goals$/);
   const showTell = await request.get("/dashboard/community/show-and-tell", { maxRedirects: 0 });
   expect(showTell.status()).toBe(308);
   expect(showTell.headers().location).toMatch(/\/dashboard\/community\/events#show-and-tell$/);
-  for (const path of ["/dashboard/community/ideas", "/dashboard/community/ideas/parts-checklist"]) {
+  for (const path of ["/dashboard/community/ideas", "/dashboard/community/ideas/parts-checklist", "/dashboard/ideas", "/dashboard/ideas/parts-checklist"]) {
     const moved = await request.get(path, { maxRedirects: 0 });
-    expect(moved.status(), path).toBe(308);
-    expect(moved.headers().location, path).toMatch(/\/dashboard\/ideas$/);
+    expect(moved.status(), path).toBe(307);
+    expect(moved.headers().location, path).toMatch(/\/dashboard\/explore$/);
   }
 
   await page.goto("/dashboard/community/goals");
@@ -301,7 +302,7 @@ test("a stopped event is a 404 and is listed nowhere on Community", async ({ pag
   const id = `e2e-stopped-${stamp}`;
   const title = `E2E stopped event ${stamp}`;
   const startsAt = new Date(stamp + 20 * DAY_MS);
-  // A future event, so it would be listed as Next up and under Planned if it were not stopped.
+  // A future event, so it would be listed as Next event and under Planned if it were not stopped.
   await database.query(
     'INSERT INTO "Event" ("id", "title", "body", "startsAt", "endsAt", "kind", "stoppedAt") VALUES ($1, $2, $3, $4, $5, $6, $7)',
     [id, title, "Written by the Community browser test and removed when it finishes.", startsAt, new Date(startsAt.getTime() + 2 * 60 * 60 * 1000), "show_and_tell", new Date(stamp - 60 * 60 * 1000)],
@@ -388,7 +389,7 @@ test("the leaderboard ranks the seed from the nightly snapshot, from the address
   await expect(ranges).toHaveText(["This week", "All time"]);
   await expect(ranges.first()).toHaveAttribute("aria-current", "page");
   // The snapshot line, or the honest empty state when no builder is on the board yet.
-  const rows = page.locator(".cm-leader tbody tr");
+  const rows = page.locator(".cm-leader > li");
   if ((await rows.count()) === 0) {
     await expect(page.getByText(/No builder has approved hours here yet/)).toBeVisible();
   } else {
@@ -496,10 +497,19 @@ for (const width of [320, 375, 390]) {
   });
 }
 
-test("only the Era and the next event are sheets on This Era; goals and notes are ruled rows", async ({ page }) => {
+test("This Era is torn paper apart from the goal rows, with no flat boxes; a goal row opens to its text", async ({ page }) => {
   await page.goto("/dashboard/community");
   await expect(page.locator(".cm-hero.pf-paper")).toBeVisible({ timeout: 30000 });
-  await expect(page.locator("#platform-main :is(.cm-yours, .cm-sealed, .cm-latest).pf-paper, #platform-main :is(.cm-goals, .cm-news) .pf-paper")).toHaveCount(0);
+  // The Era, Next event and News, plus Latest power added when there is any. No paper inside paper.
+  await expect(page.locator("#platform-main .pf-paper")).toHaveCount(3 + (await page.locator(".cm-latest").count()));
+  await expect(page.locator("#platform-main .pf-paper .pf-paper")).toHaveCount(0);
+  await expect(page.locator("#platform-main .pf-plate")).toHaveCount(0);
+  await expect(page.locator("#goals .pf-paper")).toHaveCount(0);
+  const goal = page.locator("#goals ol.cm-goals > li").first();
+  if ((await goal.count()) === 0) return;
+  await expect(goal.locator(".cm-goal-body")).toBeHidden();
+  await goal.locator("summary").click();
+  await expect(goal.locator(".cm-goal-body")).toBeVisible();
 });
 
 for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session)$/.test(route.name))) {
@@ -623,22 +633,21 @@ test.describe("Community lists explain both their full and their empty state", (
     }
   });
 
-  test("the leaderboard shows a captioned table of rows or the empty-state copy", async ({ page }) => {
+  test("the leaderboard shows a named list of builders or the empty-state copy", async ({ page }) => {
     await page.goto("/dashboard/community/leaderboard");
     await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeAttached({ timeout: 30000 });
-    const rows = page.locator(".cm-leader tbody tr");
+    const rows = page.locator(".cm-leader > li");
     const empty = page.getByText(/No builder has approved hours here yet/);
 
     if ((await rows.count()) === 0) {
       await expect(empty).toBeVisible();
-      await expect(page.locator(".cm-leader table")).toHaveCount(0);
+      await expect(page.locator(".cm-leader")).toHaveCount(0);
       // The empty copy still points at the Settings page where stats visibility is controlled.
       await expect(page.locator('main .pf-empty a[href="/dashboard/settings"]')).toHaveCount(1);
     } else {
       await expect(empty).toHaveCount(0);
-      await expect(page.locator(".cm-leader table")).toHaveCount(1);
-      await expect(page.locator(".cm-leader caption")).toHaveText("This week, by approved hours");
-      await expect(page.getByRole("columnheader", { name: "Approved hours" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "This week, by approved hours" })).toHaveCount(1);
+      await expect(rows.first().locator(".cm-depth")).toContainText(" M");
       await expect(rows.first().locator(".cm-rank")).toBeVisible();
     }
   });
@@ -648,7 +657,7 @@ test.describe("Community lists explain both their full and their empty state", (
     await expect(page.getByRole("heading", { level: 1, name: "Leaderboard" })).toBeAttached({ timeout: 30000 });
     const note = page.locator("main p.cm-note");
 
-    if ((await page.locator(".cm-leader tbody tr").count()) === 0) {
+    if ((await page.locator(".cm-leader > li").count()) === 0) {
       // No rows means no snapshot line that could imply the board is current.
       await expect(note).toHaveCount(0);
       return;

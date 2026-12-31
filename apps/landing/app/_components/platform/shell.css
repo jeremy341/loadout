@@ -1,42 +1,102 @@
-/* The participant navigation: a sidebar from 900px up, a drawer below it. Existing --pf-* tokens only; both themes follow them.
-   Square edges, a 1px outline, a hard offset edge on the right, Pixelify for the sections. The only motion is the drawer sliding in
-   (transform, var(--pf-dur)) and the scrim fading; both are off under reduced motion (platform.css and the query below). */
+/* The signed-in shell (brief .ulpi/design/platform-plates.md). From 900px a flush rail beside the page; below it a slim top bar, a bottom
+   bar of five and a sheet for the rest. One flat fill (--pf-paper) and one 1px edge: no torn sheet, no filter, no shadow. The current
+   place is an ink fill everywhere. Existing --pf-* tokens only. The only motion is the sheet sliding up (transform, var(--pf-dur)) and
+   the scrim fading; both are off under reduced motion. */
 
-/* ---- Shell widths ----
-   The sidebar is 216px from 900px up and nothing is reserved beside it: the Display button in the top bar opens the accessibility
-   dialog, so the page has the full width. */
-.pf { --pf-side-w: 248px; }
+/* ---- Widths ---- */
+.pf { --pf-side-w: 232px; }
+/* Larger text needs a wider rail to keep "Custom Orders" on one line. */
+html[data-reading-size="150"] .pf { --pf-side-w: 256px; }
+html[data-reading-size="200"] .pf { --pf-side-w: 312px; }
 
 /* The page column is --pf-content-max (tokens.css) with the page padding outside it. */
 .pf.pf-workbench .pf-main { max-width: calc(var(--pf-content-max) + 2 * var(--pf-space-5)); }
 
 /* The narrow reading width. Pages that used their own figure (760px, 820px) follow the shared token (--pf-narrow, platform.css). */
-html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-narrow, 760px); }
+html .pf :is(.pf-section, .pf-invites, .pf-id) { max-width: var(--pf-narrow, 760px); }
 
-/* ---- Frame: sidebar and page side by side on a wide screen ---- */
+/* ---- Shared by the rail, the sheet and the two bars ---- */
 .pf .pf-has-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-
-/* ---- The top bar over the page, at every width: Menu and the wordmark on the left (narrow only), Ore and the account menu on the right ---- */
-.pf .pf-strip { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 16px; border-bottom: 1px solid var(--pf-fg); background: var(--pf-panel); position: sticky; top: 0; z-index: var(--pf-z-bar); }
-.pf .pf-strip .pf-btn { min-height: 44px; padding: 0 16px; }
-.pf .pf-strip-end { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pf .pf-brand { color: var(--pf-fg); text-decoration: none; display: inline-flex; min-height: 44px; align-items: center; }
+/* 16px is the art's own size. In dark the yellow sprites turn blue, as the Ore gem does (platform.css). */
+.pf .pf-nav-sprite { --pf-px: 16px; }
+html:not([data-display-theme="light"]) .pf .pf-nav-sprite { filter: hue-rotate(170deg) saturate(0.95); }
+.pf :is(.pf-strip, .pf-side) :is(.pf-ore, .pf-account-button, .pf-theme) { box-shadow: none; }
+.pf :is(.pf-strip, .pf-side) .pf-theme { border-color: var(--pf-rule); background: transparent; }
+.pf :is(.pf-strip, .pf-side) .pf-ore { border: 0; background: transparent; }
 
-/* ---- The sidebar / drawer ---- */
+/* The links: sentence case, no tracking, a sprite and a word. The block padding only shows when a label wraps. */
+.pf .pf-tabs ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.pf .pf-tabs-label { margin: 0; padding: var(--pf-space-3) var(--pf-space-3) var(--pf-space-1); color: var(--pf-mut); font: 600 max(var(--pf-text-12), 14px)/1.2 var(--pf-font-ui); }
+.pf .pf-tabs :is(a, .pf-signout button) {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--pf-space-1) var(--pf-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--pf-fg);
+  font: 500 max(var(--pf-text-16), 18px)/1.2 var(--pf-font-display);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pf .pf-tabs a:not([aria-current="page"]):hover, .pf .pf-tabs .pf-signout button:hover { background: var(--pf-ln); }
+.pf .pf-tabs .pf-signout { margin: 0; }
+/* The one selection mark (plate.css has the same fill as .pf-ink). */
+.pf .pf-tabs a[aria-current="page"], .pf .pf-tabbar-item:is([aria-current="page"], [data-current="true"]), .pf .pf-side .pf-account-button[data-current="true"] {
+  border-color: var(--pf-fg);
+  background: var(--pf-fg);
+  color: var(--pf-paper);
+}
+html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-tabs .pf-signout button) { min-height: 52px; }
+
+/* ---- Below 900px: the top bar ---- */
+.pf .pf-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--pf-space-2); min-height: 56px; padding: 5px var(--pf-space-3) 5px var(--pf-space-4); border-bottom: 1px solid var(--pf-rule); background: var(--pf-paper); position: sticky; top: 0; z-index: var(--pf-z-bar); }
+.pf .pf-strip-end { margin-left: auto; display: flex; align-items: center; gap: var(--pf-space-2); min-width: 0; }
+.pf .pf-strip .pf-ore-value { font-size: min(var(--pf-text-18), 6.5vw); }
+
+/* ---- Below 900px: the bottom bar. The page keeps its height free at the end, and focus never scrolls to a place under a bar. ---- */
+html:has(.pf-tabbar) { --pf-tabbar-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
+.pf .pf-tabbar { position: fixed; inset: auto 0 0; z-index: var(--pf-z-bar); display: flex; gap: 2px; height: var(--pf-tabbar-h); padding: 5px 5px calc(5px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--pf-rule); background: var(--pf-paper); }
+.pf .pf-tabbar-item {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pf-space-1);
+  min-width: 44px;
+  margin: 0;
+  padding: 0 1px;
+  border: 0;
+  background: transparent;
+  color: var(--pf-fg);
+  /* Five words share the width of the screen, so the size also stops at a share of it. */
+  font: 500 min(var(--pf-text-12), 4.3vw)/1.2 var(--pf-font-display);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pf .pf-tabbar-item:not([aria-current="page"], [data-current="true"]):hover { background: var(--pf-ln); }
+@media not all and (min-width: 900px) {
+  html:has(.pf-tabbar) { scroll-padding-block: 64px calc(var(--pf-tabbar-h) + var(--pf-space-2)); }
+  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-block: var(--pf-space-4) calc(var(--pf-tabbar-h) + var(--pf-space-4)); }
+}
+
+/* ---- Below 900px: the sheet behind More ---- */
 .pf .pf-side {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: auto 0 0;
   z-index: var(--pf-z-drawer);
   display: flex;
   flex-direction: column;
-  width: min(300px, calc(100vw - 48px));
-  padding: 12px 12px 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--pf-panel);
-  border-right: 1px solid var(--pf-fg);
-  box-shadow: 4px 0 0 var(--pf-edge);
-  transform: translateX(-100%);
+  max-height: calc(100dvh - 48px);
+  background: var(--pf-paper);
+  border-top: 1px solid var(--pf-fg);
+  transform: translateY(100%);
   visibility: hidden;
 }
 .pf .pf-side[data-open="true"] { transform: none; visibility: visible; }
@@ -48,81 +108,182 @@ html .pf :is(.pf-section, .pf-nt, .pf-invites, .pf-id) { max-width: var(--pf-nar
 }
 .pf .pf-scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.6); opacity: 0; visibility: hidden; }
 .pf .pf-scrim[data-open="true"] { opacity: 1; visibility: visible; }
-.pf .pf-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 4px 8px; border-bottom: 1px solid var(--pf-rule); }
+.pf .pf-side-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--pf-space-2); padding: var(--pf-space-2) var(--pf-space-3) 0 20px; }
 .pf .pf-side-close { min-height: 44px; padding: 0 14px; }
-
-/* The six links: sentence case, no tracking, no marker. The current link has one signal, a heavier weight with a 2px indicator on its
-   left (not a background as well). Hover is a background only. */
-.pf .pf-tabs { margin: 12px 0 0; }
-.pf .pf-tabs ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.pf .pf-tabs a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  /* The block padding only shows when a label wraps (reading size 200%): it keeps a two-line link apart from its neighbours. */
-  padding: var(--pf-space-1) var(--pf-space-3);
-  border-left: 2px solid transparent;
-  color: var(--pf-fg);
-  font: 500 var(--pf-text-16)/1.2 var(--pf-font-ui);
-  text-decoration: none;
-}
-.pf .pf-tabs a:hover { background: var(--pf-ln); }
-.pf .pf-tabs a[aria-current="page"] { border-left-color: var(--pf-link); font-weight: 600; }
-
-/* The bottom of the sidebar: the theme switch. */
-.pf .pf-side-foot { display: grid; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--pf-rule); }
-.pf .pf-side-theme { width: 100%; justify-content: flex-start; box-shadow: none; text-align: start; }
-
-/* The account button: the square user icon and the handle. The panel opens downward from the top right. */
-.pf .pf-strip .pf-account-button { width: 44px; height: 44px; flex: none; justify-content: center; padding: 0; }
-.pf .pf-account-avatar { display: block; width: 36px; height: 36px; object-fit: cover; }
-.pf .pf-account-button svg { flex: none; width: 24px; height: 24px; }
-.pf .pf-strip .pf-ore { box-shadow: none; }
-.pf .pf-strip .pf-account-button, .pf .pf-strip .pf-bell { box-shadow: none; }
-@media (max-width: 479px) {
-  .pf .pf-strip-brand { display: none; }
-  .pf .pf-strip { padding-inline: 12px; gap: 6px; }
-  .pf .pf-strip .pf-btn.pf-strip-menu { padding: 0 10px; }
-  .pf .pf-strip-end { gap: 6px; }
-  .pf .pf-ore { padding: 0 8px; }
+.pf .pf-side-scroll { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 0 var(--pf-space-2) var(--pf-space-2); overflow-y: auto; overscroll-behavior: contain; }
+.pf .pf-side-scroll > * { flex: none; }
+.pf .pf-side-foot { position: relative; flex: none; padding: var(--pf-space-2); border-top: 1px solid var(--pf-rule); }
+.pf .pf-side-theme { width: 100%; justify-content: flex-start; text-align: start; }
+@media not all and (min-width: 900px) {
+  /* The bottom bar has these already. */
+  .pf .pf-tabs [data-bar] { display: none; }
+  /* Two columns while the longest label fits half the sheet. */
+  .pf .pf-side .pf-tabs:not(.pf-side-you), .pf .pf-side-you ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--pf-text-16) * 10)), 1fr)); column-gap: var(--pf-space-2); }
+  .pf .pf-side-foot { padding-bottom: calc(var(--pf-space-2) + env(safe-area-inset-bottom, 0px)); }
+  .pf .pf-side-foot :is(.pf-account, .pf-ore) { display: none; }
 }
 
-/* ---- Wide: the sidebar stays, the strip and the scrim go ---- */
+/* ---- From 900px: the rail ---- */
 @media (min-width: 900px) {
-  .pf .pf-has-side { grid-template-columns: var(--pf-side-w) minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .pf .pf-strip-menu, .pf .pf-strip-brand, .pf .pf-scrim, .pf .pf-side-close { display: none; }
-  /* Desktop: the top bar is only Display, the Ore chip, the bell and the account menu, pinned to the top right while the page scrolls. */
-  /* auto, not 0: with 0 the grid sizes the page row as if this bar had no height, and every page scrolls by an empty 44px. */
-  .pf .pf-strip { grid-column: 2; grid-row: 1; justify-content: flex-end; min-height: auto; padding: 14px 20px 0; border-bottom: 0; background: none; position: sticky; top: 0; z-index: var(--pf-z-bar); }
-  .pf .pf-side { position: sticky; top: 0; z-index: 10; grid-column: 1; grid-row: 1 / span 2; width: auto; height: 100dvh; transform: none; visibility: visible; }
-  .pf .pf-has-side > .pf-main { grid-column: 2; grid-row: 2; }
+  .pf .pf-has-side { grid-template-columns: var(--pf-side-w) minmax(0, 1fr); grid-template-rows: 1fr; }
+  .pf :is(.pf-strip, .pf-tabbar, .pf-scrim, .pf-side-close, .pf-side-you) { display: none; }
+  .pf .pf-side { position: sticky; top: 0; z-index: 10; inset-inline: auto; bottom: auto; grid-column: 1; grid-row: 1; height: 100dvh; max-height: none; border-top: 0; border-right: 1px solid var(--pf-rule); transform: none; visibility: visible; }
+  .pf .pf-has-side > .pf-main { grid-column: 2; grid-row: 1; }
+  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-7); }
   .pf .lg-text { font-size: 36px; }
-}
-/* No empty band above the page (owner, 3 Dec 2026). Below 900px the bar is a real row and the page starts just under it. From 1100px
-   the page starts at the top and shares its first line with the account chips: the bar itself takes no clicks, and a page title
-   keeps clear of them. Between 900 and 1099px the column is too narrow to share, so the page starts under the chips.
-   Docs are left out: their article and contents scroll on their own, so they stay under the chips (docs-embedded.css). */
-.pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-4); }
-@media (min-width: 900px) {
-  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { padding-top: var(--pf-space-2); }
-}
-@media (min-width: 1100px) {
-  .pf .pf-has-side > .pf-main:not(.pf-main-docs) { grid-row: 1 / span 2; padding-top: var(--pf-space-3); }
-  .pf .pf-strip { align-self: start; pointer-events: none; }
-  .pf .pf-strip-end { pointer-events: auto; }
-  .pf .pf-has-side > .pf-main .ui-page-header-row { padding-right: 340px; }
-  /* In the shell the title row gives up only what the chips need: less once the window leaves a margin beside the column. */
-  .pf.pf-workbench .pf-main .ui-page-header-row {
-    --pf-chips: 260px;
-    padding-right: max(0px, calc(var(--pf-chips) - max(0px, (100vw - var(--pf-side-w) - var(--pf-content-max) - 2 * var(--pf-space-5)) / 2)));
+  .pf .pf-side-scroll { flex: 1 1 0; padding-bottom: 0; }
+
+  /* The foot sits on the links' edges: the Ore balance as its own line, then the account and the theme on one centre
+     line. Each is its own target and none lies over another. */
+  .pf .pf-side-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-auto-rows: minmax(44px, auto);
+    margin-inline: var(--pf-space-2);
+    padding: var(--pf-space-1) 0 var(--pf-space-2);
   }
-  html:is([data-larger-controls="true"], [data-reading-size="150"], [data-reading-size="200"]) .pf.pf-workbench .pf-main .ui-page-header-row { --pf-chips: 340px; }
+  .pf .pf-side .pf-ore { grid-area: 1 / 1 / auto / -1; justify-content: flex-start; gap: var(--pf-space-2); width: 100%; min-width: 0; min-height: 44px; padding: 0 var(--pf-space-3); border: 0; border-bottom: 1px solid var(--pf-rule); background: transparent; }
+  .pf .pf-side .pf-ore-icon { width: 16px; height: 16px; }
+  .pf .pf-side .pf-ore-value { min-width: 0; overflow: hidden; font-size: max(var(--pf-text-16), 18px); line-height: 1.4; text-overflow: ellipsis; }
+  .pf .pf-side .pf-ore-value::after { content: " Ore"; color: var(--pf-mut); font-size: max(var(--pf-text-14), 16px); font-weight: 400; }
+  .pf .pf-side a.pf-ore:hover { background: var(--pf-ln); }
+  .pf .pf-side .pf-account { position: static; grid-area: 2 / 1; min-width: 0; }
+  .pf .pf-side .pf-account-button { justify-content: flex-start; gap: var(--pf-space-2); width: 100%; height: 100%; min-width: 0; padding: 0 0 0 var(--pf-space-3); border: 0; background: transparent; }
+  .pf .pf-side .pf-account-button[data-current="true"] { border: 0; background: var(--pf-fg); }
+  .pf .pf-side .pf-account-button:not([data-current="true"]):hover { background: var(--pf-ln); color: var(--pf-fg); }
+  .pf .pf-account-name { min-width: 0; overflow: hidden; font: 500 max(var(--pf-text-14), 16px)/1.4 var(--pf-font-display); text-overflow: ellipsis; white-space: nowrap; }
+  .pf .pf-side .pf-side-theme { grid-row: 2; align-self: center; justify-content: center; width: 44px; padding: 0; border: 0; }
+  .pf .pf-side .pf-side-theme:hover { background: var(--pf-ln); color: var(--pf-fg); }
+  /* One picture for the theme here, the one that is on. The sheet keeps both, with the words. */
+  .pf .pf-side .pf-side-theme :is(.pf-theme-label, .mo) { display: none; }
+  .pf .pf-side .pf-side-theme[aria-checked="false"] .mo { display: inline-block; }
+  .pf .pf-side .pf-side-theme[aria-checked="false"] .su { display: none; }
+  /* The account menu opens beside the rail, so it never leaves half a link showing above it, and never past the top of the window. */
+  .pf .pf-side .pf-account-menu { inset: auto auto var(--pf-space-2) calc(100% + 2 * var(--pf-space-2) + 1px); width: max-content; min-width: 220px; max-width: min(360px, 60vw); max-height: calc(100dvh - var(--pf-space-4)); overflow-y: auto; background: var(--pf-paper); }
+  .pf .pf-side .pf-account-menu .pf-signout button { font-family: var(--pf-font-display); }
 }
-html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-bell) { min-height: 52px; }
+/* Short windows: the labels give up their air so the depth box still fits. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .pf .pf-side .pf-tabs-label { padding-block: 0; }
+  .pf .pf-side-head { padding-top: var(--pf-space-1); }
+}
+.pf .pf-account-avatar { display: block; flex: none; width: 32px; height: 32px; object-fit: cover; }
+.pf .pf-account-button svg { flex: none; width: 32px; height: 32px; background: var(--pf-paper-sunk); color: var(--pf-fg); }
+/* The rail is a slightly see-through sheet of paper: the torn edge of the project cards, dashed rules and a screen of dots that
+   moves with the pointer (components/brand/SideDots.tsx). It sits a little in from the window so all four edges show. */
+.pf .pf-side-dots { display: none; }
+@media (min-width: 900px) {
+  .pf .pf-side { top: var(--pf-space-2); height: calc(100dvh - 2 * var(--pf-space-2)); margin: var(--pf-space-2) 0 var(--pf-space-2) var(--pf-space-2); border: 0; background: transparent; isolation: isolate; }
+  .pf .pf-side::before, .pf .pf-side-dots {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    mask:
+      var(--pf-paper-top) top / 216px 4px repeat-x,
+      var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+      var(--pf-paper-left) left / 4px 216px repeat-y,
+      var(--pf-paper-right) right / 4px 216px repeat-y,
+      linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+    clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  }
+  .pf .pf-side::before { content: ""; background: color-mix(in srgb, var(--pf-paper) 72%, transparent); }
+  .pf .pf-side-dots { display: block; width: 100%; height: 100%; color: var(--pf-mut); }
+  .pf .pf-side :is(.pf-side-foot, .pf-ore, .pf-corebox) { border-style: dashed; }
+  .pf .pf-side .pf-tabs-group + .pf-tabs-group { border-top: var(--pf-bw-1) dashed var(--pf-rule); }
+}
+html[data-hide-markings="true"] .pf .pf-side-dots { display: none; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side::before { background: var(--pf-paper); }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side-dots { display: none; }
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pf .pf-side::before { background: var(--pf-paper); }
+  .pf .pf-side-dots { display: none; }
+}
+@media (forced-colors: active) { .pf .pf-side { border-right: var(--pf-bw-1) solid CanvasText; } }
+
+/* In the sidebar the current link is a torn paper tag, stuck on a little crooked, with a dot screen on its free side.
+   Forced colours and strong contrast keep the plain ink fill above. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  /* Cream paper on the dark sheet; on the light sheet cream would vanish, so there the tag is ink. */
+  .pf .pf-side { --pf-tag: var(--pf-sticker-edge); --pf-tag-ink: var(--pf-edge); --pf-tag-shadow: var(--pf-edge); }
+  html[data-display-theme="light"] .pf .pf-side { --pf-tag: var(--pf-fg); --pf-tag-ink: var(--pf-paper); --pf-tag-shadow: color-mix(in srgb, var(--pf-edge) 28%, transparent); }
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"]) {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background: transparent;
+    color: var(--pf-tag-ink);
+    rotate: -1.6deg;
+    filter: drop-shadow(3px 4px 0 var(--pf-tag-shadow));
+  }
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    background:
+      radial-gradient(circle at center, color-mix(in srgb, var(--pf-tag-ink) 45%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+      var(--pf-tag);
+    mask:
+      var(--pf-paper-top) top / 216px 4px repeat-x,
+      var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+      var(--pf-paper-left) left / 4px 216px repeat-y,
+      var(--pf-paper-right) right / 4px 216px repeat-y,
+      linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+    clip-path: polygon(8px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 8px);
+  }
+  /* The dots stay off the words. */
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side :is(.pf-tabs a[aria-current="page"] > span, .pf-account-button[data-current="true"] .pf-account-name) {
+    padding-right: var(--pf-space-2);
+    background: var(--pf-tag);
+  }
+  html[data-hide-markings="true"] .pf .pf-side :is(.pf-tabs a[aria-current="page"], .pf-account-button[data-current="true"])::after { background: var(--pf-tag); }
+}
+
+/* Pointing at another link previews the tag: the same torn shape and tilt, faint, with the words left where they are. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  .pf .pf-side { --pf-tag-peek: color-mix(in srgb, var(--pf-tag) 13%, var(--pf-paper)); }
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side .pf-tabs a:not([aria-current="page"]):is(:hover, :focus-visible) { position: relative; isolation: isolate; background: transparent; }
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-side .pf-tabs a:not([aria-current="page"]):is(:hover, :focus-visible)::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    rotate: -1.6deg;
+    background:
+      linear-gradient(90deg, var(--pf-tag-peek) 58%, transparent 92%),
+      radial-gradient(circle at center, color-mix(in srgb, var(--pf-tag) 45%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+      var(--pf-tag-peek);
+    mask:
+      var(--pf-paper-top) top / 216px 4px repeat-x,
+      var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+      var(--pf-paper-left) left / 4px 216px repeat-y,
+      var(--pf-paper-right) right / 4px 216px repeat-y,
+      linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+    clip-path: polygon(8px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 8px);
+  }
+  html[data-hide-markings="true"] .pf .pf-side .pf-tabs a:not([aria-current="page"]):is(:hover, :focus-visible)::after { background: var(--pf-tag-peek); }
+}
+/* The preview settles into its tilt as it appears. */
+@keyframes pf-tag-peek { from { opacity: 0; rotate: 0deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-side .pf-tabs a:not([aria-current="page"]):is(:hover, :focus-visible)::after { animation: pf-tag-peek var(--pf-dur) var(--pf-ease); }
+}
+
 @media (forced-colors: active) {
-  .pf .pf-tabs a[aria-current="page"] { border-left-color: Highlight; color: Highlight; }
-  .pf .pf-bell[aria-current="page"] { border-color: Highlight; }
-  .pf .pf-side, .pf .pf-strip { border-color: CanvasText; box-shadow: none; }
+  .pf :is(.pf-side, .pf-strip, .pf-tabbar) { border-color: CanvasText; }
+  .pf .pf-tabs a[aria-current="page"], .pf .pf-tabbar-item:is([aria-current="page"], [data-current="true"]), .pf .pf-side .pf-account-button[data-current="true"] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
+/* Press feedback on the links, transform only (.ulpi/design/staff-builder-motion.md). */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-tabs a { transition: transform var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .pf-tabs a:active { transform: scale(0.98); }
 }
 
 /* ---- Bare pages (the creation wizard): no sidebar, no top bar, one centred column ---- */
@@ -135,68 +296,4 @@ html[data-larger-controls="true"] .pf :is(.pf-tabs a, .pf-bell) { min-height: 52
 @media (max-width: 899px) {
   .pf .a11y-tab { min-width: 32px; padding: 8px 3px; font-size: var(--pf-text-14); }
   .pf .a11y-shortcut[data-retracted="true"] { transform: none; }
-}
-
-.pf .pf-side-content { display: contents; }
-.pf-workbench .pf-side { padding: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; }
-/* Scroll the links independently so the drawer's paper still covers its entire viewport. */
-.pf-workbench .pf-side-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  padding: 12px 12px 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.pf-workbench .pf-side-head, .pf-workbench .pf-side-foot { border: 0; }
-/* Cut paper (brief .ulpi/design/platform-paper-refresh.md). The top bar is a floating sheet, as the homepage's is, and from
-   900px the sidebar is one too, as the Docs' is. The sheet, its shadow and the edge boil on hover come from .pf-paper
-   (styles/platform/paper.css); only the room around it is set here. */
-.pf-workbench .pf-strip { flex-wrap: wrap; border: 0; background: transparent; margin: var(--pf-space-2) var(--pf-space-2) 0; top: var(--pf-space-2); }
-@media (min-width: 900px) {
-  /* The wide bar is only as large as its chips. */
-  .pf-workbench .pf-strip { justify-self: end; align-self: start; margin: var(--pf-space-2) var(--pf-space-3) 0 0; padding: var(--pf-space-2) var(--pf-space-3); pointer-events: auto; }
-  /* The element keeps the full column; the sheet and the scrolling list sit inside it, so the list is clipped at the cut edge. */
-  .pf.pf-workbench .pf-side::before { inset: var(--pf-space-3) 2px var(--pf-space-3) var(--pf-space-3); }
-  .pf.pf-workbench .pf-side-content { margin: var(--pf-space-3) 2px var(--pf-space-3) var(--pf-space-3); padding: var(--pf-space-3) var(--pf-space-2); }
-  .pf-workbench:has(.pf-koi-side) .pf-side::before { opacity: 0; }
-  /* Short windows and large reading sizes: the sheet gives up its own spacing so the core box still fits under the ten links. */
-  .pf.pf-workbench .pf-side::before { inset-block: clamp(2px, calc(100vh - 796px), var(--pf-space-3)); }
-  .pf.pf-workbench .pf-side-content { margin-block: clamp(2px, calc(100vh - 796px), var(--pf-space-3)); padding-block: clamp(0px, calc(100vh - 796px), var(--pf-space-3)); }
-  .pf.pf-workbench .pf-tabs { margin-top: clamp(0px, calc(100vh - 788px), var(--pf-space-3)); }
-  .pf.pf-workbench .pf-tabs ul { gap: clamp(0px, calc(100vh - 798px), 2px); }
-}
-/* Stronger contrast and forced colours outline every sheet (paper.css). The bar gets no outline, as its chips have their own:
-   on a phone it stays a solid strip, on a wide screen it draws nothing. */
-@media (forced-colors: active), (prefers-contrast: more) {
-  .pf.pf-workbench .pf-strip.pf-paper { border: 0; }
-}
-html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf.pf-workbench .pf-strip.pf-paper { border: 0; }
-@media (min-width: 900px) {
-  .pf.pf-workbench .pf-strip.pf-paper { background: transparent; }
-}
-
-/* ---- Field Zine: a rust current-page rule. The sidebar keeps the text wordmark (owner, 3 Dec 2026). ---- */
-.pf.pf-workbench .pf-tabs a[aria-current="page"] { border-left-color: var(--pf-paper-title); }
-@media (forced-colors: active) { .pf.pf-workbench .pf-tabs a[aria-current="page"] { border-left-color: Highlight; } }
-
-/* The current link's one signal, the 2px bar, slides between links (SlidingPill.tsx). */
-.pf .pf-tabs { position: relative; }
-.pf .pf-side-mark { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; z-index: 1; }
-.pf .pf-side-mark::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--pf-link); }
-.pf.pf-workbench .pf-side-mark::before { background: var(--pf-paper-title); }
-.pf .pf-side-mark[data-ready="true"] { transition: transform var(--pf-dur-slide) var(--pf-ease), height var(--pf-dur-slide) var(--pf-ease); }
-@media not (forced-colors: active) {
-  .pf .pf-tabs[data-pill="on"] > .pf-side-mark { visibility: visible; }
-  .pf.pf .pf-tabs[data-pill="on"] a[aria-current="page"] { border-left-color: transparent; }
-}
-@media (prefers-reduced-motion: reduce) { .pf .pf-side-mark[data-ready="true"] { transition: none; } }
-html[data-motion-paused="true"] .pf .pf-side-mark { transition: none; }
-
-/* Press feedback on the sidebar links, transform only (.ulpi/design/staff-builder-motion.md). */
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .pf-tabs a { transition: transform var(--pf-dur-fast) var(--pf-ease); }
-  html:not([data-motion-paused="true"]) .pf .pf-tabs a:active { transform: scale(0.98); }
 }

@@ -8,9 +8,16 @@
 //   oreEstimateLine(hours, owner)  -> "About 25 Ore once approved." for the owner, null for anyone else or for no hours
 //   checkPhotoAlt(raw)             -> alt text rule: required, 200 characters at most
 //   previewEntry(input)            -> the model both the Preview and the public timeline draw an entry from
+//   photoAltText(fileName)         -> a first description for an uploaded photo, safe inside Markdown brackets
+//   photoMarkdown(alt, src)        -> the image line placed in an entry's text
+//   photosInText(body, photos)     -> [{ id, alt }] of the uploads the text shows: the writer saves exactly these
+//   photosOutsideText(body, photos) -> the photos the text does not show
+//   insertBlock(body, at, block)   -> body with the block on its own lines at that position, or at the end
+//   bodyWithPhotos(body, photos)   -> body with the saved photos it does not show placed after the text
 //   draftKey(projectId, entryId)   -> the sessionStorage key for the unsent text
 import { formatHours, JOURNAL_HOURS_MAX, type Checked } from "./journal";
 import { hoursToOre } from "./ledger";
+import { photoSrc } from "./media-url";
 
 // Lapse URL validation lives in lapse.ts, outside this client-safe writer module.
 
@@ -53,7 +60,49 @@ export function checkPhotoAlt(raw: unknown): Checked<string> {
   return { ok: true, value: alt };
 }
 
-export type PreviewPhoto = { id: string; alt: string; width: number; height: number };
+// A photo is placed in the text as Markdown, so the builder chooses where it sits (Stasis's session form). What the text shows is
+// what the entry holds: the description in the brackets is the photo's description.
+export const PHOTO_ALT_FALLBACK = "Photo for this entry";
+const IMAGE_LINE = /!\[([^\]]*)\]\(\s*([^)\s]+)[^)]*\)/g;
+const plainAlt = (value: string): string => value.replace(/[[\]()]/g, " ").replace(/\s+/g, " ").trim().slice(0, PHOTO_ALT_MAX);
+
+export function photoAltText(fileName: string): string {
+  return plainAlt(fileName.replace(/\.[A-Za-z0-9]+$/, "").replace(/[_-]+/g, " ")) || PHOTO_ALT_FALLBACK;
+}
+
+export const photoMarkdown = (alt: string, src: string): string => `![${plainAlt(alt) || PHOTO_ALT_FALLBACK}](${src})`;
+
+const shownImages = (body: string): Map<string, string> => new Map(Array.from(body.matchAll(IMAGE_LINE), (match) => [match[2], match[1]]));
+
+type PlacedPhoto = { id: string; alt: string; src?: string };
+
+export function photosInText(body: string, photos: readonly PlacedPhoto[]): { id: string; alt: string }[] {
+  const shown = shownImages(body);
+  return photos.flatMap((photo) => {
+    const alt = shown.get(photoSrc(photo));
+    return alt === undefined ? [] : [{ id: photo.id, alt: plainAlt(alt) || photo.alt || PHOTO_ALT_FALLBACK }];
+  });
+}
+
+export function photosOutsideText<T extends { id: string; src?: string }>(body: string, photos: readonly T[]): T[] {
+  const shown = shownImages(body);
+  return photos.filter((photo) => !shown.has(photoSrc(photo)));
+}
+
+export function insertBlock(body: string, at: number | null, block: string): string {
+  const cut = at === null ? body.length : Math.min(Math.max(0, at), body.length);
+  const before = body.slice(0, cut).replace(/\n+$/, "");
+  const after = body.slice(cut).replace(/^\n+/, "");
+  return [before, block, after].filter(Boolean).join("\n\n");
+}
+
+// An entry saved before photos could be placed lists them after its text, so the writer puts them there.
+export function bodyWithPhotos(body: string, photos: readonly PlacedPhoto[]): string {
+  const missing = photosOutsideText(body, photos);
+  return missing.length === 0 ? body : insertBlock(body, null, missing.map((photo) => photoMarkdown(photo.alt, photoSrc(photo))).join("\n\n"));
+}
+
+export type PreviewPhoto = { id: string; alt: string; width: number; height: number; src?: string };
 export type PreviewEntry = {
   title: string;
   hoursText: string;
@@ -65,11 +114,14 @@ export type PreviewEntry = {
 
 // The entry as a visitor reads it: title, date, hours, body, photos. The public timeline and the writer's Preview both build from
 // this, so they cannot drift apart. No Ore and no Lapse link: those are never part of the public model.
-export function previewEntry(input: { title: string; body: string; hours: number; date: Date; photos?: readonly PreviewPhoto[] }): PreviewEntry {
+export function previewEntry(input: { title: string; body: string; hours: number; date: Date; photos?: readonly PreviewPhoto[]; approvedMinutes?: number | null }): PreviewEntry {
   const title = input.title.replace(/\s+/g, " ").trim();
+  const hours = Number.isFinite(input.hours) ? input.hours : 0;
+  // A decided entry says what was approved, as Stasis's timeline does.
+  const kept = typeof input.approvedMinutes === "number" ? Math.round((input.approvedMinutes / 60) * 100) / 100 : null;
   return {
     title: title || "Untitled entry",
-    hoursText: `${formatHours(Number.isFinite(input.hours) ? input.hours : 0)} logged`,
+    hoursText: kept === null ? `${formatHours(hours)} logged` : kept === hours ? `${formatHours(kept)} approved` : `${kept} of ${formatHours(hours)} approved`,
     dateIso: input.date.toISOString(),
     body: input.body,
     empty: input.body.trim().length === 0,

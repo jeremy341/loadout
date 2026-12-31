@@ -29,10 +29,6 @@ export const STATUSES = {
   "in-progress": { label: "In progress", tone: "info" },
   equipped: { label: "Equipped", tone: "info" },
   done: { label: "Done", tone: "success" },
-  // Idea states (the builder idea board and the community idea page).
-  open: { label: "Open", tone: "info" },
-  taken: { label: "Taken", tone: "info" },
-  closed: { label: "Closed", tone: "neutral" },
   planned: { label: "Planned", tone: "info" },
   built: { label: "Built", tone: "success" },
   declined: { label: "Declined", tone: "neutral" },

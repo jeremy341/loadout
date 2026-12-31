@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The quiet navigation (eight sidebar links, an account area, an Explore tab row) and the Display button that replaced the fixed
+// The navigation (eight grouped links, the foot of the rail, an Explore tab row) and the Display settings that replaced the fixed
 // accessibility tab on the participant pages. Local development opens without sign-in as the builder test account (see platform.spec.ts).
 // Brief: .ulpi/design/platform-shell.md.
 
@@ -15,24 +15,21 @@ async function openProjects(page: Page) {
 }
 
 // Clicks that must work from the Projects page at 1440. Every step is one interaction; a path of two is the most any fixed address takes.
-// Addresses with an id (a project, a shop item, an idea) are reached from their list page and are covered by their own specs.
-type Step = { region: "sidebar" | "bar" | "account" | "explore" | "community" | "main"; name: string | RegExp };
+// Addresses with an id (a project, a shop item) are reached from their list page and are covered by their own specs.
+type Step = { region: "sidebar" | "foot" | "account" | "community" | "main"; name: string | RegExp };
 const SIDEBAR = (name: string): Step => ({ region: "sidebar", name });
 const PATHS: [string, RegExp, Step[]][] = [
   ["Projects", /\/dashboard\/projects$/, [SIDEBAR("Projects")]],
   ["Explore", /\/dashboard\/explore$/, [SIDEBAR("Explore")]],
-  ["Ideas", /\/dashboard\/ideas$/, [SIDEBAR("Explore"), { region: "explore", name: "Ideas" }]],
   ["Community", /\/dashboard\/community$/, [SIDEBAR("Community")]],
   ["Community Events", /\/dashboard\/community\/events$/, [SIDEBAR("Community"), { region: "community", name: "Events" }]],
-  ["Community's Ideas link", /\/dashboard\/ideas$/, [SIDEBAR("Community"), { region: "main", name: /^Ideas$/ }]],
   ["Community Leaderboard", /\/dashboard\/community\/leaderboard$/, [SIDEBAR("Community"), { region: "community", name: "Leaderboard" }]],
   ["Community News", /\/dashboard\/community\/news$/, [SIDEBAR("Community"), { region: "main", name: "All news" }]],
   ["Shop", /\/dashboard\/shop$/, [SIDEBAR("Shop")]],
   ["Expeditions", /\/dashboard\/shop\/expeditions$/, [SIDEBAR("Expeditions")]],
   ["Orders", /\/dashboard\/orders$/, [SIDEBAR("Orders")]],
   ["Docs", /\/docs\/start$/, [SIDEBAR("Docs")]],
-  ["Ledger (Ore chip)", /\/dashboard\/ledger$/, [{ region: "bar", name: /Ore/ }]],
-  ["Notifications (bell)", /\/dashboard\/notifications$/, [{ region: "bar", name: /^Notifications/ }]],
+  ["Ledger (Ore link)", /\/dashboard\/ledger$/, [{ region: "foot", name: /Ore/ }]],
   ["Profile", /\/dashboard\/profile$/, [{ region: "account", name: "Account" }, { region: "account", name: "Profile" }]],
   ["Referrals", /\/dashboard\/referrals$/, [{ region: "account", name: "Account" }, { region: "account", name: "Referrals" }]],
   ["Settings", /\/dashboard\/settings$/, [{ region: "account", name: "Account" }, { region: "account", name: "Settings" }]],
@@ -44,11 +41,10 @@ const PATHS: [string, RegExp, Step[]][] = [
 function target(page: Page, step: Step) {
   switch (step.region) {
     case "sidebar": return page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
-    case "bar": return page.locator(".pf-strip").getByRole("link", { name: step.name });
+    case "foot": return page.locator(".pf-side-foot").getByRole("link", { name: step.name });
     case "account": return step.name === "Account"
-      ? page.locator(".pf-strip").getByRole("button", { name: "Account" })
+      ? page.locator(".pf-side-foot").getByRole("button", { name: "Account" })
       : page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: step.name, exact: true });
-    case "explore": return page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: step.name, exact: true });
     // The row of Community tabs (This Era, Events, Leaderboard).
     case "community": return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: step.name, exact: typeof step.name === "string" });
     case "main": return page.locator("#platform-main").getByRole("link", { name: step.name }).first();
@@ -74,51 +70,68 @@ for (const [label, url, steps] of PATHS) {
 test("the Expeditions legacy address and the project routes that left the sidebar still answer", async ({ page, request }) => {
   const moved = await request.get("/dashboard/expeditions", { maxRedirects: 0 });
   expect(moved.status()).toBe(308);
-  for (const path of ["/dashboard/shop/expeditions", "/dashboard/orders", "/dashboard/ideas", "/dashboard/community/ideas", "/dashboard/ledger"]) {
+  for (const path of ["/dashboard/shop/expeditions", "/dashboard/orders", "/dashboard/ledger"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached({ timeout: 30000 });
   }
 });
 
-test("Explore has a Builders and Ideas control, and Ideas keeps Explore current in the sidebar", async ({ page }) => {
+test("Explore is one view, and the removed Ideas addresses land on it", async ({ page }) => {
   await setup(page, 1440, 900);
-  await page.goto("/dashboard/explore");
-  const tabs = page.getByRole("navigation", { name: "Explore sections" });
-  await expect(tabs.getByRole("link")).toHaveText(["Builders", "Ideas"]);
-  await expect(tabs.getByRole("link", { name: "Builders" })).toHaveAttribute("aria-current", "page");
-  await tabs.getByRole("link", { name: "Ideas" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/ideas$/);
-  await expect(page.getByRole("navigation", { name: "Explore sections" }).getByRole("link", { name: "Ideas" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/dashboard/ideas");
+  await expect(page).toHaveURL(/\/dashboard\/explore$/, { timeout: 30000 });
+  await expect(page.getByRole("navigation", { name: "Explore sections" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
 });
 
-test("the sidebar's current link has one signal: a 2px indicator and no marker, plate or capitals", async ({ page }) => {
+test("the current link has one signal: a paper tag in the rail, an ink fill in the bottom bar", async ({ page }) => {
   await setup(page, 1440, 900);
   await openProjects(page);
-  const current = page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects" });
-  const other = page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Explore" });
-  await expect(current).toHaveCSS("border-left-width", "2px");
-  await expect(current).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // The tag's colours follow the theme, and the rail is see-through, so they are read from their tokens.
+  const [ink, tagInk, tag] = await page.locator(".pf-side").evaluate((side) => {
+    const probe = side.appendChild(document.createElement("span"));
+    const read = (token: string) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    const colours = [getComputedStyle(side).color, read("--pf-tag-ink"), read("--pf-tag")];
+    probe.remove();
+    return colours;
+  });
+  const tagFill = (element: Element) => getComputedStyle(element, "::after").backgroundColor;
+  const nav = page.getByRole("navigation", { name: "Participant" });
+  const current = nav.getByRole("link", { name: "Projects" });
+  const other = nav.getByRole("link", { name: "Explore" });
+  await expect(current).toHaveCSS("color", tagInk);
+  expect(await current.evaluate(tagFill)).toBe(tag);
+  await expect(other).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  expect(await other.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
+  // Hovering the current link must not take its tag away.
+  await current.hover();
+  expect(await current.evaluate(tagFill)).toBe(tag);
   for (const link of [current, other]) {
     await expect(link).toHaveCSS("text-transform", "none");
     await expect(link).toHaveCSS("letter-spacing", "normal");
     await expect(link).toHaveCSS("min-height", "44px");
     expect(await link.evaluate((element) => getComputedStyle(element, "::before").content)).toBe("none");
   }
-  await expect(other).toHaveCSS("border-left-color", "rgba(0, 0, 0, 0)");
+  await page.setViewportSize({ width: 390, height: 800 });
+  const bar = page.getByRole("navigation", { name: "Main", exact: true });
+  await expect(bar.getByRole("link", { name: "Projects" })).toHaveCSS("background-color", ink);
+  await expect(bar.getByRole("link", { name: "Explore" })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // A page that only the sheet leads to fills More.
+  await page.goto("/dashboard/orders");
+  await expect(bar.getByRole("button", { name: "More" })).toHaveCSS("background-color", ink, { timeout: 30000 });
 });
 
 // ---- Display lives under Settings: the same dialog, the same focus return, no fixed tab, no button in the top bar ----
 
 for (const width of [1440, 700, 390]) {
-  test(`at ${width}: the top bar and the drawer have no Display button; Settings opens the dialog and focus returns`, async ({ page }) => {
+  test(`at ${width}: the shell has no Display button; Settings opens the dialog and focus returns`, async ({ page }) => {
     await setup(page, width, 900);
     await openProjects(page);
     await expect(page.locator(".a11y-tab, .a11y-shortcut")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveCount(0);
-    // The bell is a full 44px target.
-    const bell = await page.locator(".pf-strip").getByRole("link", { name: /^Notifications/ }).boundingBox();
-    expect(bell && bell.width >= 44 && bell.height >= 44).toBe(true);
     await page.goto("/dashboard/settings?tab=display");
     const open = page.getByRole("button", { name: "Open display settings" });
     // The button is server-rendered disabled until the client has mounted the dialog, so a key press before then does nothing.
@@ -180,10 +193,10 @@ for (const path of ["/dashboard/projects", "/dashboard/shop", "/dashboard/settin
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30000 });
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(scroll).toBeLessThanOrEqual(0);
-    // The shell keeps its drawer. The new-project room has no Display button, only its own Close, and it scrolls inside itself.
+    // The shell keeps its More sheet. The new-project room has no Display button, only its own Close, and it scrolls inside itself.
     await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
     if (path !== "/dashboard/projects/new") {
-      await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole("link", { name: "Close" })).toBeVisible();
       expect(await page.locator(".pf-wiz-scroll").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);

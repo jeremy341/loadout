@@ -28,6 +28,10 @@ This is a draft rule, and it is not switched on yet. When a project is finally a
 
 Your download includes your legal name, birth date, address and when a record was sent. A download made with an [API key](/docs/api) leaves out the name, birth date and address. Deleting your account removes what LOADOUT holds and deletes your rows in that Airtable table. A record already forwarded to the shared database has to be removed there: ask the team.
 
+## Journal photos {#journal-photos}
+
+This is a draft rule. A photo you add to a journal entry may be stored on the Hack Club CDN, after its location and camera data are removed. It has its own web address, and anyone who has that address can open the photo without signing in. Taking a photo out of an entry, or deleting the entry, the project or your account, asks the CDN to delete the file.
+
 ## Public stats {#stats}
 
 Your handle and your hours can appear on the [leaderboard](/docs/community#leaderboard) and in public stats, but only if you turn that on. It starts **off**. When it's on, people see your handle and your hours and nothing else. Turning it off takes effect straight away. The leaderboard counts synced tracker hours, not approved hours.
@@ -48,7 +52,7 @@ This is a draft rule: deleted data can stay for a while in database backups, whe
 
 ### What is removed {#removed}
 
-Your projects, journal entries and photos, comments, kudos, ideas and votes, bookmarks, wishlist, follows and blocks, notifications, sessions, API keys, Toolbelt uses, event RSVPs, poll votes, referrals, collaborator links, and any linked tracker data such as synced Hackatime time.
+Your projects, journal entries and photos, comments, kudos, bookmarks, wishlist, follows and blocks, notifications, sessions, API keys, Toolbelt uses, event RSVPs, poll votes, referrals, collaborator links, and any linked tracker data such as synced Hackatime time.
 
 If your approved hours were on a project someone else owns, those hours stop counting toward that project. Pending Ore you were due from that project is reversed.
 

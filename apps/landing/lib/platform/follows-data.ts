@@ -14,7 +14,7 @@ import { cleanHandle } from "./clean-handle";
 import { isBlockedEitherWay, lockPairAndCheckBlock, notBlockedWith } from "./blocks-data";
 import { canFollow, FOLLOW_LIST_MAX, followTitle } from "./follows";
 import { db } from "./db";
-import { notify } from "./notifications-data";
+import { tell } from "./notices";
 import { createRateLimiter } from "./rate-limit";
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
@@ -49,7 +49,8 @@ export async function followBuilder(viewerId: string, rawHandle: unknown): Promi
     throw e;
   }
   const viewer = await db().person.findUnique({ where: { id: viewerId }, select: { handle: true } });
-  await notify(target.id, "follow", { title: followTitle(viewer?.handle ?? null), href: viewer?.handle ? `/dashboard/builders/${viewer.handle}` : undefined });
+  // One key per pair, so following, unfollowing and following again sends one message.
+  await tell(target.id, "follow", { title: followTitle(viewer?.handle ?? null), href: viewer?.handle ? `/dashboard/builders/${viewer.handle}` : undefined }, `follow:${viewerId}`);
   return { ok: true };
 }
 

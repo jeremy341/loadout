@@ -21,15 +21,31 @@ Builders cannot talk to each other. No forum, threads, discussion, comments, rep
 
 ## This Era (`/dashboard/community`)
 
-Layout of 27 December 2026: one main thing per page, and only real objects are paper sheets. Paper, faces, colours, sprites and the sidebar are unchanged. Top to bottom:
+Layout of 31 December 2026, changed the same day after the owner saw it built. The owner did not like the loose "Your part" block, the two bare lists at the side or the reward levels as a text table, and asked for no "Start a project" button. The Era meter stays the main thing. Sections that are not the goal rows sit on torn paper. Top to bottom:
 
-1. **The Era panel** (`EraHero`), the main thing. One paper sheet: "This Era", the Era's name, "n more to hit the goal", and "of n Era Points, from everyone". A provisional target adds "Provisional target". A **28-cell meter** fills with the Era's points. The cells light once per page load, 120ms each with a 45ms step from 150ms, so the last cell lands under 1.5 seconds. The power-on is off under reduced motion and paused motion. No earlier Era, next Era or stage count appears anywhere.
-2. **Under it, between two rules** (`EraSide`), no sheets:
-   - **Your part.** The viewer's Era Points from approved hours, the +10% Ore note, and a "Start a project" button.
-   - **When the goal is hit.** A dashed `?` mark and one line that reveals nothing, then "How Eras work" and "Ideas" (`/dashboard/ideas`).
-3. **Two columns** from 1100px, one below that and at 150% and 200% reading size.
-   - *Wide column.* **Next up** (`NextUp`): the soonest upcoming or running team event as a ticket sheet, with its status, UTC time, body, count going (never who) and the RSVP, the only filled button on the page. With no such event: one plain line and "All events". **Shared goals** (`SharedGoals`, `id="goals"`): ruled rows with title, met or end day, body and a `GoalBar` with figures written out. A closed goal keeps its place and says so. The Era's own goal is not repeated.
-   - *Side column.* **Latest power added** (`EraLatest`): the three projects that added Era Points most recently, newest first, as ruled rows. A feed, not a ranking. **News:** the latest two notes as ruled rows, then "All news".
+1. **Sample note**, only with preview figures: one line, "Sample preview" and what is made up.
+2. **The Era sheet** (`EraHero`). "This Era", the Era's name, "n more to hit the goal", and "of n Era Points, from everyone". A provisional target adds "Provisional target".
+   - The **28-cell meter**, powering on once per page load. The viewer's own points (clamped to the total shown) are drawn in a second colour with a dot screen, at the end of the filled cells.
+   - A `?` sticker at the end of the meter.
+   - Under the meter, on the left, the **key to the viewer's cells**: the swatch and "n Era Points from your approved hours" (or "No Era Points from your approved hours yet."), then the +10% Ore note. It never says "of those": in the sample preview the total is made up and the viewer's figure is real.
+   - On the right, one line that reveals nothing ("Sealed until the owner advances the Era." once ready), then "How Eras work".
+3. **Next event** (`NextUp`) beside **Latest power added** (`EraLatest`), from 1100px; one column below that and at 150% and 200% reading size. With no points added, Next event takes the whole row.
+   - Next event: the day, the title, the status and UTC time, the RSVP (the only filled button on the page) and the count going (never who). With no event: one plain line and "All events".
+   - Latest power added: newest first, each row led by its "+n" figure, then the project and builder. A feed, not a ranking.
+4. **Shared goals** (`SharedGoals`, `id="goals"`) beside **News**, the same columns.
+   - Goals are not boxed: one row a goal with title, met or end day, the ten-cell bar with its reward marks, and "n of m". Each row opens (`details`) to the text, what it counts, the reward levels and "This goal is closed." The percentage is not shown; screen readers still hear it.
+   - **Reward levels, labelled provisional**, are stops down one line. Each stop is its threshold; the line fills up to the goal's current figure. A reached stop is a stuck-on torn stamp and says "Reached"; one ahead is a dashed slot, like the sealed `?`, and says "n to go" ("Not reached" once the goal is closed).
+   - News: the latest two titles with their days, then "All news".
+
+Goal, news and next-event titles use the body font, not the pixel heading font, so they stay readable at row size.
+
+### Effects, borrowed from the sidebar
+
+- The Era sheet carries the sidebar's **dot screen** (`SideDots`): dots on its free right side that lean away from the pointer. Drawn once and still under paused or reduced motion.
+- A goal, news or latest-power row under the pointer or keyboard focus shows a faint **torn tag**, as an unvisited sidebar link does. An **open goal** wears the full tag, as the current page does.
+- The `?` and the reached stamps are the same torn sticker, tilted.
+- "All news", "All events" and "How Eras work" are **tag buttons** (`Button variant="tag"`): a small torn slip with an arrow, faint at rest and stuck on whole under the pointer or focus.
+- All of them are decoration: off for forced colours and strong contrast, and the dots also for Hide extra markings. Text stays on a solid colour, and "Reached" is written out.
 
 ### The Era rules
 
@@ -46,7 +62,7 @@ From `lib/platform/era-points-data.ts` and `lib/platform/era-points.ts`:
 | --- | --- |
 | Configured, below target | The name, the points, the target with the Provisional label, the points remaining |
 | Configured, target reached | "Ready to advance" |
-| Configured, no approved rows | Zero points, and an empty latest-contributions line |
+| Configured, no approved rows | Zero points, and no latest-contributions section |
 | No Era configured, production | "Coming soon. There is no live Era yet." No fixture points, no target, no contribution names |
 | No live Era, sample preview | The "Sample preview" callout and the fixture values |
 | Database error | The route's error boundary (`community/error.tsx`) and its retry on navigation |
@@ -89,8 +105,8 @@ Approved hours, the weekly and all-time views, with ties shared (1, 2, 2, 4), an
 | Tabs and the page map | `app/_components/platform/community/CommunityTabs.tsx`, `lib/platform/community.ts` |
 | Page head | `app/_components/platform/community/CommunityHead.tsx` |
 | The Era panel | `app/_components/platform/community/EraHero.tsx`, `GoalBar.tsx` |
-| The side column | `app/_components/platform/community/EraSide.tsx` |
-| Next up and shared goals | `app/_components/platform/community/NextUp.tsx`, `SharedGoals.tsx` |
+| Latest power added | `app/_components/platform/community/EraSide.tsx` |
+| Next event and shared goals | `app/_components/platform/community/NextUp.tsx`, `SharedGoals.tsx` |
 | News list | `app/_components/platform/community/NewsList.tsx` |
 | Events and sessions | `app/_components/platform/community/EventCard.tsx`, `EventTimes.ts`, `RsvpButton.tsx`, `SessionRow.tsx` |
 | Leaderboard | `app/_components/platform/community/LeaderTable.tsx` |

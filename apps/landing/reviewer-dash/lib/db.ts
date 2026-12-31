@@ -300,18 +300,6 @@ export interface ShippedProject extends Pick<ProjectRow, (typeof QUEUE_FIELDS)[n
   reviewed_at?: string | null;
 }
 
-export interface IdeaWithUser {
-  id: number;
-  user_id: string;
-  title: string;
-  body: string;
-  created_at: string;
-  banned_at: string | null;
-  ban_reason: string;
-  ban_by: string;
-  users?: Pick<UserRow, "id" | "display_name" | "real_name"> | null;
-}
-
 export interface RobertReviewRow {
   id: number;
   name: string;

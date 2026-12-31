@@ -20,8 +20,11 @@ import { lockPairAndCheckBlock, notBlockedWith } from "./blocks-data";
 import { db } from "./db";
 import { acceptTitle, canInvite, canRemove, canRespond, inviteTitle, LIMIT_STATUSES } from "./collaborators";
 import { clipText } from "./notifications";
-import { notify } from "./notifications-data";
+import { tell } from "./notices";
 import { createRateLimiter } from "./rate-limit";
+
+// Part of a notice's key, so inviting someone again on another day sends a new message.
+const today = (): string => new Date().toISOString().slice(0, 10);
 
 export type WriteResult = { ok: true } | { ok: false; message: string };
 export type InviteRow = { projectId: string; projectTitle: string; ownerHandle: string | null };
@@ -91,10 +94,10 @@ export async function inviteCollaborator(ownerId: string, projectId: unknown, ra
     return { ok: true as const, targetId: target.id, projectTitle: project.title, ownerHandle: project.ownerHandle };
   });
   if (!result.ok) return result;
-  await notify(result.targetId, "collab-invite", {
+  await tell(result.targetId, "collab-invite", {
     title: inviteTitle(result.ownerHandle, result.projectTitle),
     href: `/dashboard/projects/${projectId}`,
-  });
+  }, `invite:${projectId}:${today()}`);
   return { ok: true };
 }
 
@@ -130,10 +133,10 @@ export async function respondToInvite(personId: string, projectId: unknown, rawD
 
   if (status === "accepted") {
     const me = await db().person.findUnique({ where: { id: personId }, select: { handle: true } });
-    await notify(row.project.ownerId, "collab-accepted", {
+    await tell(row.project.ownerId, "collab-accepted", {
       title: acceptTitle(me?.handle ?? null, row.project.title),
       href: `/dashboard/projects/${projectId}`,
-    });
+    }, `accepted:${projectId}:${personId}:${today()}`);
   }
   return { ok: true };
 }

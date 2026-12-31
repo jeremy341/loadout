@@ -412,7 +412,7 @@ test("Settings checks the source and demo addresses with plain messages and save
   await openProjectTab(page, "settings");
   await expect(page.getByRole("region", { name: "Project details" }).getByLabel(/^Source code address/)).toHaveValue("https://github.com/example-handle/spec-tool");
   await expect(page.getByRole("region", { name: "Project details" }).getByLabel(/^Demo address/)).toHaveValue("https://spec-tool.example/demo");
-  await page.getByRole("link", { name: `← Back to ${name}` }).click();
+  await page.getByRole("link", { name: `Back to ${name}` }).click();
   await expect(page.getByRole("link", { name: /^Source/ })).toHaveAttribute("href", "https://github.com/example-handle/spec-tool", { timeout: 30000 });
   await expect(page.getByRole("link", { name: /^Demo/ })).toHaveAttribute("href", "https://spec-tool.example/demo");
 });

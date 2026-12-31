@@ -27,11 +27,12 @@ describe("sample fallback", () => {
 });
 
 describe("review payouts", () => {
-  test("amounts are whole Ore above zero", () => {
+  test("amounts are Ore above zero, with at most one decimal", () => {
     expect(checkPayoutAmount(10).ok).toBe(true);
     expect(checkPayoutAmount(0).ok).toBe(false);
     expect(checkPayoutAmount(-5).ok).toBe(false);
-    expect(checkPayoutAmount(2.5).ok).toBe(false);
+    expect(checkPayoutAmount(2.5).ok).toBe(true);
+    expect(checkPayoutAmount(2.55).ok).toBe(false);
     expect(checkPayoutAmount("10").ok).toBe(false);
   });
 

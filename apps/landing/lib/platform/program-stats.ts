@@ -142,7 +142,7 @@ export async function loadProgramStats(days: StatWindow, now: Date = new Date())
       select: { createdAt: true, projects: { where: { OR: [{ firstShippedAt: { not: null } }, { submittedAt: { not: null } }] }, select: { id: true }, take: 1 } },
     }),
     db().project.findMany({ where: { submittedAt: { gte: before, lt: end } }, select: { submittedAt: true, track: true, firstPassAt: true, ownerId: true } }),
-    db().reviewPayout.groupBy({ by: ["reviewerId"], where: { status: { not: "cancelled" }, createdAt: { gte: since, lt: end } }, _count: { _all: true }, _sum: { amountOre: true } }),
+    db().reviewPayout.groupBy({ by: ["reviewerId"], where: { status: { not: "cancelled" }, createdAt: { gte: since, lt: end } }, _count: { _all: true }, _sum: { amountTenths: true } }),
   ]);
   const top = [...payouts].sort((a, b) => b._count._all - a._count._all || a.reviewerId.localeCompare(b.reviewerId)).slice(0, LEADERBOARD_ROWS);
   const named = top.length ? await db().person.findMany({ where: { id: { in: top.map((row) => row.reviewerId) } }, select: { id: true, displayName: true } }) : [];
@@ -187,7 +187,7 @@ export async function loadProgramStats(days: StatWindow, now: Date = new Date())
       id: row.reviewerId,
       name: names.get(row.reviewerId) ?? "Former staff",
       verdicts: row._count._all,
-      payOre: row._sum.amountOre ?? 0,
+      payOre: (row._sum.amountTenths ?? 0) / 10,
       change: verdictsBefore.length ? row._count._all - (verdictsBefore.find((b) => b.reviewerId === row.reviewerId)?._count._all ?? 0) : null,
     })),
   };

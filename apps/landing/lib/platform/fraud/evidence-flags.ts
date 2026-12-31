@@ -8,6 +8,7 @@
 //   EVIDENCE_FLAG_KINDS                      the kinds, in the order the desk lists them
 //   evidenceFlags(input)                     pure: the flags for one ship, most serious first
 //   normalizeJournalText(text)               pure: the text two entries are compared by
+import { MARKDOWN_IMAGE } from "../text-evidence";
 
 export const EVIDENCE_FLAG_KINDS = ["copied-journal", "marathon-day", "hours-gap", "idle-journal"] as const;
 export type EvidenceFlagKind = (typeof EVIDENCE_FLAG_KINDS)[number];
@@ -52,7 +53,8 @@ export type EvidenceFlagInput = {
 };
 
 export function normalizeJournalText(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // Photos placed in the text are left out, so a copied entry still matches when only its photos differ.
+  return text.replace(MARKDOWN_IMAGE, " ").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 const dayOf = (at: Date): string => at.toISOString().slice(0, 10);

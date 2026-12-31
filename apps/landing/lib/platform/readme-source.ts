@@ -39,11 +39,45 @@ const README_CACHE_MAX = 500;
 const readmeCache = new Map<string, { text: string; expires: number }>();
 const repoFilesCache = new Map<string, { files: string[]; expires: number }>();
 
+// A page that only shows the ship check may ask to remember a failed read for a minute, so each view does not wait out GitHub's
+// timeout again. The submit action never asks, so it always tries for itself.
+export type ReadOptions = { rememberFailure?: boolean };
+const FAILURE_MS = 60 * 1000;
+const readmeFailures = new Map<string, number>();
+const repoFilesFailures = new Map<string, number>();
+
+const failedLately = (failures: Map<string, number>, key: string): boolean => (failures.get(key) ?? 0) > Date.now();
+
+function noteRead(failures: Map<string, number>, key: string, failed: boolean): void {
+  failures.delete(key);
+  if (!failed) return;
+  if (failures.size >= README_CACHE_MAX) {
+    const oldest = failures.keys().next().value;
+    if (oldest !== undefined) failures.delete(oldest);
+  }
+  failures.set(key, Date.now() + FAILURE_MS);
+}
+
+// One GitHub API call. LOADOUT_GITHUB_TOKEN raises the limit from 60 calls an hour. It only ever goes to api.github.com. A 401 with a
+// token is about the token (expired or revoked), not the repository: read it as a visitor instead.
+async function githubGet(path: string, accept: string, agent: string, fetchImpl: typeof fetch): Promise<Response> {
+  const read = (token: string | undefined) =>
+    fetchImpl(`https://api.github.com/repos/${path}`, {
+      headers: { Accept: accept, "User-Agent": agent, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: "error",
+    });
+  const token = process.env.LOADOUT_GITHUB_TOKEN?.trim();
+  const response = await read(token);
+  return response.status === 401 && token ? read(undefined) : response;
+}
+
 // A complete repository tree is needed before a missing hardware file can block. Truncated or unreadable trees wait instead.
-// This unauthenticated request uses the same GitHub-only allowlist and five-second timeout as the README fetch.
+// It uses the same GitHub-only allowlist, token and five-second timeout as the README fetch.
 export async function fetchGithubRepoFiles(
   repoUrl: string | null | undefined,
   fetchImpl: typeof fetch = fetch,
+  { rememberFailure = false }: ReadOptions = {},
 ): Promise<string[] | null> {
   const repo = parseGithubRepo(repoUrl);
   if (!repo) return null;
@@ -53,9 +87,11 @@ export async function fetchGithubRepoFiles(
   if (cacheable) {
     const hit = repoFilesCache.get(key);
     if (hit && hit.expires > Date.now()) return [...hit.files];
+    if (rememberFailure && failedLately(repoFilesFailures, key)) return null;
   }
 
   const files = await readRepoFiles(repo, fetchImpl);
+  if (cacheable) noteRead(repoFilesFailures, key, files === null);
   if (cacheable && files !== null) {
     if (repoFilesCache.size >= README_CACHE_MAX) {
       const oldest = repoFilesCache.keys().next().value;
@@ -68,14 +104,7 @@ export async function fetchGithubRepoFiles(
 
 async function readRepoFiles(repo: GithubRepo, fetchImpl: typeof fetch): Promise<string[] | null> {
   try {
-    const response = await fetchImpl(`https://api.github.com/repos/${repo.owner}/${repo.repo}/git/trees/HEAD?recursive=1`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "loadout-repo-file-check",
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      redirect: "error",
-    });
+    const response = await githubGet(`${repo.owner}/${repo.repo}/git/trees/HEAD?recursive=1`, "application/vnd.github+json", "loadout-repo-file-check", fetchImpl);
     if (!response.ok) return null;
     const data = await response.json() as { tree?: unknown; truncated?: unknown };
     if (data.truncated !== false || !Array.isArray(data.tree)) return null;
@@ -97,15 +126,19 @@ async function readRepoFiles(repo: GithubRepo, fetchImpl: typeof fetch): Promise
 // Forget the README read for one repository, so the review desk's "Re-run the evidence" reads it again.
 export function forgetGithubReadme(url: string | null | undefined): void {
   const repo = parseGithubRepo(url);
-  if (repo) readmeCache.delete(`${repo.owner}/${repo.repo}`.toLowerCase());
+  if (!repo) return;
+  const key = `${repo.owner}/${repo.repo}`.toLowerCase();
+  readmeCache.delete(key);
+  readmeFailures.delete(key);
 }
 
 // Successful answers (a README, or "" for none) are kept for ten minutes, so a reload or a test run does not spend the
-// unauthenticated GitHub allowance (60 calls an hour) again. Transient failures (null) are never cached. Only the default
-// fetch is cached; injected fetchers always run.
+// unauthenticated GitHub allowance (60 calls an hour) again. A transient failure (null) is only remembered for a
+// caller that asks (ReadOptions). Only the default fetch is cached; injected fetchers always run.
 export async function fetchGithubReadme(
   repoUrl: string | null | undefined,
   fetchImpl: typeof fetch = fetch,
+  { rememberFailure = false }: ReadOptions = {},
 ): Promise<string | null> {
   const repo = parseGithubRepo(repoUrl);
   // A source that is not a recognizable GitHub repo has no README we can check. Fail closed rather than wait forever.
@@ -115,8 +148,10 @@ export async function fetchGithubReadme(
   if (cacheable) {
     const hit = readmeCache.get(key);
     if (hit && hit.expires > Date.now()) return hit.text;
+    if (rememberFailure && failedLately(readmeFailures, key)) return null;
   }
   const text = await readFromGithub(repo, fetchImpl);
+  if (cacheable) noteRead(readmeFailures, key, text === null);
   if (cacheable && text !== null) {
     if (readmeCache.size >= README_CACHE_MAX) {
       const oldest = readmeCache.keys().next().value;
@@ -130,22 +165,7 @@ export async function fetchGithubReadme(
 async function readFromGithub(repo: GithubRepo, fetchImpl: typeof fetch): Promise<string | null> {
   try {
     // The readme endpoint returns the default branch's README in raw form, whatever its file name.
-    const read = (token: string | undefined) =>
-      fetchImpl(`https://api.github.com/repos/${repo.owner}/${repo.repo}/readme`, {
-        headers: {
-          Accept: "application/vnd.github.raw",
-          "User-Agent": "loadout-readme-check",
-          // LOADOUT_GITHUB_TOKEN raises the limit from 60 calls an hour. It only ever goes to api.github.com.
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        redirect: "error",
-      });
-    const token = process.env.LOADOUT_GITHUB_TOKEN?.trim();
-    let response = await read(token);
-    // 401 with a token is about the token (expired or revoked), not the repository: read it as a visitor instead of telling
-    // every builder their repository has no README.
-    if (response.status === 401 && token) response = await read(undefined);
+    const response = await githubGet(`${repo.owner}/${repo.repo}/readme`, "application/vnd.github.raw", "loadout-readme-check", fetchImpl);
     if (response.status === 404) return "";
     // GitHub answers 403 with an exhausted rate limit; that is temporary, not a missing README.
     const rateLimited = response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0";

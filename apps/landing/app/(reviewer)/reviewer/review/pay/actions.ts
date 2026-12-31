@@ -57,7 +57,7 @@ export async function payEveryone(): Promise<FormState> {
   for (const due of (await payableByReviewer()).filter((entry) => entry.ore > 0)) {
     const result = await payReviewer(due.reviewerId, access.session.personId).catch(() => null);
     if (result?.ok) {
-      ore += result.ore;
+      ore = (Math.round(ore * 10) + Math.round(result.ore * 10)) / 10;
       people += 1;
     } else failed += 1;
   }

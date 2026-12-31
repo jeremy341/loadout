@@ -37,7 +37,10 @@ export function formatUsd(cents: number): string {
 }
 
 export function formatOre(ore: number): string {
-  return `${Math.round(ore).toLocaleString("en-GB")} Ore`;
+  // Staff pay comes in tenths and keeps them; an estimate with more places is shown whole.
+  const tenths = Math.round(ore * 10);
+  const shown = Math.abs(ore * 10 - tenths) < 1e-6 ? tenths / 10 : Math.round(ore);
+  return `${shown.toLocaleString("en-GB")} Ore`;
 }
 
 // What the platform costs per day of the run, in cents. 30000 / 80 = 375.

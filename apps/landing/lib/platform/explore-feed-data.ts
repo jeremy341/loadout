@@ -33,18 +33,20 @@ export async function loadFeedPage(
     track: filter.track,
     savedOnly: filter.saved,
     openSourceFirst: true,
+    flagshipFirst: true,
     limit: FEED_PAGE_SIZE,
     offset,
   });
   const ids = rows.map((row) => row.id);
-  const [kudos, given, journal, mine, covers] = await Promise.all([
+  const [kudos, given, journal, facts, covers] = await Promise.all([
     kudosCounts(ids),
     kudosGivenIds(viewerId, ids),
     journalSummaries(ids),
-    ids.length ? db().project.findMany({ where: { id: { in: ids }, ownerId: viewerId }, select: { id: true } }) : Promise.resolve([]),
+    ids.length ? db().project.findMany({ where: { id: { in: ids } }, select: { id: true, ownerId: true, flagshipAt: true } }) : Promise.resolve([]),
     coversOf(ids),
   ]);
-  const own = new Set(mine.map((p) => p.id));
+  const own = new Set(facts.filter((p) => p.ownerId === viewerId).map((p) => p.id));
+  const flagships = new Set(facts.filter((p) => p.flagshipAt !== null).map((p) => p.id));
   const cards = rows.map<FeedCard>((row) => ({
     id: row.id,
     title: row.title,
@@ -58,6 +60,7 @@ export async function loadFeedPage(
     kudos: kudos[row.id] ?? 0,
     kudosGiven: given[row.id] ?? false,
     own: own.has(row.id),
+    flagship: flagships.has(row.id),
     entries: journal[row.id]?.entries ?? 0,
     lastAt: journal[row.id]?.lastAt ?? null,
     cover: covers[row.id] ?? null,

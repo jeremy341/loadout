@@ -12,6 +12,8 @@
 //       "by:handle" work inside q. opts.track wins over a track typed in q. Rows are ranked with rankResults over the newest
 //       SEARCH_WINDOW matches (so ordering is exact inside that window); total is the exact count of matches.
 //       openSourceFirst: with no search words, projects that have a source address come first (stable).
+//       flagshipFirst: with no search words, projects a reviewer marked as a Flagship come before everything else, newest mark
+//       first, however old the project is.
 //   listBookmarks(viewerId, { limit? = 50, offset? }) -> BookmarkRow[]     SearchRow + savedAt (ISO), newest saved first; drops
 //       anything the viewer may no longer see (unapproved, banned owner); the viewer's own projects stay
 //   isBookmarked(viewerId, projectId) -> boolean
@@ -69,6 +71,7 @@ export type SearchOptions = {
   excludeProjectId?: string;
   // Browse order (no search words): projects with a source address come before the rest. Search keeps its relevance order.
   openSourceFirst?: boolean;
+  flagshipFirst?: boolean;
   limit?: number;
   offset?: number;
 };
@@ -175,6 +178,10 @@ async function fetchWindow(where: Where): Promise<Candidate[]> {
   return db().project.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: SEARCH_WINDOW, select });
 }
 
+async function fetchFlagships(where: Where): Promise<Candidate[]> {
+  return db().project.findMany({ where: { AND: [where ?? {}, { flagshipAt: { not: null } }] }, orderBy: [{ flagshipAt: "desc" }, { id: "asc" }], take: SEARCH_WINDOW, select });
+}
+
 async function decorate(viewerId: string, rows: Candidate[]): Promise<SearchRow[]> {
   const ids = rows.map((r) => r.id);
   const [counts, saved] = await Promise.all([usedByCounts(ids), bookmarkedIds(viewerId, ids)]);
@@ -187,8 +194,13 @@ export async function searchProjects(viewerId: string, opts: SearchOptions = {})
   const { where, tokens } = matchWhere(viewerId, opts);
   const window = await fetchWindow(where);
   const total = window.length < SEARCH_WINDOW ? window.length : await db().project.count({ where });
-  const relevant = rankResults(await decorate(viewerId, window), tokens);
-  const ranked = opts.openSourceFirst && tokens.length === 0 ? openSourceFirst(relevant) : relevant;
+  // A Flagship can be older than the window, so the marked projects are read on their own.
+  const flagships = opts.flagshipFirst && tokens.length === 0 ? await fetchFlagships(where) : [];
+  const marked = new Set(flagships.map((row) => row.id));
+  const rest = window.filter((row) => !marked.has(row.id));
+  const relevant = rankResults(await decorate(viewerId, rest), tokens);
+  const browsed = opts.openSourceFirst && tokens.length === 0 ? openSourceFirst(relevant) : relevant;
+  const ranked = flagships.length ? [...(await decorate(viewerId, flagships)), ...browsed] : browsed;
   return { rows: ranked.slice(offset, offset + limit), total };
 }
 

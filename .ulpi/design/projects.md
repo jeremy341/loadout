@@ -12,9 +12,11 @@ The builder's own project, read as a working record. The list is a calm grid. Th
 
 ## Projects list
 
-- Header: the title only. No greeting, no widgets, no lead line.
+- Header: the title, one lead line (how many projects, and the hours waiting for review when there are any) and the one filled button, "+ New project". No greeting, no widgets, no Next up box. With no project yet the empty state holds the button instead.
+- A section line, "Your projects", with a hatched rule and the count.
 - Grid of project cards. The status and the track are plain text. The cover keeps the track colour and an initial; no cover badges.
-- A dashed "New project" tile sits last in the grid.
+- A dashed "New project" slot sits last in the grid.
+- Under 640px the same cards (one list, never two) draw as plate rows: a small cover, the name, the track and approved hours, one status, and the track colour on the left edge. The lead line and the slot are left out, and the button reads "+ New".
 - Empty: one `EmptyState` (`ProjectsEmpty.tsx`) with one primary action, "Start a project" (test id `new-project`). A small static ASCII drawing is decoration, `aria-hidden`, and hidden by the Hide ASCII drawings preference. The grid and tile are not rendered.
 - Loading: a header-shaped skeleton and card skeletons (`loading.tsx`).
 - **Not built:** the "Now line" in the removed Projects brief (see git history), one line above the grid with the longest wait for review or the next missing check. The code has no such line. **[owner: confirm]** whether it is still wanted.

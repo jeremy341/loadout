@@ -65,12 +65,11 @@ async function noHorizontalScroll(page: Page) {
 // Photo uploads are a flag: .env.local turns them on locally and CI runs them off. A test that needs the controls says
 // so instead of waiting for a file input this environment never renders.
 async function uploadsOn(page: Page): Promise<boolean> {
-  const off = page.getByTestId("photos-off");
-  const count = page.getByTestId("photos-count");
-  // Wait for the Photos section to render before reading which state it is in; an immediate count() can see neither.
-  await expect(off.or(count).first()).toBeVisible({ timeout: 30000 });
-  return (await off.count()) === 0;
+  // Wait for the editor, which loads in the browser, before reading which state the page is in.
+  await expect(page.getByLabel("What did you work on?")).toBeVisible({ timeout: 30000 });
+  return (await page.getByTestId("photos-count").count()) > 0;
 }
+const IMAGE_LINE = /!\[[^\]]*\]\([^)]*\)/;
 
 async function requireUploads(page: Page) {
   test.skip(!(await uploadsOn(page)), "photo uploads are off here (LOADOUT_UPLOADS is not true)");
@@ -107,31 +106,24 @@ test("the writer is a full page: the guidelines and counts follow the hours, Pre
   if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 3");
   await expect(page.getByText("not covered by an entry", { exact: false })).toHaveCount(0);
   await page.getByLabel("Hours", { exact: true }).fill("2");
-  await page.getByLabel("Minutes", { exact: true }).selectOption("30");
+  await page.getByLabel("Minutes", { exact: true }).fill("30");
   await expect(page.getByTestId("ore-line")).toContainText("About 25 Ore once approved.");
   if (uploads) await expect(page.getByTestId("photos-count")).toContainText("0 of 1");
 
-  await page.getByLabel("Title").fill("Wired the first board");
+  await page.getByRole("textbox", { name: /^Title/ }).fill("Wired the first board");
   await page.getByLabel("What did you work on?").fill(BODY);
   await expect(page.getByTestId("chars-count")).toContainText(/\d+ of 250/);
   await expect(page.getByTestId("save-status")).toContainText("Not saved yet");
 
-  // Preview is a button with a pressed state, and shows the entry as a visitor reads it.
-  const toggle = page.getByRole("button", { name: "Preview" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
+  // The editor's preview shows the text as the entry will read, with no raw HTML.
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
   const preview = page.getByTestId("journal-preview");
-  await expect(page.getByRole("button", { name: "Write" })).toHaveAttribute("aria-pressed", "true");
-  await expect(preview.getByRole("heading", { level: 3, name: "Wired the first board" })).toBeVisible();
-  await expect(preview).toContainText("2.5 hours logged");
-  await expect(preview).toContainText("added to the journal");
   await expect(preview.locator("strong")).toHaveText("header");
   await expect(preview.locator("li")).toHaveCount(2);
   await expect(preview).toContainText("<b>not bold</b>");
   await expect(preview.locator("a[href^='javascript']")).toHaveCount(0);
-  await expect(preview).not.toContainText("Ore");
   await page.screenshot({ path: join(SHOTS, "journal-look-preview-1440-dark.png"), fullPage: true });
-  await page.getByRole("button", { name: "Write" }).click();
+  await page.getByRole("button", { name: "Write", exact: true }).click();
   await expect(page.getByLabel("What did you work on?")).toHaveValue(BODY);
 
   await page.getByRole("button", { name: "Save journal entry" }).click();
@@ -163,34 +155,34 @@ test("unsent text comes back after a refresh and is cleared once the entry is sa
 
   await page.goto(`/dashboard/projects/${id}/journal/new`);
   await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
-  await page.getByLabel("Title").fill("Half written");
+  await page.getByRole("textbox", { name: /^Title/ }).fill("Half written");
   await page.getByLabel("What did you work on?").fill("I was in the middle of this sentence");
   await page.getByLabel("Hours", { exact: true }).fill("1");
-  await page.getByLabel("Minutes", { exact: true }).selectOption("15");
-  await expect(page.getByTestId("save-status")).toContainText("kept in this tab");
+  await page.getByLabel("Minutes", { exact: true }).fill("15");
+  await expect(page.getByTestId("save-status")).toContainText("Draft saved");
   await page.reload();
-  await expect(page.getByLabel("Title")).toHaveValue("Half written", { timeout: 30000 });
+  await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveValue("Half written", { timeout: 30000 });
   await expect(page.getByLabel("What did you work on?")).toHaveValue("I was in the middle of this sentence");
   await expect(page.getByLabel("Hours", { exact: true })).toHaveValue("1");
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("15");
-  await expect(page.getByText("Your unsent text from this tab is back.")).toBeVisible();
+  await expect(page.getByText("Your unsent draft is back.")).toBeVisible();
 
   await page.getByLabel("What did you work on?").fill(LONG);
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
   await page.goto(`/dashboard/projects/${id}/journal/new`);
-  await expect(page.getByLabel("Title")).toHaveValue("", { timeout: 30000 });
+  await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveValue("", { timeout: 30000 });
   await expect(page.getByLabel("What did you work on?")).toHaveValue("");
 
   await page.goto(`/dashboard/projects/${id}`);
   await deleteProject(page, name);
 });
 
-test("photos upload, need a description, show on the public entry, and delete", async ({ page }) => {
+test("photos go into the text where they are put, show there on the entry, and delete", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   const jpeg = await makeJpeg();
   if (!jpeg) throw new Error("sharp could not make the required upload fixture.");
-  test.setTimeout(120000);
+  test.setTimeout(150000);
   const name = `Photo check ${Date.now()}`;
   await createTestProject(page, name);
   const id = await projectId(page);
@@ -198,45 +190,49 @@ test("photos upload, need a description, show on the public entry, and delete", 
   await page.goto(`/dashboard/projects/${id}/journal/new`);
   await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
   await requireUploads(page);
-  await expect(page.getByTestId("photos-off")).toHaveCount(0);
   const files = page.locator('input[type="file"][aria-label="Photo files"]');
+  const body = page.getByLabel("What did you work on?");
 
-  // Anything that is not a picture is refused, even with a picture's name.
+  // Anything that is not a picture is refused, even with a picture's name, and leaves no line behind.
   await files.setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("these are only words, not a picture") });
   await expect(page.locator("p.ui-inline-error[role=alert]")).toContainText("JPEG, PNG or WebP");
   await files.setInputFiles({ name: "page.png", mimeType: "image/png", buffer: Buffer.from("<!doctype html><script>alert(1)</script>") });
   await expect(page.locator("p.ui-inline-error[role=alert]")).toContainText("JPEG, PNG or WebP");
-  await expect(page.getByTestId("photo-list")).toHaveCount(0);
+  await expect(body).toHaveValue("");
 
+  // The photo lands at the cursor, between the two paragraphs.
+  await body.fill(`${LONG}\n\nAfter the photo.`);
+  await body.evaluate((box: HTMLTextAreaElement, at) => { box.focus(); box.setSelectionRange(at, at); }, LONG.length);
   await files.setInputFiles({ name: "board.jpg", mimeType: "image/jpeg", buffer: jpeg! });
-  const list = page.getByTestId("photo-list");
-  await expect(list.locator("li")).toHaveCount(1, { timeout: 15000 });
+  await expect(body).toHaveValue(/!\[board\]\(\/api\/journal-media\/[^)]+\)\n\nAfter the photo\./, { timeout: 15000 });
   await expect(page.getByTestId("photos-count")).toContainText("1 of 1");
 
-  await page.getByLabel("Title").fill("Photographed the board");
-  await page.getByLabel("What did you work on?").fill(LONG);
+  // Taking the line out leaves the upload beside the editor, and it can be put back.
+  const placed = await body.inputValue();
+  await body.fill(placed.replace(IMAGE_LINE, ""));
+  await expect(page.getByTestId("photos-count")).toContainText("0 of 1");
+  await expect(page.getByTestId("photo-list").locator("li")).toHaveCount(1);
+  await page.getByRole("button", { name: "Put photo 1 in the text" }).click();
+  await expect(page.getByTestId("photo-list")).toHaveCount(0);
+
+  // The words in the brackets are the photo's description.
+  await body.fill((await body.inputValue()).replace("![board]", "![A red circuit board on a wooden desk]"));
+  await page.getByRole("textbox", { name: /^Title/ }).fill("Photographed the board");
   await page.getByLabel("Hours", { exact: true }).fill("1");
-  await page.getByRole("button", { name: "Save journal entry" }).click();
-  // The description is required, and the error sits next to the field.
-  await expect(page.getByText("Describe the photo for people who can't see it.")).toBeVisible();
-  await expect(page.getByLabel("Describe photo 1")).toBeFocused();
-  await page.getByLabel("Describe photo 1").fill("A red circuit board on a wooden desk");
-  await page.screenshot({ path: join(SHOTS, "journal-look-photos-1440-dark.png"), fullPage: true });
-  await page.getByRole("button", { name: "Preview" }).click();
   await expect(page.getByTestId("journal-preview").getByRole("img", { name: "A red circuit board on a wooden desk" })).toBeVisible();
-  await page.getByRole("button", { name: "Write" }).click();
+  await page.screenshot({ path: join(SHOTS, "journal-look-photos-1440-dark.png"), fullPage: true });
   await page.getByRole("button", { name: "Save journal entry" }).click();
   await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
 
-  // The public entry shows the photo, lazy, with its size and its description.
+  // The public entry shows the photo in the text, lazy, with its description.
   await page.goto(`/dashboard/explore/${id}`);
   await page.getByTestId("journal-entry").getByRole("link").click();
-  await expect(page.getByTestId("journal-entry-full")).toBeVisible({ timeout: 30000 });
-  const photo = page.getByTestId("entry-photos").getByRole("img", { name: "A red circuit board on a wooden desk" });
-  await expect(photo).toBeVisible();
+  const full = page.getByTestId("journal-entry-full");
+  await expect(full).toBeVisible({ timeout: 30000 });
+  const photo = full.getByRole("img", { name: "A red circuit board on a wooden desk" });
+  await expect(photo).toHaveCount(1);
   await expect(photo).toHaveAttribute("loading", "lazy");
-  await expect(photo).toHaveAttribute("width", "800");
-  await expect(photo).toHaveAttribute("height", "600");
+  await expect(page.getByTestId("entry-photos")).toHaveCount(0);
   const src = (await photo.getAttribute("src")) ?? "";
   expect(src).toMatch(/^\/api\/journal-media\//);
   await expect.poll(async () => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(800);
@@ -255,27 +251,29 @@ test("photos upload, need a description, show on the public entry, and delete", 
       await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
       await page.evaluate((theme) => localStorage.setItem("loadout-theme", theme), scheme);
       await page.reload();
-      await expect(page.getByTestId("entry-photos").getByRole("img")).toBeVisible({ timeout: 30000 });
-      await expect.poll(async () => page.getByTestId("entry-photos").getByRole("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(800);
+      await expect(photo).toBeVisible({ timeout: 30000 });
+      await expect.poll(async () => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(800);
+      await noHorizontalScroll(page);
+      const axe = await new AxeBuilder({ page }).include("[data-testid=journal-entry-full]").withTags(TAGS).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`), `${width}px ${scheme}`).toEqual([]);
       await page.screenshot({ path: join(SHOTS, `journal-writer-visitor-photo-${width}-${scheme}.png`), fullPage: true });
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // Delete: the owner removes the photo on the edit page; the file is gone and the public entry no longer shows it.
+  // Delete: taking the line out of a saved entry removes the file when it is saved.
   await page.goto(`/dashboard/projects/${id}`);
   await page.getByTestId("journal-entry").getByRole("link").click();
   await page.getByRole("link", { name: /^Edit entry/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Edit journal entry" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId("photo-list").locator("li")).toHaveCount(1);
-  await page.getByRole("button", { name: "Remove photo 1" }).click();
-  await page.getByRole("button", { name: "Remove it" }).click();
-  await expect(page.getByTestId("photo-list")).toHaveCount(0);
-  expect((await page.request.get(src)).status()).toBe(404);
+  await body.fill((await body.inputValue()).replace(IMAGE_LINE, ""));
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
+  await expect.poll(async () => (await page.request.get(src)).status()).toBe(404);
   await page.goto(`/dashboard/explore/${id}`);
   await page.getByTestId("journal-entry").getByRole("link").click();
   await expect(page.getByTestId("journal-entry-full")).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId("entry-photos")).toHaveCount(0);
+  await expect(page.getByTestId("journal-entry-full").getByRole("img")).toHaveCount(0);
 
   await page.goto(`/dashboard/projects/${id}`);
   await deleteProject(page, name);
@@ -353,22 +351,21 @@ for (const scheme of ["dark", "light"] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/dashboard/projects/${id}/journal/new`);
       await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
-      await page.getByLabel("Title").fill("A very long title that has to wrap on a narrow phone screen without any sideways scrolling at all");
+      await page.getByRole("textbox", { name: /^Title/ }).fill("A very long title that has to wrap on a narrow phone screen without any sideways scrolling at all");
       await page.getByLabel("Hours", { exact: true }).fill("2");
       await page.getByLabel("What did you work on?").fill(`${LONG}\n\n${"averyveryverylongwordwithoutanybreaksatallthatkeepsgoing".repeat(3)}`);
       if (jpeg && width === 320 && (await page.locator('input[type="file"][aria-label="Photo files"]').count()) > 0) {
-        await page.locator('input[type="file"][aria-label="Photo files"]').setInputFiles({ name: "p.jpg", mimeType: "image/jpeg", buffer: jpeg });
-        await expect(page.getByTestId("photo-list").locator("li")).toHaveCount(1, { timeout: 15000 });
-        await page.getByLabel("Describe photo 1").fill("A gradient test picture");
+        await page.locator('input[type="file"][aria-label="Photo files"]').setInputFiles({ name: "gradient.jpg", mimeType: "image/jpeg", buffer: jpeg });
+        await expect(page.getByLabel("What did you work on?")).toHaveValue(IMAGE_LINE, { timeout: 15000 });
       }
       await noHorizontalScroll(page);
-      await page.getByRole("button", { name: "Preview" }).click();
+      await page.getByRole("button", { name: "Preview", exact: true }).click();
       await expect(page.getByTestId("journal-preview")).toBeVisible();
       await noHorizontalScroll(page);
       if (width === 1440 || width === 390) {
         await page.screenshot({ path: join(SHOTS, `journal-look-preview-${width}-${scheme}.png`), fullPage: true });
       }
-      await page.getByRole("button", { name: "Write" }).click();
+      await page.getByRole("button", { name: "Write", exact: true }).click();
       if (width === 1440 || width === 390) await page.screenshot({ path: join(SHOTS, `journal-look-write-${width}-${scheme}.png`), fullPage: true });
       // Axe's target-size check measures a target's clear area. The sticky header covers the Hours field at whatever
       // offset the last click scrolled to, which turns into a scroll-dependent violation; run the check from the top of
@@ -379,14 +376,18 @@ for (const scheme of ["dark", "light"] as const) {
       expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} ${n.failureSummary ?? ""} ${n.html}`).join(" | ")}`), `${width}px`).toEqual([]);
     }
 
-    // Keyboard: Shift+Tab from the writing box reaches the Preview toggle, and Space presses it.
+    // Keyboard: Tab leaves the writing box instead of indenting, and Space presses a toolbar button.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/dashboard/projects/${id}/journal/new`);
-    await page.getByLabel("What did you work on?").focus();
-    await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("button", { name: "Preview" })).toBeFocused();
+    const box = page.getByLabel("What did you work on?");
+    await box.focus();
+    const typed = await box.inputValue();
+    await page.keyboard.press("Tab");
+    await expect(box).not.toBeFocused();
+    await expect(box).toHaveValue(typed);
+    await page.getByRole("button", { name: "Preview", exact: true }).focus();
     await page.keyboard.press("Space");
-    await expect(page.getByRole("button", { name: "Write" })).toHaveAttribute("aria-pressed", "true");
+    await expect(box).toHaveCount(0);
 
     await page.goto(`/dashboard/projects/${id}`);
     await deleteProject(page, name);
@@ -428,7 +429,7 @@ test("a submitted project's journal writer is locked and shows no form", async (
     await expect(page.getByRole("link", { name: `Back to ${name}` })).toBeVisible();
     await expect(page.locator("form.pf-jw-form")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save journal entry" })).toHaveCount(0);
-    await expect(page.getByLabel("Title")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: /^Title/ })).toHaveCount(0);
   } finally {
     await cleanupProject(name);
   }
@@ -443,7 +444,7 @@ test("an empty title or body is refused beside the field and the text is kept", 
   try {
     await page.goto(`/dashboard/projects/${id}/journal/new`);
     await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
-    const title = page.getByLabel("Title");
+    const title = page.getByRole("textbox", { name: /^Title/ });
     const body = page.getByLabel("What did you work on?");
     // The title is optional, as in Pixl. A whitespace-only body is still empty once the server trims it.
     await title.fill("   ");
@@ -495,22 +496,22 @@ test("the writer takes optional hours from none up to a hundred", async ({ page 
 
     // Five minutes is a valid step; it sets the smallest text allowance.
     await hours.fill("0");
-    await minutes.selectOption("5");
+    await minutes.fill("5");
     await expect(page.getByTestId("chars-count")).toHaveAttribute("data-met", "true");
     await expect(page.getByTestId("chars-count")).toContainText(" of 100");
 
-    // A fraction in the hours box and more than a hundred hours are both refused beside the field.
-    await hours.fill("0.1");
-    await minutes.selectOption("0");
+    // More than 59 minutes and more than a hundred hours are both refused beside the field.
+    await minutes.fill("75");
     await page.getByRole("button", { name: "Save journal entry" }).click();
-    await expect(page.getByText("Enter whole hours, 0 or more.")).toBeVisible();
+    await expect(page.getByText("Minutes go from 0 to 59.")).toBeVisible();
+    await minutes.fill("0");
     await hours.fill("101");
     await page.getByRole("button", { name: "Save journal entry" }).click();
     await expect(page.getByText("One entry covers up to 100 hours.")).toBeVisible();
 
     // Twelve hours now sits well inside the range: its counts and Ore line follow the hours.
     await hours.fill("12");
-    await minutes.selectOption("0");
+    await minutes.fill("0");
     await page.getByLabel("What did you work on?").fill(LONG.repeat(8));
     await expect(page.getByTestId("chars-count")).toHaveAttribute("data-met", "true");
     await expect(page.getByTestId("chars-count")).toContainText(" of 1200");
@@ -526,7 +527,7 @@ test("the writer takes optional hours from none up to a hundred", async ({ page 
   }
 });
 
-test("the writing box stops at 5000 characters and the toolbar cannot push it over", async ({ page }) => {
+test("the writing stops at 5000 characters", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   test.setTimeout(90000);
   const name = `Body cap check ${Date.now()}`;
@@ -535,28 +536,21 @@ test("the writing box stops at 5000 characters and the toolbar cannot push it ov
   try {
     await page.goto(`/dashboard/projects/${id}/journal/new`);
     await expect(page.getByRole("heading", { level: 1, name: "New journal entry" })).toBeVisible({ timeout: 30000 });
-    await page.getByLabel("Title").fill("Body cap");
+    await page.getByRole("textbox", { name: /^Title/ }).fill("Body cap");
     await page.getByLabel("Hours", { exact: true }).fill("1");
     const body = page.getByLabel("What did you work on?");
-    await expect(body).toHaveAttribute("maxlength", "5000");
+    // The box holds a little more than the writing limit, so photo lines do not eat into it.
+    await expect(body).toHaveAttribute("maxlength", "7000");
+
+    await body.fill("x".repeat(5001));
+    await expect(page.getByTestId("chars-count")).toContainText("5001 of 5000 allowed");
+    await page.getByRole("button", { name: "Save journal entry" }).click();
+    await expect(page.locator(".ui-inline-error", { hasText: "Keep the entry under 5000 characters." })).toBeVisible();
 
     await body.fill("x".repeat(5000));
-    expect(await body.inputValue()).toBe("x".repeat(5000));
     await expect(page.getByTestId("chars-count")).toContainText("5000 of 5000 allowed");
-    await expect(page.getByTestId("chars-count")).toHaveAttribute("data-met", "true");
-
-    // At the cap, Bold would add four characters, so the toolbar leaves the text alone.
-    await body.click();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.getByRole("button", { name: "Bold" }).click();
-    expect(await body.inputValue()).toBe("x".repeat(5000));
-
-    // One character's worth of room short of the cap, Bold fits exactly.
-    await body.fill("x".repeat(4996));
-    await body.click();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.getByRole("button", { name: "Bold" }).click();
-    expect(await body.inputValue()).toBe(`**${"x".repeat(4996)}**`);
+    await page.getByRole("button", { name: "Save journal entry" }).click();
+    await expect(page).toHaveURL(new RegExp(`/dashboard/projects/${id}$`), { timeout: 15000 });
   } finally {
     await cleanupProject(name);
   }

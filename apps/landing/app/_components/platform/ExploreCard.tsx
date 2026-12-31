@@ -44,6 +44,7 @@ export function ExploreCard({ card }: Readonly<{ card: FeedCard }>) {
         </span>
       </div>
       <div className="pf-explore-card-body">
+        {card.flagship ? <p className="pf-explore-flagship">Flagship</p> : null}
         <h3 className="pf-explore-card-title pf-z-heading">
           <Link className="pf-explore-card-link" href={`/dashboard/explore/${card.id}`}>{card.title}</Link>
           <span className="pf-explore-arrow" aria-hidden="true">&rarr;</span>

@@ -25,10 +25,11 @@ async function openWizard(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
 }
 
-// Picks a track on the first step and stays on that step. Retried until the page has its script, because an early click does nothing.
+// Picks a track on the first step and stays on that step: Space picks, where a pointer click would move on to the idea. Retried until
+// the page has its script, because an early press does nothing.
 async function pickTrack(page: Page, track = "Systems") {
   await expect(async () => {
-    await page.getByRole("radio", { name: track, exact: true }).check();
+    await page.getByRole("radio", { name: track, exact: true }).press("Space");
     await expect(page.getByRole("radio", { name: track, exact: true })).toBeChecked({ timeout: 1000 });
     await expect(page.getByRole("button", { name: "Next" })).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
@@ -144,13 +145,13 @@ test("all four parts sit on the first step, and picking Hardware only renames st
   await expect(page.getByText(/Requisition levels at/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
   await expect(async () => {
-    await page.getByRole("radio", { name: "Compute", exact: true }).check();
+    await page.getByRole("radio", { name: "Compute", exact: true }).press("Space");
     await expect(page.getByRole("button", { name: "Next" })).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(steps.getByRole("listitem")).toHaveCount(5);
   await expect(steps.getByRole("button", { name: /^Links/ })).toBeVisible();
   // Hardware is a part on the same step: still five steps, and the fourth reads Build.
-  await page.getByRole("radio", { name: "Hardware", exact: true }).check();
+  await page.getByRole("radio", { name: "Hardware", exact: true }).press("Space");
   await expect(steps.getByRole("listitem")).toHaveCount(5);
   await expect(steps.getByRole("button", { name: /^Build/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
@@ -215,13 +216,30 @@ test("Next with no track says one thing and puts focus on the first part", async
   await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
 });
 
+test("a click on a part moves on to the idea, and Back shows it still picked", async ({ page }) => {
+  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
+  await setup(page, 1440, 900);
+  await openWizard(page);
+  await expect(async () => {
+    const radio = page.getByRole("radio", { name: "Compute", exact: true });
+    if (await radio.isVisible()) await radio.click();
+    await expect(page.getByRole("heading", { level: 1, name: "What's your idea?" })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("radio", { name: "Compute", exact: true })).toBeChecked();
+  // Clicking the part that is already picked moves on too.
+  await page.getByRole("radio", { name: "Compute", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "What's your idea?" })).toBeFocused();
+  await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
+});
+
 test("each part is named by its track and described by its build line", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await setup(page, 1440, 900);
   await openWizard(page);
   const tools = page.getByRole("radio", { name: "Tools", exact: true });
-  await expect(tools).toHaveAccessibleDescription(/Build a command-line tool that removes a step you keep repeating\./);
-  await expect(page.getByRole("radio", { name: "Hardware", exact: true })).toHaveAccessibleDescription(/Build a custom circuit board or a robot\./);
+  await expect(tools).toHaveAccessibleDescription(/Things developers build with: command-line tools, debuggers/);
+  await expect(page.getByRole("radio", { name: "Hardware", exact: true })).toHaveAccessibleDescription(/Electronics you design and build: circuit boards/);
   await expect(page.getByRole("group", { name: "Track" })).toBeVisible();
 });
 
@@ -424,7 +442,7 @@ test("a keyboard alone finishes every step and focus follows the heading", async
   await openWizard(page);
   // Wait for the script before typing keys.
   await expect(async () => {
-    await page.getByRole("radio", { name: "Hardware", exact: true }).check();
+    await page.getByRole("radio", { name: "Hardware", exact: true }).press("Space");
     await expect(next(page)).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   // Arrow keys move through the four parts as one radio group and select as they go; Enter then moves to the Idea step.
@@ -557,7 +575,7 @@ test("the first run has no lock-in decoration: picking a part adds nothing but i
   await setup(page, 1440, 900, "dark", false);
   await openWizard(page);
   await expect(async () => {
-    await page.getByRole("radio", { name: "Systems", exact: true }).check();
+    await page.getByRole("radio", { name: "Systems", exact: true }).press("Space");
     await expect(page.getByRole("radio", { name: "Systems", exact: true })).toBeChecked({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator(".pf-wiz-burst, [data-burst]")).toHaveCount(0);
@@ -624,7 +642,7 @@ test("a returning builder who picks another track makes it their own, and Close 
   await page.goto("/dashboard/projects/new");
   await expect(page.getByRole("radio", { name: "Compute", exact: true })).toBeChecked({ timeout: 30000 });
   await expect(async () => {
-    await page.getByRole("radio", { name: "Tools", exact: true }).check();
+    await page.getByRole("radio", { name: "Tools", exact: true }).press("Space");
     await expect(page.getByRole("radio", { name: "Tools", exact: true })).toBeChecked({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   // The label stays with the last track, not the new pick.
@@ -645,7 +663,7 @@ test("a remembered Hardware builder sees Build as the fourth step, and switching
   await expect(page.getByRole("radio", { name: "Hardware", exact: true })).toBeChecked({ timeout: 30000 });
   await expect(steps.getByRole("button", { name: /^Build/ })).toBeVisible();
   await expect(async () => {
-    await page.getByRole("radio", { name: "Tools", exact: true }).check();
+    await page.getByRole("radio", { name: "Tools", exact: true }).press("Space");
     await expect(steps.getByRole("button", { name: /^Links/ })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(steps.getByRole("listitem")).toHaveCount(5);
@@ -769,7 +787,7 @@ test("with storage blocked the wizard opens on the first step with nothing picke
   await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByText("Your last track")).toHaveCount(0);
   await expect(async () => {
-    await page.getByRole("radio", { name: "Systems", exact: true }).check();
+    await page.getByRole("radio", { name: "Systems", exact: true }).press("Space");
     await expect(page.getByRole("button", { name: "Next" })).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
 });
@@ -802,61 +820,29 @@ test("a project made once opens the same steps next time with its track picked, 
   }
 });
 
-// The steps run on a mine rail (brief .ulpi/design/focus-and-sign-in.md): a drawing screen readers skip, the step names in words under it.
-const railParts = (page: Page) =>
-  page.locator(".pf-wiz-rail-art").evaluate((art) => {
-    const box = (selector: string) => art.querySelector(selector)!.getBoundingClientRect();
-    const cart = art.querySelector<HTMLImageElement>('img[data-sprite="ore-cart"]')!;
-    const current = document.querySelector('.pf-wiz-rail-steps [aria-current="step"]')!.getBoundingClientRect();
-    return {
-      hidden: art.getAttribute("aria-hidden"),
-      cart: cart.getBoundingClientRect().toJSON() as DOMRect,
-      natural: cart.naturalWidth,
-      gold: box('[data-part="done"]').right,
-      end: box(".pf-wiz-rail-end").right,
-      railRight: art.getBoundingClientRect().right,
-      currentMiddle: current.left + current.width / 2,
-    };
-  });
+// The progress is one short line per step (brief .ulpi/design/focus-and-sign-in.md): filled as far as the builder has come, with the
+// step names in words under it.
+const filledLines = (page: Page) =>
+  page.locator(".pf-wiz-step-line").evaluateAll((lines) => lines.map((line) => getComputedStyle(line, "::after").transform === "none"));
 
-for (const [width, height, artPixel] of [
-  [1440, 900, 3],
-  [390, 844, 2],
-] as const) {
-  test(`the cart stands over the current step at ${width}px, on gold track as far as the builder has come`, async ({ page }) => {
+for (const width of [1440, 390] as const) {
+  test(`the step lines fill as far as the builder has come at ${width}px, and a passed step says so in words`, async ({ page }) => {
     test.skip(STAFF_MODE, "participant pages are checked in builder mode");
-    await setup(page, width, height, "light");
+    await setup(page, width, 900, "light");
     await openWizard(page);
-    await expect(page.getByRole("heading", { level: 1, name: "Which track is it?" })).toHaveCSS("text-align", "center");
-    for (const [step, label] of [
-      [0, "Track"],
-      [1, "Idea"],
-      [2, "Name"],
-    ] as const) {
-      if (step === 1) await pickTrack(page);
-      if (step > 0) {
-        if (step === 2) await page.getByLabel("Your idea").fill(IDEA);
-        await next(page).click();
-        await expect(page.locator(".pf-wiz-bar-wrap > .pf-sr")).toHaveText(`Step ${step + 1} of 5: ${label}`);
-      }
-      const parts = await railParts(page);
-      expect(parts.hidden).toBe("true");
-      // Whole art pixels: the 16-pixel cart (a 32px file) is drawn at a whole multiple, never smoothed in between.
-      expect(parts.natural).toBe(32);
-      expect(parts.cart.width).toBe(16 * artPixel);
-      // The cart stands over the middle of the step it names, and the laid track reaches under both of its wheels.
-      expect(Math.abs(parts.cart.x + parts.cart.width / 2 - parts.currentMiddle)).toBeLessThanOrEqual(1);
-      expect(parts.gold).toBeGreaterThanOrEqual(parts.cart.x + parts.cart.width - 1);
-      expect(parts.gold).toBeLessThan(parts.end);
-      // The line always runs on to the buffer at its end, so the track ahead never reads as cut off.
-      expect(Math.round(parts.end)).toBe(Math.round(parts.railRight));
-    }
-    // The name step's project preview sits on the same middle line as its question.
+    expect(await filledLines(page)).toEqual([true, false, false, false, false]);
+    await pickTrack(page);
+    await next(page).click();
+    await page.getByLabel("Your idea").fill(IDEA);
+    await next(page).click();
+    await expect(page.locator(".pf-wiz-bar-wrap > .pf-sr")).toHaveText("Step 3 of 5: Name");
+    expect(await filledLines(page)).toEqual([true, true, true, false, false]);
+    // The preview sits on the same middle line as its question.
     const middle = (target: Locator) => target.evaluate((element) => element.getBoundingClientRect().left + element.getBoundingClientRect().width / 2);
     expect(Math.abs((await middle(page.locator(".pf-wiz-draft"))) - (await middle(page.getByRole("heading", { level: 1 }))))).toBeLessThanOrEqual(1);
-    // A passed step says so in words, not only with its tick.
-    await expect(page.getByRole("list", { name: "Steps" }).getByRole("button", { name: "Track, done" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Steps" }).getByRole("button", { name: "Name, current step" })).toHaveAttribute("aria-current", "step");
+    const steps = page.getByRole("list", { name: "Steps" });
+    await expect(steps.getByRole("button", { name: "Track, done" })).toBeVisible();
+    await expect(steps.getByRole("button", { name: "Name, current step" })).toHaveAttribute("aria-current", "step");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.evaluate(() => sessionStorage.removeItem("loadout-new-project"));
   });

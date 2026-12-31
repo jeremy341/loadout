@@ -24,8 +24,6 @@ const PARTICIPANT_PAGES = [
   "/dashboard/shop/raspberry-pi-5",
   "/dashboard/explore",
   "/dashboard/community",
-  "/dashboard/ideas",
-  "/dashboard/notifications",
   "/dashboard/shop/expeditions",
   "/dashboard/tracks/tools",
   "/dashboard/tracks/compute",
@@ -35,7 +33,7 @@ const STAFF_MODE = process.env.LOADOUT_E2E_STAFF === "true";
 // The tests named here need levels to look at; see e2e/approved-hours.ts.
 const NEEDS_APPROVED_HOURS = [
   "a track page opens its levels",
-  "a level cell gives its hours by keyboard and by tap, and the row is one tab stop",
+  "picking a level by keyboard or click shows its hours and discount, and the row is one tab stop",
   "the Shop lists the proposed items with track tags, discounts and a plain notice that nothing can be ordered",
   "a Shop item shows how its price is worked out and nothing to buy, and an unknown item is a 404",
 ];
@@ -86,22 +84,22 @@ test("a track page opens its levels", async ({ page }) => {
   await expect(page.locator('.pf-strip-cells li[data-state="done"]')).toHaveCount(8);
   await expect(cells.nth(8)).toHaveAttribute("data-state", "next");
   await expect(page.locator(".pf-strip-pending")).toHaveCount(0);
-  const flags = page.locator(".pf-strip-rewards li");
-  // Reward flags at LV.5, 8, 11, 15, 18 and 20. LV.5 and LV.8 are reached at 58 H; LV.11 is not.
-  await expect(flags).toHaveCount(6);
-  await expect(flags.first()).toContainText("LV.5 / 23 H");
-  await expect(flags.first()).toHaveAttribute("data-reached", "true");
-  await expect(flags.nth(1)).toContainText("LV.8 / 58 H");
-  await expect(flags.nth(1)).toHaveAttribute("data-reached", "true");
-  await expect(flags.nth(2)).toContainText("LV.11 / 104 H");
-  await expect(flags.nth(2)).toHaveAttribute("data-reached", "false");
-  await expect(flags.last()).toContainText("LV.20 / 275 H");
-  await expect(flags.last()).toContainText("10% coupon");
+  // Cells that earn a Field Requisition: LV.5, 8, 11, 15, 18 and 20. LV.5 and LV.8 are reached at 58 H; LV.11 is not.
+  const earning = page.locator('.pf-strip-cells li[data-requisition="true"]');
+  await expect(earning).toHaveCount(6);
+  await expect(earning.nth(1)).toHaveAttribute("data-state", "done");
+  await expect(earning.nth(2)).toHaveAttribute("data-state", "locked");
+  await expect(earning.first().getByRole("button")).toHaveAttribute("aria-label", "Level 5, 23 hours, reached, Field Requisition");
   await expect(page.locator(".pf-strip-max")).toHaveCount(0);
-  // No level cell carries a percentage; only the coupon list below the cells name a coupon.
-  await expect(page.locator(".pf-strip-cells").getByText(/%/)).toHaveCount(0);
-  // The page ends with the Docs links; the builder's projects live on Projects, not here.
-  await expect(page.locator(".pf-track-page h2")).toHaveText(["Level and discount"]);
+  // Under the levels, this track's six requisitions: two ready, the next one 46 H away. The builder's projects live on Projects.
+  await expect(page.locator(".pf-track-page h2")).toHaveText(["Levels", "Field Requisitions"]);
+  const slots = page.locator(".pf-req");
+  await expect(slots).toHaveCount(6);
+  await expect(page.locator('.pf-req[data-state="ready"]')).toHaveCount(2);
+  await expect(slots.nth(2)).toHaveAttribute("data-state", "next");
+  await expect(slots.nth(2).locator(".pf-req-state")).toHaveText("46 H to go");
+  await expect(slots.nth(5).locator(".pf-req-state")).toHaveText("at 275 H");
+  await expect(page.getByRole("link", { name: "LV.5 Spend it" })).toHaveAttribute("href", /\/dashboard\/shop/);
   const switcher = page.getByRole("navigation", { name: "Switch track" }).getByRole("link");
   await expect(switcher).toHaveText(["Tools", "Systems", "Compute", "Hardware"]);
   await expect(switcher.first()).toHaveAttribute("aria-current", "page");
@@ -110,12 +108,10 @@ test("a track page opens its levels", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Compute" })).toBeVisible({ timeout: 30000 });
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Tools" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole("link", { name: "How levels work" })).toHaveAttribute("href", "/docs/progress#levels");
-  await expect(page.getByRole("link", { name: "What counts in Tools" })).toHaveAttribute("href", "/docs/tracks");
   await expect(page.getByRole("navigation", { name: "Participant" }).getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
-test("a level cell gives its hours by keyboard and by tap, and the row is one tab stop", async ({ page }) => {
+test("picking a level by keyboard or click shows its hours and discount, and the row is one tab stop", async ({ page }) => {
   await page.goto("/dashboard/tracks/tools");
   const cells = page.locator(".pf-strip-cell");
   await expect(cells).toHaveCount(20, { timeout: 30000 });
@@ -125,41 +121,34 @@ test("a level cell gives its hours by keyboard and by tap, and the row is one ta
   await expect(page.locator('.pf-strip-cell[tabindex="0"]')).toHaveCount(1);
   await expect(cells.nth(8)).toHaveAttribute("tabindex", "0");
 
-  const tip = page.locator(".pf-strip-tip");
+  // The line under the cells starts on the next level.
+  const line = page.locator(".pf-lv-line");
+  await expect(line).toHaveText("LV.9 72 H, 6% off");
   await cells.nth(8).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(tip).toHaveText("LV.10 / 87 H");
+  await expect(line).toContainText("LV.10 87 H");
   await expect(cells.nth(9)).toBeFocused();
+  await expect(cells.nth(9)).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("End");
-  await expect(tip).toHaveText("LV.20 / 275 H");
-  await page.keyboard.press("Escape");
-  await expect(tip).toHaveCount(0);
+  await expect(line).toContainText("LV.20 275 H");
 
-  // A mouse shows it on hover, a click keeps it, and moving away hides it.
   await cells.nth(2).click();
-  await expect(tip).toHaveText("LV.3 / 9 H");
-  await cells.nth(2).click();
-  await expect(tip).toHaveText("LV.3 / 9 H");
-  await page.mouse.move(0, 0);
-  await expect(tip).toHaveCount(0);
+  await expect(line).toContainText("LV.3 9 H");
+  await expect(page.locator('.pf-strip-cell[aria-pressed="true"]')).toHaveCount(1);
 });
 
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
 
-  test("tapping a level cell shows its hours, a second tap or a tap elsewhere hides them", async ({ page }) => {
+  test("tapping a level cell picks it", async ({ page }) => {
     await page.goto("/dashboard/tracks/tools");
     const cells = page.locator(".pf-strip-cell");
     await expect(cells).toHaveCount(20, { timeout: 30000 });
-    const tip = page.locator(".pf-strip-tip");
-    await cells.nth(8).tap();
-    await expect(tip).toHaveText("LV.9 / 72 H");
-    await cells.nth(8).tap();
-    await expect(tip).toHaveCount(0);
+    const line = page.locator(".pf-lv-line");
+    await cells.nth(9).tap();
+    await expect(line).toContainText("LV.10 87 H");
     await cells.nth(10).tap();
-    await expect(tip).toHaveText("LV.11 / 104 H");
-    await page.getByRole("heading", { level: 1, name: "Tools" }).tap();
-    await expect(tip).toHaveCount(0);
+    await expect(line).toContainText("LV.11 104 H");
   });
 });
 
@@ -173,6 +162,7 @@ test("the Shop lists track tags and base prices for a builder with no discounts"
 
   // The discount earned in each track. The Your Ore panel was removed on purpose: the Ore chip in the top bar is the one place.
   await expect(page.getByLabel("Your Ore")).toHaveCount(0);
+  await page.getByText("Level discounts", { exact: true }).click();
   const discounts = page.getByRole("list", { name: "Your level discount by track" });
   await expect(discounts.getByRole("link", { name: /Tools.*\d(\.\d)?% off/ })).toHaveAttribute("href", "/dashboard/tracks/tools");
   await expect(discounts.getByRole("link", { name: /Hardware.*\d(\.\d)?% off/ })).toBeVisible();
@@ -327,13 +317,13 @@ for (const path of ["/dashboard/staff/users", "/dashboard/review", "/dashboard/r
   });
 }
 
-// The sidebar has ten links and the account area holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
-test("the sidebar has the ten participant links and no staff links", async ({ page }) => {
+// The sidebar has eight links and the account menu holds the rest, and there is no staff group, whoever is signed in. A staff person sees what a builder sees.
+test("the sidebar has the eight participant links and no staff links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/projects");
   const nav = page.getByRole("navigation", { name: "Participant" });
   await expect(nav).toBeVisible({ timeout: 30000 });
-  await expect(nav.getByRole("link")).toHaveText(["Projects", "Explore", "Community", "Shop", "Expeditions", "Orders", "Custom Orders", "Docs"]);
+  await expect(nav.getByRole("link")).toHaveText(["Projects", "Expeditions", "Docs", "Explore", "Community", "Shop", "Orders", "Custom Orders"]);
   for (const name of ["Referrals", "Ideas", "Profile", "Ledger", "Settings", "Events", "Users", "Review", "Reviewers", "Audit log", "Feature flags", "Flags"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }
@@ -355,39 +345,6 @@ for (const path of PARTICIPANT_PAGES) {
   }
 }
 
-// An idea's page needs an idea. Open the first one on the list; when the list is empty, share one first (the form is the page's own).
-async function openFirstIdea(page: Page) {
-  await page.goto("/dashboard/ideas");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
-  const links = page.locator("h2.pf-id-title a");
-  if ((await links.count()) === 0) {
-    await page.getByRole("button", { name: "Share idea", exact: true }).click();
-    await page.getByRole("textbox", { name: "Title", exact: true }).fill(`Axe check idea ${Date.now()}`);
-    await page.getByLabel(/What do you want to build/).fill("A small tool that checks the page for accessibility problems, written so that anyone on the team can run it. ".repeat(3));
-    await page.getByRole("dialog", { name: "Share an idea" }).getByRole("button", { name: "Share idea" }).click();
-    await expect(page.getByRole("dialog", { name: "Share an idea" })).toBeHidden({ timeout: 15000 });
-    await page.goto("/dashboard/ideas");
-    await expect(links.first()).toBeVisible({ timeout: 30000 });
-  }
-  await links.first().click();
-  await expect(page).toHaveURL(/\/dashboard\/ideas\/[^/?]+$/, { timeout: 30000 });
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30000 });
-}
-
-for (const [width, height] of VIEWPORTS) {
-  for (const scheme of SCHEMES) {
-    test(`an idea page has no WCAG 2.2 AA violations at ${width}px, ${scheme}`, async ({ page }) => {
-      test.skip(STAFF_MODE, "participant pages are checked in builder mode");
-      await setTheme(page, width, height, scheme);
-      await openFirstIdea(page);
-      const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-      expect(result.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
-    });
-  }
-}
-
 // The project page needs a project. This test makes one through the creation wizard when the test account has none, so it works on a fresh database too.
 async function openFirstProject(page: Page) {
   await page.goto("/dashboard/projects");
@@ -402,7 +359,7 @@ async function openFirstProject(page: Page) {
   }
   // The oldest project: the edit and delete test works on a new one in parallel, so this one is never deleted under us.
   await cards.last().click();
-  await expect(page.getByRole("link", { name: "← Projects" })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("link", { name: "Back to Projects" })).toBeVisible({ timeout: 30000 });
   // The title arrives with the page's metadata, a moment after the content; axe flags a missing title if it runs first.
   await expect(page).toHaveTitle("Project - LOADOUT");
 }
@@ -461,34 +418,12 @@ test("platform pages do not scroll sideways at phone width", async ({ page }) =>
   }
 });
 
-test("Notifications says that each preference saves at once, and keeps a gap between the empty box and the preferences", async ({ page }) => {
+test("notices have no page or switches: the old Notifications address lands on Settings", async ({ page }) => {
   test.skip(STAFF_MODE, "participant pages are checked in builder mode");
   await page.goto("/dashboard/notifications");
-  const heading = page.getByRole("heading", { level: 2, name: "Tell me when" });
-  await expect(heading).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText("Each change saves as soon as you switch it.")).toBeVisible();
-  const empty = page.locator(".pf-nt > .ui-panel");
-  if (await empty.count()) {
-    const emptyBox = await empty.boundingBox();
-    const sheetBox = await page.locator(".pf-nt > .pf-nt-sec").filter({ has: heading }).boundingBox();
-    // Side by side from the two-column width, stacked below it: either way the two sheets are at least 24px apart.
-    const stacked = sheetBox!.y >= emptyBox!.y + emptyBox!.height;
-    const gap = stacked ? sheetBox!.y - (emptyBox!.y + emptyBox!.height) : sheetBox!.x - (emptyBox!.x + emptyBox!.width);
-    expect(gap).toBeGreaterThanOrEqual(24);
-  }
-});
-
-test("Ideas tabs have room between them and a tap target of at least 44px", async ({ page }) => {
-  test.skip(STAFF_MODE, "participant pages are checked in builder mode");
-  await page.goto("/dashboard/ideas");
-  const tabs = page.getByRole("navigation", { name: "Filter by status" }).getByRole("link");
-  await expect(tabs).toHaveText(["Open", "Taken", "Closed"], { timeout: 30000 });
-  const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width, h: r.height })));
-  for (const box of boxes) {
-    expect(box.h).toBeGreaterThanOrEqual(44);
-    expect(box.w).toBeGreaterThanOrEqual(44);
-  }
-  for (let i = 1; i < boxes.length; i++) expect(boxes[i].x - (boxes[i - 1].x + boxes[i - 1].w)).toBeGreaterThanOrEqual(8);
+  await expect(page).toHaveURL(/\/dashboard\/settings$/);
+  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page", { timeout: 30000 });
+  await expect(page.getByRole("link", { name: "Notifications" })).toHaveCount(0);
 });
 
 test("the Ledger has one rule between the balance card and the Entries heading", async ({ page }) => {

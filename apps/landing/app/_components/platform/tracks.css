@@ -1,95 +1,140 @@
-/* The track pages (Workbench stage 4): the page frame, the level strip and the two links. One feature stylesheet; replaces the track
-   and level-strip hunks of platform.css and minimal.css. Tokens only. The level number is a stamp in the display face (a level
-   stamp is one of its allowed homes); everything else reads in the UI and mono faces. Nothing here animates. */
+/* The track pages: the switcher, the track, the level sheet and the strip of Field Requisitions. The hand-made pieces are the
+   ones the platform already has: torn paper, the sidebar's crooked dotted tag (the picked level, a ready ticket) and a rubber stamp
+   (the discount, a spent ticket). Tokens only. */
+/* The tag is cream paper on the dark sheet; on the light sheet cream would vanish, so there it is ink, as in the sidebar. */
+.pf .pf-track-page { --tag: var(--pf-sticker-edge); --tag-ink: var(--pf-edge); }
+html[data-display-theme="light"] .pf .pf-track-page { --tag: var(--pf-fg); --tag-ink: var(--pf-paper); }
 .pf .pf-track-page { display: flex; flex-direction: column; min-width: 0; }
 .pf .pf-track-page > .pf-back { align-self: flex-start; }
+/* Four short names: they wrap on the narrowest screens instead of scrolling out of sight. */
+.pf .pf-track-page > .pf-track-switch { margin: 0 0 var(--pf-space-5); }
+.pf.pf-workbench .pf-track-switch.ui-tabs[data-kind="tabs"] .ui-tabs-list { flex-wrap: wrap; }
+@media (max-width: 560px) { .pf.pf-workbench .pf-track-switch.ui-tabs[data-kind="tabs"] .ui-tab { padding-inline: var(--pf-space-2); } }
 
-/* ---- The level strip: level and hours to the next on the left, the discount on the right, twenty cells, the coupon levels ---- */
-.pf .pf-lvstrip { margin: var(--pf-space-5) 0 0; padding-block: var(--pf-space-5); border-block: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .pf-strip-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--pf-space-4) var(--pf-space-7); }
-.pf .pf-strip-level { display: grid; flex: 1 1 320px; max-width: 560px; gap: var(--pf-space-3); min-width: 0; }
-/* The track's zine drawing names the sheet; it sits on the stamp's baseline and wraps above it when the column is narrow. */
-.pf .pf-strip-stamp { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pf-space-2) var(--pf-space-4); min-width: 0; }
-.pf .pf-strip-n { margin: 0; color: var(--tk-ink); font: 400 clamp(3.5em, 8vw, 5.5em)/0.9 var(--pf-font-wordmark); }
+.pf .pf-track-name { display: flex; align-items: flex-start; gap: var(--pf-space-4); min-width: 0; margin: 0 0 var(--pf-space-5); }
+.pf .pf-track-name > .pf-z-icon { flex: none; width: 64px; height: 64px; }
+.pf .pf-track-name > .pf-head { min-width: 0; margin: 0; }
+.pf .pf-track-name .pf-lead { max-width: 64ch; margin-bottom: 0; }
+
+/* The builder's standing heads the sheet: level, discount, then how far the next level is. */
+.pf .pf-track-standing { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: start; gap: var(--pf-space-4) var(--pf-space-6); margin: 0 0 var(--pf-space-5); padding: 0 0 var(--pf-space-5); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-track-standing p { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); margin: 0; min-width: 0; }
+.pf .pf-strip-n { color: var(--tk-ink); font: 400 clamp(3.5em, 6vw, 4.5em)/0.9 var(--pf-font-wordmark); }
+.pf .pf-track-standing p.pf-track-off { --stamp: color-mix(in srgb, var(--pf-figure) 85%, var(--pf-fg)); flex-direction: row; align-self: center; align-items: center; gap: var(--pf-space-2); padding: var(--pf-space-2) var(--pf-space-3); border: var(--pf-bw-2) solid var(--stamp); outline: var(--pf-bw-1) solid var(--stamp); outline-offset: 3px; rotate: -4deg; }
+/* Nothing earned yet: the box is there, but it has not been stamped. */
+.pf .pf-track-standing p.pf-track-off[data-empty] { border: var(--pf-bw-1) dashed var(--pf-rule); outline: 0; rotate: none; }
+.pf .pf-track-off[data-empty] > span { color: var(--pf-mut); }
+.pf .pf-strip-off-value { color: var(--stamp); font: 400 3em/0.9 var(--pf-font-wordmark); }
+.pf .pf-strip-off-note { max-width: 9ch; color: var(--stamp); font: 600 var(--pf-text-12)/1.3 var(--pf-font-mono); text-transform: uppercase; }
+.pf :is(.pf-strip-hint, .pf-strip-wait) { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
 .pf .pf-strip-bar { display: grid; gap: var(--pf-space-2); }
-.pf .pf-strip-next { color: var(--pf-fg); font: 500 var(--pf-text-14) var(--pf-font-ui); }
-.pf .pf-strip-hint { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
+.pf .pf-track-standing > .pf-strip-bar { align-self: end; }
+.pf .pf-strip-next { color: var(--pf-fg); font: 500 var(--pf-text-16) var(--pf-font-ui); }
 .pf .pf-strip-bar-track { position: relative; display: block; height: 10px; overflow: hidden; background: var(--pf-cell-off); }
 .pf .pf-strip-bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--tk); }
-.pf .pf-strip-bar-pending { position: absolute; top: 0; bottom: 0; background: var(--tk); opacity: 0.4; }
-.pf .pf-strip-off { display: grid; justify-items: end; gap: var(--pf-space-2); text-align: right; }
-.pf .pf-strip-off-value { color: var(--pf-figure); font: 400 clamp(3.5em, 8vw, 5.5em)/0.9 var(--pf-font-wordmark); }
-.pf .pf-strip-off-note { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
-.pf .pf-strip-max { display: inline-block; margin-left: var(--pf-space-3); padding: 3px var(--pf-space-2); border: var(--pf-bw-1) solid var(--tk-ink); color: var(--tk-ink); font: 400 var(--pf-text-12)/1 var(--pf-font-mono); vertical-align: middle; }
+/* Hours waiting for review are hatched, as depth is everywhere else: they are not counted yet. */
+.pf :is(.pf-strip-bar-pending, .pf-strip-pending) { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--tk) 0 3px, transparent 3px 6px); }
+.pf .pf-strip-max { align-self: flex-start; padding: 3px var(--pf-space-2); border: var(--pf-bw-1) solid var(--tk-ink); color: var(--tk-ink); font: 400 var(--pf-text-12)/1 var(--pf-font-mono); }
 
-.pf .pf-strip-cells { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: var(--pf-space-1); margin: 28px 0 0; padding: 0; list-style: none; }
-.pf .pf-strip-cells li { position: relative; }
-.pf .pf-strip-cell { position: relative; display: block; width: 100%; height: 36px; margin: 0; padding: 0; border: 0; border-radius: var(--pf-radius-0); overflow: hidden; background: var(--pf-cell-off); color: inherit; font: inherit; cursor: pointer; appearance: none; }
+/* ---- The level sheet ---- */
+.pf .pf-lvstrip { min-width: 0; margin: 0; padding: var(--pf-space-5); }
+@media (max-width: 560px) { .pf .pf-lvstrip { padding: var(--pf-space-4); } }
+.pf .pf-strip-cells { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: var(--pf-space-1); margin: var(--pf-space-2) 0 0; padding: 0; list-style: none; }
+.pf .pf-strip-cells li { min-width: 0; }
+.pf .pf-strip-cell { position: relative; display: grid; place-items: center; width: 100%; height: 64px; margin: 0; padding: 0; overflow: hidden; border: var(--pf-bw-2) solid transparent; border-radius: var(--pf-radius-0); background: var(--pf-cell-off); color: var(--pf-fg); cursor: pointer; appearance: none; }
+.pf .pf-strip-cell:hover { border-color: var(--pf-mut); }
 .pf .pf-strip-cells li[data-state="done"] .pf-strip-cell { background: var(--tk); }
-.pf .pf-strip-cells li[data-state="done"]:nth-child(even) .pf-strip-cell { background: color-mix(in srgb, var(--tk) 86%, var(--pf-bg)); }
-.pf .pf-strip-cells li[data-state="next"] .pf-strip-cell { border: var(--pf-bw-1) solid var(--tk); }
-.pf .pf-strip-cells li[data-milestone="true"][data-state="locked"] .pf-strip-cell { border: var(--pf-bw-1) dashed var(--pf-mut); }
+.pf .pf-strip-cells li[data-state="next"] .pf-strip-cell { border-color: var(--tk); }
+.pf .pf-strip-cells li[data-state] .pf-strip-cell[aria-pressed="true"] { border-style: solid; border-color: var(--pf-fg); transform: translateY(-4px); }
 .pf .pf-strip-fill { position: absolute; inset: 0 auto 0 0; background: var(--tk); opacity: 0.55; }
-.pf .pf-strip-pending { position: absolute; top: 0; bottom: 0; background: var(--tk); opacity: 0.3; }
+/* A small stub marks the levels that earn a requisition; it is the same notched shape as the stubs below. */
+.pf .pf-strip-ticket { position: relative; width: min(18px, 70%); height: 12px; background: var(--tk-ink); mask: radial-gradient(circle 3px at 0 50%, transparent 98%, var(--pf-bg) 100%) left / 51% 100% no-repeat, radial-gradient(circle 3px at 100% 50%, transparent 98%, var(--pf-bg) 100%) right / 51% 100% no-repeat; }
+.pf .pf-strip-cells li[data-state="done"] .pf-strip-ticket { background: var(--pf-bg); }
 .pf .pf-strip-num { display: block; margin-top: 6px; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; text-align: center; }
 .pf .pf-strip-cells li:is([data-state="done"], [data-state="next"]) .pf-strip-num { color: var(--pf-fg); }
-.pf .pf-strip-tip { position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: var(--pf-z-sticky); padding: 3px var(--pf-space-2); transform: translateX(-50%); border: var(--pf-bw-1) solid var(--pf-fg); background: var(--pf-bg); color: var(--pf-fg); font: 500 var(--pf-text-14) var(--pf-font-ui); white-space: nowrap; pointer-events: none; }
-.pf .pf-strip-tip[data-edge="start"] { left: 0; transform: none; }
-.pf .pf-strip-tip[data-edge="end"] { right: 0; left: auto; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-strip-cell { transition: transform var(--pf-dur-fast) ease-out, border-color var(--pf-dur-fast) ease-out; }
+}
 
-/* The coupon levels: their own grid under the cells. Each item sits in its own track, so two captions can never meet, whatever the
-   width. */
-.pf .pf-strip-rewards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--pf-space-3) var(--pf-space-4); margin: var(--pf-space-5) 0 0; padding: 0; list-style: none; }
-.pf .pf-strip-rewards li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--pf-space-2); min-width: 0; color: var(--pf-mut); }
-.pf .pf-strip-rewards li[data-reached="true"] { color: var(--pf-fg); }
-.pf .pf-strip-flag-text { display: grid; gap: 3px; min-width: 0; }
-.pf .pf-strip-flag-mark { width: 12px; height: 12px; margin-top: 2px; border: var(--pf-bw-1) dashed var(--pf-mut); }
-.pf .pf-strip-rewards li[data-reached="true"] .pf-strip-flag-mark { border: var(--pf-bw-1) solid var(--tk); background: var(--tk); }
-.pf .pf-strip-flag-lv { font: 500 var(--pf-text-12) var(--pf-font-mono); }
-.pf .pf-strip-flag-reward { font: 600 var(--pf-text-14)/1.2 var(--pf-font-ui); }
-@media (max-width: 899px) { .pf .pf-strip-rewards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 559px) { .pf .pf-strip-rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 699px) {
-  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-lvstrip .pf-strip-cells { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .pf .pf-strip-off { justify-items: start; text-align: left; }
-  /* Two rows of ten: a cell is about 30px wide, a real touch size, instead of twenty slivers. */
+/* The tag under the picked cell. Shifting it by --at of the row and back by --at of itself keeps it inside the sheet at both ends
+   and keeps its point under the cell. */
+.pf .pf-lv-line { position: relative; isolation: isolate; width: max-content; max-width: 100%; margin: var(--pf-space-3) 0 0 calc(var(--at, 0) * 100%); padding: var(--pf-space-1) var(--pf-space-3); translate: calc(var(--at, 0) * -100%) 0; rotate: -1.4deg; color: var(--tag-ink); font: 600 var(--pf-text-14)/1.5 var(--pf-font-mono); white-space: nowrap; }
+.pf .pf-lv-line::before { content: ""; position: absolute; bottom: 100%; left: calc(var(--at, 0) * 100% - 6px); border: 6px solid transparent; border-bottom-color: var(--tag); }
+.pf .pf-lv-line::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tag); mask: var(--pf-paper-top) top / 216px 4px repeat-x, var(--pf-paper-bottom) bottom / 216px 4px repeat-x, linear-gradient(var(--pf-bg), var(--pf-bg)) center / 100% calc(100% - 6px) no-repeat; }
+.pf .pf-lv-line b { font: 400 var(--pf-text-18) var(--pf-font-wordmark); }
+
+/* ---- Field Requisitions: one strip of six tickets, perforated between them ---- */
+.pf .pf-reqs { min-width: 0; margin: var(--pf-space-6) 0 0; }
+.pf .pf-reqs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-2) var(--pf-space-4); margin: 0 0 var(--pf-space-4); }
+.pf .pf-reqs-head h2 { margin: 0; color: var(--pf-fg); font-size: var(--pf-text-22); }
+.pf .pf-reqs-head p { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14)/1.5 var(--pf-font-ui); }
+.pf .pf-reqs-draft { margin-inline-start: var(--pf-space-1); padding: 0 var(--pf-space-1); border: var(--pf-bw-1) solid currentColor; font: 500 var(--pf-text-12) var(--pf-font-mono); }
+.pf .pf-reqs-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: var(--pf-space-2) 0; list-style: none; }
+.pf .pf-req { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pf-space-2); min-width: 0; min-height: 7.5em; padding: var(--pf-space-3) var(--pf-space-2); text-align: center; }
+.pf .pf-req + .pf-req { border-left: var(--pf-bw-2) dashed var(--pf-rule); }
+.pf .pf-req-level { color: var(--pf-mut); font: 400 2.25em/1 var(--pf-font-wordmark); }
+.pf .pf-req-state { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
+.pf .pf-req[data-state="next"] :is(.pf-req-level, .pf-req-state) { color: var(--pf-fg); }
+.pf .pf-req-bar { position: relative; display: block; width: 70%; height: 6px; overflow: hidden; background: var(--pf-cell-off); }
+.pf .pf-req[data-state="used"] .pf-req-state { padding: 1px var(--pf-space-3); border: var(--pf-bw-2) solid var(--pf-mut); outline: var(--pf-bw-1) solid var(--pf-mut); outline-offset: 2px; rotate: -11deg; font: 700 var(--pf-text-16)/1.4 var(--pf-font-mono); text-transform: uppercase; }
+/* The first ready ticket is stuck on over the strip: taller than it, crooked, dotted and torn, with a hard shadow. */
+.pf .pf-req[data-state="ready"] { padding: 0; }
+.pf .pf-req-take { position: absolute; inset: calc(var(--pf-space-4) * -1) var(--pf-space-1); z-index: 1; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pf-space-2); color: var(--tag-ink); text-decoration: none; rotate: -3deg; filter: drop-shadow(4px 5px 0 color-mix(in srgb, var(--pf-edge) 45%, transparent)); }
+.pf .pf-req-take::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at center, color-mix(in srgb, var(--tag-ink) 40%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px, var(--tag); mask: var(--pf-paper-top) top / 216px 4px repeat-x, var(--pf-paper-bottom) bottom / 216px 4px repeat-x, var(--pf-paper-left) left / 4px 216px repeat-y, var(--pf-paper-right) right / 4px 216px repeat-y, linear-gradient(var(--pf-bg), var(--pf-bg)) center / calc(100% - 6px) calc(100% - 6px) no-repeat; }
+/* The dots stay off the words. */
+.pf .pf-req-take > span { padding: 0 var(--pf-space-2); background: var(--tag); }
+.pf .pf-req-take .pf-req-level { color: var(--tag-ink); }
+.pf .pf-req-take .pf-req-state { color: var(--tag-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .pf-req-take { transition: rotate var(--pf-dur-fast) ease-out, translate var(--pf-dur-fast) ease-out; }
+  html:not([data-motion-paused="true"]) .pf .pf-req-take:hover { rotate: -1deg; translate: 0 -3px; }
+}
+/* Only that one. Ready tickets after it stay on the sheet as plain links, so several never read as a row of matching cards. */
+.pf .pf-req[data-state="ready"] ~ .pf-req[data-state="ready"] .pf-req-take { inset: 0; color: var(--pf-fg); rotate: none; translate: none; filter: none; }
+.pf .pf-req[data-state="ready"] ~ .pf-req[data-state="ready"] .pf-req-take::after { content: none; }
+.pf .pf-req[data-state="ready"] ~ .pf-req[data-state="ready"] .pf-req-take > span { background: none; }
+.pf .pf-req[data-state="ready"] ~ .pf-req[data-state="ready"] .pf-req-level { color: var(--pf-fg); }
+.pf .pf-req[data-state="ready"] ~ .pf-req[data-state="ready"] .pf-req-state { color: var(--tk-ink); }
+.pf .pf-req[data-state="ready"] ~ .pf-req[data-state="ready"] .pf-req-take:hover .pf-req-state { text-decoration-thickness: 2px; }
+html[data-hide-markings="true"] .pf .pf-req-take::after { background: var(--tag); }
+@media (forced-colors: active) {
+  .pf .pf-req-take, .pf .pf-lv-line { border: var(--pf-bw-1) solid CanvasText; color: CanvasText; filter: none; }
+  .pf .pf-req-take::after, .pf .pf-lv-line::after { content: none; }
+  .pf .pf-req-take > span { background: Canvas; }
+}
+
+@media (max-width: 900px) {
+  .pf .pf-reqs-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pf .pf-req:nth-child(n + 4) { border-top: var(--pf-bw-2) dashed var(--pf-rule); }
+  .pf .pf-req:nth-child(3n + 1) { border-left: 0; }
+  .pf .pf-track-standing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .pf-track-standing > .pf-strip-bar { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .pf .pf-track-name > .pf-z-icon { width: 40px; height: 40px; }
+  .pf .pf-reqs-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .pf-req:nth-child(n) { border-left: 0; }
+  .pf .pf-req:nth-child(even) { border-left: var(--pf-bw-2) dashed var(--pf-rule); }
+  .pf .pf-req:nth-child(n + 3) { border-top: var(--pf-bw-2) dashed var(--pf-rule); }
+}
+@media (max-width: 360px) { .pf .pf-track-name > .pf-z-icon { display: none; } }
+/* Two rows of ten: the tag no longer lines up with one cell, so it sits at the start. */
+@media (max-width: 700px) {
+  .pf .pf-lv-line { margin-left: 0; translate: none; }
+  .pf .pf-lv-line::before { content: none; }
+}
+/* Two rows of ten on a phone: a cell is then about 30px wide, a real touch size, instead of twenty slivers. */
+@media (max-width: 700px) {
   .pf .pf-strip-cells { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px 3px; }
   .pf .pf-strip-cell { height: var(--pf-control); }
   .pf .pf-strip-num { font-size: var(--pf-text-12); }
-  .pf .pf-strip-tip[data-edge] { left: 50%; right: auto; transform: translateX(-50%); }
-  .pf .pf-strip-tip[data-edge-m="start"] { left: 0; transform: none; }
-  .pf .pf-strip-tip[data-edge-m="end"] { right: 0; left: auto; transform: none; }
 }
-
-/* ---- Two links to the Docs, as rows divided by rules ---- */
-.pf .pf-track-links { display: grid; gap: 0 var(--pf-space-6); margin: 0; padding: 0; list-style: none; }
-@media (min-width: 900px) { .pf .pf-track-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.pf .pf-track-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px var(--pf-space-4); padding-block: var(--pf-space-4); border-bottom: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); text-decoration: none; }
-.pf .pf-track-link .pf-z-icon { grid-row: 1 / span 2; }
-.pf .pf-track-link-title { grid-column: 2; color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
-.pf .pf-track-link-text { grid-column: 2; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-ui); }
-.pf .pf-track-link-arrow { grid-column: 3; grid-row: 1 / span 2; color: var(--pf-mut); }
-.pf .pf-track-link:hover .pf-track-link-title { text-decoration: underline; text-underline-offset: 3px; }
-.pf .pf-track-link:hover .pf-track-link-arrow { color: var(--pf-link); }
-@media (max-width: 360px) {
-  .pf .pf-track-link { grid-template-columns: minmax(0, 1fr) auto; }
-  .pf .pf-track-link .pf-z-icon { display: none; }
-  .pf .pf-track-link-title, .pf .pf-track-link-text { grid-column: 1; }
-  .pf .pf-track-link-arrow { grid-column: 2; }
+/* At larger reading sizes, give double-digit labels room. */
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-strip-cells { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-reqs-slots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-track-standing { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 700px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-strip-cells { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-
-/* At larger reading sizes, give double-digit labels and reward captions room to wrap. */
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-strip-cells { position: relative; grid-template-columns: repeat(10, minmax(0, 1fr)); }
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-strip-cells li { position: static; }
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-strip-cells .pf-strip-tip {
-  left: 0;
-  right: auto;
-  max-width: 100%;
-  transform: none;
-  white-space: normal;
-}
-html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-strip-rewards {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr));
-}
-
-.pf .pf-track-page .ui-tabs { border-bottom: 0; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-lv-line { margin-left: 0; translate: none; white-space: normal; }
+html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .pf-lv-line::before { content: none; }

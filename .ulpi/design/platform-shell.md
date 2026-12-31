@@ -10,18 +10,21 @@
 
 ## Design read
 
-A working surface for builders, on a laptop or a phone. It keeps LOADOUT's field-manual look: graphite and stone, pixel headings, IBM Plex Mono body, square corners, 1px outlines, a hard offset edge, no blur and no glow. Structure carries the hierarchy: one sidebar, one top bar, one modal, and paper sheets for content. Empty states are the normal first screen, so they read as the designed state, not a broken one.
+A working surface for builders, on a laptop or a phone. It keeps LOADOUT's field-manual look: graphite and stone, pixel headings, IBM Plex Mono body, square corners, 1px outlines, a hard offset edge, no blur and no glow. Structure carries the hierarchy: one rail, one modal, plates and paper sheets for content. Empty states are the normal first screen, so they read as the designed state, not a broken one.
 
 ## Shell layout
 
-- **Top bar** (every width, `PlatformShell.tsx`, `PlatformSidebar.tsx`). At the right: the Display button (opens the accessibility dialog), the Ore chip (confirmed Ore; it links to the Ledger), the notifications bell (`PlatformBell.tsx`) and the account control. On phones under 900px the top bar also holds a Menu button on the left and the wordmark.
-- **Sidebar** (900px and up). The wordmark, the links, the core box (below) and the theme switch. It is always there. Owner decision, 5 December 2026: keep the sidebar as it is; no change to navigation structure.
-- **Drawer** (under 900px). The Menu button opens the same sidebar over the page, from the left, with a scrim. It closes on Close, a press on the scrim, Escape, or following a link. While it is open the page behind is inert, Tab stays inside, and focus goes back to the Menu button on close. If the window grows past 900px while it is open, it closes.
+Changed 28 Dec 2026 on the owner's choice of the grouped rail and the drawn phone screen ([platform-plates.md](platform-plates.md)). It replaces the owner's 5 December decision to keep the sidebar as it was.
+
+- **Rail** (900px and up, `PlatformSidebar.tsx`). A see-through sheet with the torn paper edge, 8px in from the window inside a 232px column, with dashed rules and a screen of dots 16px apart that fades out toward the left and right edges (`components/brand/SideDots.tsx`). Dots near a mouse pointer lean away, grow and brighten, then settle; frames are drawn only while they move, and reduced motion keeps them still. Hide extra markings, strong contrast and forced colours drop the dots (29 Dec 2026, owner). The wordmark, three labelled groups of links, the core box (below), then a foot on the links' edges: the Ore balance on its own line, then in one row the account (a 32px picture with the handle) and the theme switch as a 44px icon button without a box, on one centre line. The account button fills the left cell (its menu opens beside the rail, inside the window); the Ore line links to the Ledger. The head and foot stay put; the links scroll between them if the window is too short. There is no top bar.
+- **Phone bars** (under 900px). A slim top bar: wordmark, Ore. A fixed bottom bar (`PlatformTabBar.tsx`): Projects, Explore, Shop, Community, More. The page keeps the bar's height free at its end, and scroll padding keeps the focused control clear of both bars. More is filled on a page only the sheet leads to.
+- **More sheet** (under 900px). The rail's element, opened from the bottom with a scrim. It holds the links the bottom bar does not have, the core box, the account links, Sign out and the theme switch. It closes on Close, a press on the scrim, Escape, or following a link. While it is open the page and both bars are inert, Tab stays inside, and focus goes back to More on close. If the window grows past 900px while it is open, it closes.
+- **Docs** use the same rail and bars; the guide list takes the place of the groups.
 - **Focus frame** (`FocusFrame.tsx`). A focused task page (the project wizard, the ship page, the form page, sign-in) has no sidebar and no top bar: the LOADOUT grid, the film grain, one centred column, and a Display button in a short row above it. See [focus-and-sign-in.md](focus-and-sign-in.md).
 
 ### Navigation items
 
-`apps/landing/lib/platform/nav.ts` is the single source. The sidebar has nine links, the same for everyone, and no group headings:
+`apps/landing/lib/platform/nav.ts` is the single source. Eight links in three groups (`SIDEBAR_GROUPS`), the same for everyone: Build (Projects, Expeditions, Docs), Crew (Explore, Community), Kit (Shop, Orders, Custom Orders). `PHONE_LINKS` names the four in the bottom bar.
 
 | Link | Address | Owns |
 | --- | --- | --- |
@@ -35,12 +38,10 @@ A working surface for builders, on a laptop or a phone. It keeps LOADOUT's field
 | Docs | `/docs/start` | the whole public Docs |
 
 - The longest matching address wins. `currentLink(pathname)` returns the current link, or none for pages no link owns.
-- The account menu holds the links that are not in the sidebar: Profile, Ledger, Notifications, Orders, Referrals and Settings (`ACCOUNT_MENU`). The Ore chip and the bell link to the Ledger and Notifications.
+- The account menu holds the links that are not in the sidebar: Profile, Ledger, Orders, Referrals and Settings (`ACCOUNT_MENU`). The Ore link leads to the Ledger.
 - Explore has a tab row (`EXPLORE_TABS`): Builders (the feed and builder pages) and Ideas (the idea board, which keeps its own address).
 - `/dashboard` redirects permanently to `/dashboard/projects`. The Overview was removed on 16 Nov 2026 (owner, per the comment in `app/(platform)/dashboard/(shell)/page.tsx`). Its Next up strip and the four track levels now sit at the top of Projects. Earlier briefs that describe a live Overview are superseded.
-- The current link carries `aria-current` and one visible signal that is not colour alone (see `PlatformNav.tsx`).
-
-Note: the header comment in `PlatformNav.tsx` says "six sidebar links". The data has nine. The comment is stale and should be corrected with the next change to that file.
+- The current link carries `aria-current` and one visible signal. In the rail and the More sheet it is a torn paper tag, set 1.6 degrees crooked, with a dot screen on its free side (29 Dec 2026, owner); strong contrast and forced colours keep a plain fill there. Pointing at or focusing another link there previews the tag, faint (29 Dec 2026, owner). In the bottom bar it is an ink fill (light on dark or dark on light, Highlight in forced colours). `PlatformShell` takes an optional `current` address that marks a link in place of the page's own.
 
 ### Core box (sidebar)
 
@@ -50,7 +51,7 @@ Note: the header comment in `PlatformNav.tsx` says "six sidebar links". The data
 - **By track.** The same depth grouped by track, in the fixed order Tools, Systems, Compute, Hardware. The track figures add up to the depth. Tracks with no approved time are left out. The order is not time order, and the box does not say it is.
 - **Waiting for review.** Hours of journal entries not yet approved, on the builder's own projects in the review pipeline. Drafts and sent-back projects are waiting on the builder, not a reviewer, so they are not counted here. This is not the profile's pending Ore.
 - **Rules.** Solid is approved; hatched (`.pf-depth-pending`) is waiting. Track colour is a small fill on the sheet only; names are written in the text colour, and the order carries the mapping. No motion.
-- **Fit.** It takes only the space left between the links and the theme switch. From 900px it never makes the sidebar scroll. As the space shrinks it steps down: track names go first, then the "In review" line, then the core, then the box. Below 900px it keeps at least its one-line form. It is one link to the profile, at least 44px tall, with a full sentence as its accessible name.
+- **Fit.** It takes only the space left between the links and the foot. From 900px it never makes the sidebar scroll. As the space shrinks it steps down: track names go first, then the "In review" line, then the core, then the box. In the More sheet it has a fixed height: the figure, the core and one or two rows. It is one link to the profile, at least 44px tall, with a full sentence as its accessible name.
 - **Not shown on the Docs**, whose sidebar is the guide list and needs the height.
 - **States.** New builder: `0 M`, an empty core, "No approved hours". Waiting only: `0 M`, a hatched core, the waiting line. Normal: figure, core by track, named hours, waiting line when above zero. Very large: the same height, figures grow in width only. Banned or no profile: zeros, as the other progress surfaces show.
 
@@ -86,6 +87,7 @@ Control rules, current on this base:
 - Dialogs keep their native `<dialog>` handling. The dashboard's `.pf-dialog` rules are replaced by `.pf-modal`.
 - A find line (`FindLine`) takes an optional `hint`, shown as muted text under the box and read with it. Put the guidance there, not in the placeholder: at reading size 200 a long placeholder cannot fit in any box. The Expeditions find line says "Search by a name, a skill or a step."
 - A Settings scope row (API keys) is the scope's name as the checkbox label, with its meaning as the hint on its own line under the name, read through `aria-describedby`. At reading sizes 150 and 200 the hint runs the full width instead of an indented column.
+- An approved project carries the homepage footer's rubber stamp on its card and on its own page (`ApprovedStamp.tsx`, 29 Dec 2026, owner). The stamp is decoration; the status is still written. Phone project rows, larger reading sizes and Hide extra markings drop it.
 
 ## Page tops and the order of a page
 
@@ -98,9 +100,9 @@ Page-top rules, current on this base:
 5. Phone (390px): no horizontal page scroll. Tab strips scroll inside themselves on one line. Filter choices wrap beside their label.
 6. Reduced motion: the top has no motion of its own.
 
-The pages the rule applies to: Projects, one project, Profile, Ledger, Orders, Notifications, Settings. Profile and project tabs keep their plain labels.
+The pages the rule applies to: Projects, one project, Profile, Ledger, Orders, Settings. Profile and project tabs keep their plain labels.
 
-The Ledger's kind filter is a `PaperSelect` labelled "Show". The Notifications page has no separate views.
+The Ledger's kind filter is a `PaperSelect` labelled "Show".
 
 ## Data states
 
@@ -145,7 +147,7 @@ A focused response sheet on the focus frame, not in the dashboard shell. It answ
 
 Two versions, both answer 404 with `noindex`:
 
-- **Shell** (`(shell)/not-found.tsx`). Unknown `/dashboard/...` addresses and a missing record on a shell page. The sidebar and top bar stay.
+- **Shell** (`(shell)/not-found.tsx`). Unknown `/dashboard/...` addresses and a missing record on a shell page. The rail (or the phone bars) stays.
 - **Focus** (`(focus)/not-found.tsx`). A missing record on a focus page, such as the Ship page of an unknown project. No shell.
 - Addresses that match no route at all go through `(shell)/[...missing]/page.tsx`, which only calls `notFound()`.
 - The map (`not-found/map.ts`). Title "This page is not on the map". The lead says "Nothing is at <path>. Pick a place and carry on." Six places, taken from the navigation: Projects, Explore, Shop, Community, Ledger, Profile. Each is a button with its address and a one-line note. The path is shown in the mono face, cut at 80 characters and stripped of control characters.
@@ -163,14 +165,14 @@ Two versions, both answer 404 with `noindex`:
 ## Themes and breakpoints
 
 - Both themes use the `--pf-*` tokens only: graphite `#222627` and blue accent in dark, stone `#DDD3BF` and rust in light (see [DESIGN.md](DESIGN.md) and `ui-theme.md`). No new colour is added for the shell.
-- Breakpoints in the shell's CSS include 900px (sidebar and drawer), 560px (stacked rows), 719px and 479px (narrow rules in `shell.css` and `modal.css`).
+- Breakpoints in the shell's CSS include 900px (rail, or phone bars and sheet), 560px (stacked rows) and 719px (narrow rules in `modal.css`).
 - The rule at every width is no horizontal page scroll, from 320px up. The width checks live in the e2e specs listed under Guards.
 
 ## Accessibility
 
 - The skip link is first. Tab order follows the visual order. There is no focus trap outside dialogs.
 - Visible focus on every control (the 2px global outline). Forced colours use system colours.
-- Escape closes the drawer, the account panel and every modal, and returns focus to the opener.
+- Escape closes the More sheet, the account panel and every modal, and returns focus to the opener.
 - Reduced motion and the Reduce motion setting turn off every transition and loop on the platform.
 - Targets are 44px at least. Colour is never the only signal. Axe runs on every platform page in both themes.
 

@@ -16,7 +16,7 @@ describe("checkPaySettings", () => {
     for (const key of RATE_KEYS) {
       expect(checkPaySettings(input({ [key]: "0" })).ok).toBe(true);
       expect(checkPaySettings(input({ [key]: String(PAY_MAX) })).ok).toBe(true);
-      for (const bad of ["", " ", "-1", "1.5", "x", String(PAY_MAX + 1), undefined]) expect(checkPaySettings(input({ [key]: bad })).ok).toBe(false);
+      for (const bad of ["", " ", "-1", "1.55", "x", String(PAY_MAX + 1), undefined]) expect(checkPaySettings(input({ [key]: bad })).ok).toBe(false);
     }
   });
 
@@ -37,6 +37,11 @@ describe("checkPaySettings", () => {
     for (const perks of [undefined, "x", [null], [{ reviews: "0", perk: "" }], [{ reviews: "1", perk: "x".repeat(PERK_TEXT_MAX + 1) }]]) {
       expect(checkPaySettings(input({ perks })).ok).toBe(false);
     }
+  });
+
+  test("a rate takes one decimal", () => {
+    const checked = checkPaySettings(input({ t1Changes: "0.5", t2Approve: "1.2" }));
+    expect(checked.ok && [checked.value.t1Changes, checked.value.t2Approve]).toEqual([0.5, 1.2]);
   });
 
   test("the defaults are themselves valid", () => {
@@ -62,10 +67,11 @@ describe("bonus and pay", () => {
     expect(payFor(pay, "ban", "final", NOW)).toBe(5);
   });
 
-  test("the bonus multiplies and rounds to whole Ore, and stops when it ends", () => {
+  test("the bonus multiplies and rounds to a tenth of an Ore, and stops when it ends", () => {
     const on = settings({ bonusPercent: 150 });
-    expect(payFor(on, "first-pass-approve", "first-pass", NOW)).toBe(5);
-    expect(payFor(on, "needs-changes", "first-pass", NOW)).toBe(2);
+    expect(payFor(on, "first-pass-approve", "first-pass", NOW)).toBe(4.5);
+    expect(payFor(on, "needs-changes", "first-pass", NOW)).toBe(1.5);
+    expect(payFor(settings({ bonusPercent: 150, t1Changes: 0.5 }), "needs-changes", "first-pass", NOW)).toBe(0.8);
     expect(payFor(settings({ bonusPercent: 200, bonusEndsAt: "2026-12-01T00:00:00.000Z" }), "approve", "final", NOW)).toBe(4);
   });
 

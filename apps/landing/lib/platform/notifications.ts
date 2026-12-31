@@ -2,17 +2,12 @@
 //
 // API:
 //   NOTIFICATION_KINDS, NotificationKind
-//   TITLE_MAX = 120, BODY_MAX = 500, HREF_MAX = 300, PAGE_SIZE = 20, RETENTION_DAYS = 90, MARK_READ_MAX = 100
+//   TITLE_MAX = 120, BODY_MAX = 500, HREF_MAX = 300, RETENTION_DAYS = 90
 //   checkNotification(kind, draft) -> { ok: true, value: { kind, title, body, href } } | { ok: false, message }
 //       title is one plain-text line of 1 to 120 characters. body is optional plain text of at most 500. href is optional and must
 //       start with "/dashboard/" (no protocol, no "//"). React escapes the text, so nothing here is HTML.
 //   clipText(text, max) -> string                 cuts with an ellipsis; use it for names inside titles so a title never overflows
-//   isKindEnabled(kind, prefs) -> boolean         prefs: stored rows { kind, enabled }; a missing row means on (the default)
-//   prefsView(prefs) -> Record<NotificationKind, boolean>
-//   checkPrefKind(raw) -> NotificationKind | null
-//   parseCursor(raw) -> string | null             the id of the last row on the previous page, or null
-//   checkMarkReadIds(raw) -> { ok: true, ids } | { ok: false, message }   1 to 100 ids, duplicates dropped
-//   pageOf(rows, pageSize) -> { items, nextCursor }   rows were fetched with take pageSize + 1
+//   checkKind(raw) -> NotificationKind | null
 //   retentionCutoff(now) -> Date                  notifications created before this are removed by the cleanup
 
 export const NOTIFICATION_KINDS = [
@@ -20,7 +15,6 @@ export const NOTIFICATION_KINDS = [
   "follow",
   "collab-invite",
   "collab-accepted",
-  "idea-application",
   "ship-approved",
   "ship-needs-changes",
   "order-update",
@@ -37,16 +31,15 @@ export const NOTIFICATION_KINDS = [
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
-// These cannot be switched off, and they reach a banned person too: a ban or a warning, and a change to someone's staff access.
+// Every notice is sent automatically; nobody can switch one off. These reach a banned person too: a ban or a warning, and a change to
+// someone's staff access.
 export const MANDATORY_KINDS: readonly NotificationKind[] = ["moderation", "team-access"];
 export const isMandatory = (kind: NotificationKind): boolean => MANDATORY_KINDS.includes(kind);
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 500;
 export const HREF_MAX = 300;
-export const PAGE_SIZE = 20;
 export const RETENTION_DAYS = 90;
-export const MARK_READ_MAX = 100;
 
 export type NotificationDraft = { title: unknown; body?: unknown; href?: unknown };
 export type NotificationValue = { kind: NotificationKind; title: string; body: string; href: string | null };
@@ -100,43 +93,8 @@ export function clipText(text: string, max: number): string {
   return chars.slice(0, Math.max(0, max - 1)).join("") + "…";
 }
 
-// A missing row means the kind is on. Preferences are per person and per kind (NotificationPref).
-export function isKindEnabled(kind: NotificationKind, prefs: readonly { kind: string; enabled: boolean }[]): boolean {
-  if (isMandatory(kind)) return true;
-  const row = prefs.find((pref) => pref.kind === kind);
-  return row ? row.enabled : true;
-}
-
-export function prefsView(prefs: readonly { kind: string; enabled: boolean }[]): Record<NotificationKind, boolean> {
-  const view = {} as Record<NotificationKind, boolean>;
-  for (const kind of NOTIFICATION_KINDS) view[kind] = isKindEnabled(kind, prefs);
-  return view;
-}
-
-export function checkPrefKind(raw: unknown): NotificationKind | null {
+export function checkKind(raw: unknown): NotificationKind | null {
   return NOTIFICATION_KINDS.includes(raw as NotificationKind) ? (raw as NotificationKind) : null;
-}
-
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-
-export function parseCursor(raw: unknown): string | null {
-  return typeof raw === "string" && ID_PATTERN.test(raw) ? raw : null;
-}
-
-export type MarkReadCheck = { ok: true; ids: string[] } | { ok: false; message: string };
-
-export function checkMarkReadIds(raw: unknown): MarkReadCheck {
-  if (!Array.isArray(raw) || raw.length === 0) return { ok: false, message: "Choose at least one notification." };
-  const ids = [...new Set(raw)];
-  if (ids.some((id) => typeof id !== "string" || !ID_PATTERN.test(id))) return { ok: false, message: "That notification was not found." };
-  if (ids.length > MARK_READ_MAX) return { ok: false, message: `Mark up to ${MARK_READ_MAX} notifications at a time.` };
-  return { ok: true, ids: ids as string[] };
-}
-
-export function pageOf<T extends { id: string }>(rows: readonly T[], pageSize: number = PAGE_SIZE): { items: T[]; nextCursor: string | null } {
-  const items = rows.slice(0, pageSize);
-  const nextCursor = rows.length > pageSize && items.length > 0 ? items[items.length - 1].id : null;
-  return { items, nextCursor };
 }
 
 export function retentionCutoff(now: Date): Date {

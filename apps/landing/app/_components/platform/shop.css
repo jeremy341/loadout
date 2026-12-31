@@ -1,205 +1,214 @@
-/* Shop: the hub, the item card, the rails and the item page (brief .ulpi/design/shop-and-money.md). One
-   stylesheet for the whole feature. Tokens only. Cards are paper sheets with no lift; a card answers hover and focus by underlining its
-   name and showing a direction arrow. The item page's photo is the theme's pf-z-sticker. Prices on cards are mono. Availability is a Status. */
+/* Shop: the list, the item card, the pinned goal and the item page (briefs .ulpi/design/shop-and-money.md and platform-plates.md). One
+   stylesheet for the whole feature. Tokens only. Items are openable plates; the pinned goal, or the price panel on an item page, is the
+   one torn sheet. Names, hours and prices are in the mono face. Availability is a word, never colour alone. */
 
-/* The find line is FindLine (box, Search, the Saved link); its row wraps as it needs to. Sort is a PaperSelect; "Affordable only" is a link. */
-.pf .pf-shop-find { min-width: 0; }
-.pf .pf-shop-sort { flex: 0 0 auto; }
-.pf .pf-shop-find .pf-filter-toggle { flex: 0 1 auto; }
-.pf .pf-shop-find .ui-find-saved { flex: none; white-space: nowrap; }
-.pf .pf-shop-chips { margin: 0; }
-.pf .pf-shop-controls { display: grid; gap: var(--pf-space-2); min-width: 0; }
+/* ---- Header: the balance beside the title, one line of notice under it ---- */
+.pf .pf-shop .pf-head { margin-bottom: var(--pf-space-4); }
+.pf .pf-shop .ui-page-header .pf-lead { max-width: none; font-size: var(--pf-text-14); }
+.pf .pf-shop-balance { display: grid; justify-items: end; gap: var(--pf-space-1); margin: 0; font-family: var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-shop-balance-now { display: inline-flex; align-items: center; gap: var(--pf-space-2); color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-shop-balance-now b { color: var(--pf-fg); font-size: var(--pf-text-28); font-weight: 700; line-height: 1; }
+.pf .pf-shop-balance-wait { color: var(--pf-mut); font-size: var(--pf-text-12); line-height: 1.4; }
+.pf .pf-shop-note { color: var(--pf-mut); font: 400 var(--pf-text-14)/1.5 var(--pf-font-ui); --shop-note: var(--pf-warn); }
+.pf .pf-shop-note[data-tone="success"] { --shop-note: var(--pf-ok); }
+.pf .pf-shop-note-tag { display: inline-block; margin-inline-end: var(--pf-space-1); padding: 0 var(--pf-space-2); border: var(--pf-bw-1) solid var(--shop-note); color: var(--shop-note); font-size: var(--pf-text-12); font-weight: 600; }
+.pf .pf-shop-sale { margin: 0 0 var(--pf-space-4); }
 
-.pf .pf-shop-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-4); margin: 0; }
-.pf .pf-shop-legend-label { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-12)/1.5 var(--pf-font-ui); }
+/* ---- The filter row: category tabs, search, sort, Can get now ---- */
+.pf .pf-shop-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); min-width: 0; margin: 0 0 var(--pf-space-4); }
+.pf .pf-shop-controls .pf-shop-chips { flex: 0 1 auto; max-width: 100%; min-width: 0; margin: 0; }
+.pf .pf-shop-controls .pf-shop-find { flex: 1 1 480px; max-width: 100%; margin: 0; }
+.pf .pf-shop-find .ui-find-row { flex-wrap: nowrap; gap: var(--pf-space-2); }
+.pf .pf-shop-find .ui-find-field { flex: 1 1 160px; flex-wrap: nowrap; gap: 0; }
+.pf .pf-shop-find .ui-find-input { flex: 1 1 0; }
+/* Search is a 44px square with a drawn glass; its word stays for assistive technology. */
+.pf .pf-shop-find .ui-find-submit { position: relative; width: var(--pf-control); margin-inline-start: -1px; padding: 0; overflow: hidden; border-color: var(--pf-field-bd); box-shadow: none; text-indent: 200%; white-space: nowrap; }
+.pf .pf-shop-find .ui-find-submit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M3 1h4v1H3zM2 2h1v1H2zM7 2h1v1H7zM1 3h1v4H1zM8 3h1v4H8zM2 7h1v1H2zM7 7h1v1H7zM3 8h4v1H3zM8 8h1v1H8zM9 9h1v1H9zM10 10h1v1h-1z'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
+}
+.pf .pf-shop-sort { flex: 0 1 auto; }
+.pf .pf-shop-can { position: relative; display: inline-flex; flex: none; align-items: center; gap: var(--pf-space-2); min-height: var(--pf-control); color: var(--pf-fg); font: 500 var(--pf-text-14)/1.25 var(--pf-font-ui); text-decoration: none; }
+.pf .pf-shop-can::before { content: ""; flex: none; width: 20px; height: 20px; box-sizing: border-box; border: var(--pf-bw-2) solid var(--pf-field-bd); background: var(--pf-paper); }
+.pf .pf-shop-can[aria-current="true"] { font-weight: 700; }
+.pf .pf-shop-can[aria-current="true"]::before { border-color: var(--pf-fg); background: linear-gradient(var(--pf-fg), var(--pf-fg)) center / 8px 8px no-repeat var(--pf-paper); }
+.pf .pf-shop-can:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+
+/* The shop categories sit with no rail and no gap. */
+.pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"]::before { content: none; }
+.pf:is(.pf-workbench, .pf-focus) .pf-shop-chips.ui-tabs[data-kind="tabs"] .ui-tabs-list { gap: 0; }
+
+/* ---- The pinned goal: one strip ---- */
+.pf .pf-shop-goal { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; grid-template-areas: "photo text action" "photo left action" "photo progress progress"; align-items: center; gap: var(--pf-space-2) var(--pf-space-5); min-width: 0; margin: 0 0 var(--pf-space-4); padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-4) var(--pf-space-4); }
+.pf .pf-shop-goal .pf-shop-cover { grid-area: photo; }
+.pf .pf-shop-goal .pf-shop-cover .pf-shop-photo .pf-shop-sprite { width: 48px; height: 48px; }
+.pf .pf-shop-goal-text { grid-area: text; min-width: 0; }
+.pf .pf-shop-goal h2.pf-shop-goal-label { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); font-weight: 500; line-height: 1.3; }
+.pf .pf-shop-goal-name { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-fg); font: 700 var(--pf-text-18)/1.25 var(--pf-font-mono); text-decoration: none; overflow-wrap: anywhere; }
+.pf .pf-shop-goal-name:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .pf-shop-goal-left { grid-area: left; margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-16)/1.1 var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-shop-goal-left b { color: var(--pf-paper-title); font-size: var(--pf-text-36); font-weight: 700; }
+.pf .pf-shop-goal-progress { display: grid; grid-area: progress; gap: var(--pf-space-1); min-width: 0; }
+.pf .pf-shop-goal-progress p { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14)/1.4 var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-shop-goal > .ui-btn { grid-area: action; }
+@media (min-width: 1100px) {
+  .pf .pf-shop-goal { grid-template-columns: 112px minmax(0, 1fr) auto auto; grid-template-areas: "photo text left action" "photo progress progress action"; }
+}
+.pf .pf-shop-slot { display: flex; align-items: center; gap: var(--pf-space-3); min-height: var(--pf-control); margin: 0 0 var(--pf-space-4); padding: var(--pf-space-2) var(--pf-space-4); color: var(--pf-mut); font: 400 var(--pf-text-14)/1.5 var(--pf-font-ui); }
+
+/* The Ore bar: solid for Ore that can be spent, striped for Ore still in review. */
+.pf .pf-shop-bar { display: flex; height: 6px; border: var(--pf-bw-1) solid var(--pf-mut); background: var(--pf-paper); }
+.pf .pf-shop-bar i { flex: none; background: var(--pf-state); }
+.pf .pf-shop-bar i[data-waiting="true"] { background: repeating-linear-gradient(135deg, var(--pf-state) 0 3px, transparent 3px 6px); }
+.pf .pf-shop-goal .pf-shop-bar { height: 14px; }
+
+/* ---- The line above the grid: count, level discounts, saved ---- */
+.pf .pf-shop-meta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--pf-space-4); margin: 0 0 var(--pf-space-2); color: var(--pf-mut); font: 400 var(--pf-text-14)/1.4 var(--pf-font-mono); }
+.pf .pf-shop-count { display: flex; align-items: center; min-height: var(--pf-control); margin: 0; font: inherit; font-variant-numeric: tabular-nums; }
+.pf .pf-shop-levels { flex: 1 1 136px; min-width: 0; }
+.pf .pf-shop-levels > summary { display: inline-flex; align-items: center; gap: var(--pf-space-2); min-height: var(--pf-control); color: var(--pf-link); list-style: none; cursor: pointer; }
+.pf .pf-shop-levels > summary::-webkit-details-marker { display: none; }
+.pf .pf-shop-levels > summary::after { content: "+"; }
+.pf .pf-shop-levels[open] > summary::after { content: "\2212"; }
+.pf .pf-shop-levels > summary:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
 .pf .pf-shop-discounts { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-4); margin: 0; padding: 0; list-style: none; }
 .pf .pf-shop-discounts > li { min-width: 0; max-width: 100%; }
-.pf .pf-shop-discounts a { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-2); min-height: var(--pf-control); color: var(--pf-mut); font: 400 var(--pf-text-12)/1.5 var(--pf-font-ui); text-decoration: none; }
+.pf .pf-shop-discounts a { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-2); min-height: var(--pf-control); color: var(--pf-mut); text-decoration: none; }
 /* Each discount reads in its own track colour; the track name stays in words, so colour is never the only signal. */
 .pf .pf-shop-discount-name, .pf .pf-shop-discount-value { color: var(--tk-ink); }
 .pf .pf-shop-discount-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .pf .pf-shop-discounts a:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
-@media (max-width: 639px) {
-  .pf .pf-shop-wide > .pf-rows { gap: var(--pf-space-4); }
-  /* The rows already space the find line; its own margin would push the first products below the first screen. */
-  .pf .pf-shop-find.ui-find { margin-bottom: 0; }
-  .pf .pf-shop-legend-label { display: none; }
-  .pf .pf-shop-discounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0 var(--pf-space-2); }
-}
+.pf .pf-shop-saved { display: inline-flex; align-items: center; gap: var(--pf-space-2); min-height: var(--pf-control); color: var(--pf-link); text-decoration: none; }
+.pf .pf-shop-saved:hover { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
 
-/* ---- The provisional notice stays, in one compact block ---- */
-.pf .pf-shop-wide .ui-callout { padding-block: var(--pf-space-2); font-size: var(--pf-text-14); }
-.pf .pf-shop-wide .ui-callout p { margin: 0; }
+/* ---- The tile: one ground, one shape and one scale for every photo ----
+   A mid tone in both themes, so black and white products both stand out. ShopCard.tsx works out each photo's width. */
+.pf .pf-shop-cover { position: relative; aspect-ratio: 4 / 3; min-width: 0; overflow: hidden; background: color-mix(in srgb, var(--pf-paper-sunk), var(--pf-mut) 16%); }
+.pf .pf-shop-cover .pf-shop-photo { position: absolute; inset: 0; min-height: 0; padding: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.pf .pf-shop-cover .pf-shop-photo img { width: var(--shop-photo-w); max-width: none; height: auto; max-height: none; }
+.pf .pf-shop-cover[data-large="true"] .pf-shop-photo img { max-width: var(--shop-photo-max); }
+.pf .pf-shop-cover .pf-shop-photo .pf-shop-sprite { width: 96px; height: 96px; }
+.pf .pf-shop-cover[data-large="true"] .pf-shop-photo .pf-shop-sprite { width: 160px; max-width: none; height: 160px; }
 
-/* ---- The goal ---- */
-.pf .pf-shop-goal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-4) var(--pf-space-5); min-width: 0; padding: var(--pf-space-4) var(--pf-space-5); }
-.pf .pf-shop-goal .pf-shop-photo { flex: 0 1 180px; min-height: 0; padding: var(--pf-space-2); }
-.pf .pf-shop-goal-text { display: grid; flex: 1 1 280px; justify-items: start; gap: var(--pf-space-2); min-width: 0; }
-.pf .pf-shop-goal-text :is(h2, p) { margin: 0; }
-.pf .pf-shop-goal-name { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-fg); font: 600 var(--pf-text-22)/1.3 var(--pf-font-ui); overflow-wrap: anywhere; }
-.pf .pf-shop-goal-meter { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; width: 100%; }
-.pf .pf-shop-goal-meter i { height: 16px; border: var(--pf-bw-1) solid var(--pf-mut); background: linear-gradient(var(--pf-state), var(--pf-state)) left / var(--fill, 0%) 100% no-repeat; }
-.pf .pf-shop-goal-none { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-shop-meter { display: flex; align-self: stretch; gap: 2px; margin-top: auto; }
-.pf .pf-shop-meter i { flex: 1; height: 6px; border: var(--pf-bw-1) solid var(--pf-mut); }
-.pf .pf-shop-meter i[data-on="true"] { border-color: var(--pf-state); background: var(--pf-state); }
-
-/* ---- Rails: a ruled head and a strip of cards ---- */
-.pf .pf-shop-rail { margin: 0; }
-.pf .pf-shop-rail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-3); margin: 0 0 var(--pf-space-3); }
-.pf .pf-shop-rail-head h2, .pf .pf-shop-all-head h2 { margin: 0; }
-.pf .pf-shop-rail-tools { display: flex; align-items: center; gap: var(--pf-space-2); }
-.pf .pf-shop-seeall { display: inline-flex; align-items: center; min-height: var(--pf-control); padding: 0 var(--pf-space-2); color: var(--pf-link); font: 500 var(--pf-text-14) var(--pf-font-ui); }
-.pf .pf-shop-arrow {
-  display: none;
-  place-items: center;
-  width: var(--pf-control);
-  height: var(--pf-control);
-  padding: 0;
-  border: var(--pf-bw-1) solid var(--pf-rule);
-  border-radius: var(--pf-radius-0);
-  background: transparent;
-  color: var(--pf-fg);
-  cursor: pointer;
-}
-.pf .pf-shop-arrow svg { width: 20px; height: 20px; fill: currentColor; }
-.pf .pf-shop-arrow:hover:not(:disabled) { border-color: var(--pf-link); color: var(--pf-link); }
-.pf .pf-shop-arrow:disabled { opacity: 0.35; cursor: default; }
-@media (min-width: 900px) {
-  .pf .pf-shop-arrow { display: grid; }
-}
-.pf .pf-shop-strip { display: flex; gap: var(--pf-space-3); margin: 0; padding: 0 var(--pf-space-2) var(--pf-space-2) 0; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
-.pf .pf-shop-strip > li { flex: 0 0 calc((100% - var(--pf-space-3)) / 2.25); min-width: 0; scroll-snap-align: start; }
-@media (min-width: 700px) {
-  .pf .pf-shop-strip { gap: var(--pf-space-4); }
-  .pf .pf-shop-strip > li { flex-basis: calc((100% - 32px) / 3); }
-}
-@media (min-width: 1280px) {
-  .pf .pf-shop-strip > li { flex-basis: calc((100% - 48px) / 4); }
-}
-
-/* ---- The item card: flat, one anatomy, one height ---- */
-.pf .pf-shop-card { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; }
+/* ---- The item card: an openable plate, one anatomy, one height ---- */
+.pf .pf-shop-card { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; box-sizing: border-box; }
 .pf .pf-shop-link { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: var(--pf-space-2); color: inherit; text-decoration: none; }
-.pf .pf-shop-card:is(:hover, :focus-within) .pf-shop-name { text-decoration: underline; }
-.pf .pf-shop-cover { position: relative; aspect-ratio: 4 / 3; background: var(--pf-paper-sunk); }
-.pf .pf-shop-card .pf-shop-cover { margin: var(--pf-space-1); }
-.pf .pf-shop-cover .pf-shop-photo { position: absolute; inset: 0; min-height: 0; padding: var(--pf-space-4); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; background: transparent; }
-.pf .pf-shop-cover .pf-shop-photo img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
-.pf .pf-shop-cover .pf-shop-photo .pf-shop-sprite { width: 64px; height: 64px; justify-self: center; align-self: center; }
-.pf .pf-shop-badges { position: absolute; left: var(--pf-space-2); bottom: var(--pf-space-2); display: flex; flex-wrap: wrap; gap: var(--pf-space-1); max-width: calc(100% - 16px); }
-.pf .pf-shop-badges .ui-status { background: var(--pf-panel); }
-.pf .pf-shop-card[data-locked="true"] .pf-shop-cover .pf-shop-photo { opacity: 0.7; }
-.pf .pf-shop-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-2); flex: 1; min-width: 0; padding: var(--pf-space-3); }
-.pf .pf-shop-kind { color: var(--pf-mut); font: 500 var(--pf-text-12) var(--pf-font-ui); }
-.pf .pf-shop-card h3.pf-shop-name {
-  margin: 0;
-  min-height: 2.5em;
-  color: var(--pf-paper-title);
-  font: 700 var(--pf-text-18)/1.25 var(--pf-font-display);
-  overflow-wrap: anywhere;
+.pf .pf-shop-card:is(:hover, :focus-within) { border-color: var(--pf-fg); }
+.pf .pf-shop-link:is(:hover, :focus-visible) .pf-shop-name { text-decoration: underline; text-underline-offset: var(--pf-space-1); }
+.pf .pf-shop-card[data-locked="true"] .pf-shop-photo { opacity: 0.6; }
+.pf .pf-shop-badges { position: absolute; left: var(--pf-space-2); bottom: var(--pf-space-3); display: flex; flex-wrap: wrap; gap: var(--pf-space-1); max-width: calc(100% - 16px); }
+.pf .pf-shop-badges :is(.ui-status, .pf-shop-need) { background: var(--pf-paper); }
+.pf .pf-shop-need { padding: var(--pf-space-1) var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-fg); font: 600 var(--pf-text-12)/1.2 var(--pf-font-mono); }
+.pf .pf-shop-cover .pf-shop-bar { position: absolute; inset: auto 0 0; }
+.pf .pf-shop-body { display: flex; flex-direction: column; gap: var(--pf-space-1); flex: 1; min-width: 0; padding: var(--pf-space-3) var(--pf-space-1) var(--pf-space-1); }
+html body .pf.pf .pf-shop-card h3.pf-shop-name { display: -webkit-box; margin: 0; overflow: hidden; color: var(--pf-fg); font: 600 var(--pf-text-16)/1.3 var(--pf-font-mono); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.pf .pf-shop-kind { color: var(--pf-mut); font: 400 var(--pf-text-12)/1.4 var(--pf-font-ui); }
+.pf .pf-shop-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-2); margin-top: auto; padding-top: var(--pf-space-3); }
+.pf .pf-shop-hours { color: var(--pf-fg); font: 600 var(--pf-text-12)/1.4 var(--pf-font-mono); font-variant-numeric: tabular-nums; }
+.pf .pf-shop-hours[data-enough="true"] { color: var(--pf-ok); }
+@media (min-width: 1024px) {
+  /* Room for two lines on every card, so a row of short and long names keeps its lines level. */
+  html body .pf.pf .pf-shop-card h3.pf-shop-name { min-height: 2.6em; -webkit-line-clamp: 2; }
 }
-.pf .pf-shop-need { color: var(--pf-fg); font: 400 var(--pf-text-12) var(--pf-font-mono); }
+/* An enlarged name is never cut. */
+html:is([data-reading-size="150"], [data-reading-size="200"]) body .pf.pf .pf-shop-card h3.pf-shop-name { display: block; overflow: visible; line-height: 1.5; -webkit-line-clamp: unset; }
+
 .pf .pf-shop-tags { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
 .pf .pf-shop-tag { display: inline-flex; align-items: center; gap: var(--pf-space-2); font: 500 var(--pf-text-12) var(--pf-font-ui); }
 /* Track colours are ink only: the track's name in its ink colour, no swatch. The word carries the meaning. */
 .pf .pf-shop-tag[data-track] { color: var(--tk-ink); font-weight: 600; }
-.pf .pf-shop-tags-one { flex-wrap: nowrap; overflow: hidden; width: 100%; min-height: 16px; }
-.pf .pf-shop-tags-one .pf-shop-tag { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
-.pf .pf-shop-tag-more { color: var(--pf-mut); }
-.pf .pf-shop-price-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-2); padding-top: var(--pf-space-1); min-height: 32px; }
-.pf .pf-shop-off { color: var(--pf-link); font: 500 var(--pf-text-12) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
-.pf .pf-shop-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-2); width: 100%; margin-top: auto; }
-.pf .pf-shop-hours { color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
-.pf .pf-shop-go { color: var(--pf-link); font: 400 var(--pf-text-16)/1 var(--pf-font-mono); opacity: 0; }
-.pf .pf-shop-card:is(:hover, :focus-within) .pf-shop-go { opacity: 1; }
-@media (hover: none) {
-  .pf .pf-shop-go { opacity: 1; color: var(--pf-mut); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .pf-shop-go { transition: opacity var(--pf-dur-fast) var(--pf-ease), translate var(--pf-dur-fast) var(--pf-ease); }
-  html:not([data-motion-paused="true"]) .pf .pf-shop-card:is(:hover, :focus-within) .pf-shop-go { translate: var(--pf-space-1) 0; }
-  html:not([data-motion-paused="true"]) .pf .pf-shop-arrow { transition: transform var(--pf-dur-fast) var(--pf-ease); }
-  html:not([data-motion-paused="true"]) .pf .pf-shop-arrow:active:not(:disabled) { transform: scale(0.95); }
-}
+
 /* The Ore price: the gem, the price after your discount in the mono face, the price before it struck through. No frame. */
 .pf .pf-shop-chip { display: inline-flex; align-items: center; gap: var(--pf-space-2); max-width: 100%; }
 .pf .pf-shop-chip .pf-ore-icon { flex: none; width: 16px; height: 16px; }
 .pf .pf-shop-chip-text { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-2); min-width: 0; }
 .pf .pf-shop-chip .pf-shop-amount { font: 600 var(--pf-text-16)/1.2 var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 .pf .pf-shop-currency { color: var(--pf-mut); font: 400 var(--pf-text-12)/1.4 var(--pf-font-mono); }
-.pf .pf-shop-card .pf-shop-amount { color: var(--pf-paper-title); font-size: var(--pf-text-22); }
+.pf .pf-shop-card .pf-shop-amount { color: var(--pf-paper-title); font-size: var(--pf-text-18); font-weight: 700; }
+.pf .pf-shop-card .pf-shop-chip { align-items: flex-end; }
+.pf .pf-shop-card .pf-shop-chip .pf-ore-icon { margin-bottom: var(--pf-space-1); }
 .pf .pf-shop-card .pf-shop-was { flex-basis: 100%; }
-.pf .pf-shop-card .pf-shop-tag { font-size: var(--pf-text-14); }
 .pf .pf-shop-was { color: var(--pf-mut); font: 400 var(--pf-text-12) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
 .pf .pf-shop-chip-lg { gap: var(--pf-space-3); justify-self: start; }
 .pf .pf-shop-chip-lg .pf-ore-icon { width: 28px; height: 28px; }
 .pf .pf-shop-chip-lg .pf-shop-amount { font-size: var(--pf-text-36); }
 .pf .pf-shop-chip-lg .pf-shop-was { font-size: var(--pf-text-14); }
 
-/* ---- Photo: flat on the page colour ---- */
+/* ---- Photo: the plain form, for the order and wishlist rows (orders-live.css sizes it) ---- */
 .pf .pf-shop-photo { display: grid; place-items: center; min-height: 176px; padding: var(--pf-space-4); }
 .pf .pf-shop-photo img { display: block; width: auto; max-width: 100%; max-height: 132px; height: auto; object-fit: contain; }
 .pf .pf-shop-photo .pf-shop-sprite { width: 72px; height: 72px; image-rendering: pixelated; }
-.pf .pf-shop-photo-lg { min-height: 320px; padding: var(--pf-space-5); }
-.pf .pf-shop-photo-lg img { max-height: 340px; }
-.pf .pf-shop-photo-lg .pf-shop-sprite { width: 128px; height: 128px; }
 .pf .pf-shop-logo img { max-width: 78%; }
 html:not([data-display-theme="light"]) .pf .pf-shop-logo-dark img { filter: invert(1); }
 html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1); }
 
-/* ---- Wishlist control: a real button with words, under the card link or under the order button ---- */
+/* ---- Wishlist control: a star on a card, a star with words under the order button ---- */
 .pf .pf-wish { display: grid; gap: var(--pf-space-1); min-width: 0; }
 .pf .pf-wish-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-3); min-width: 0; }
 .pf .pf-wish-button { min-height: var(--pf-control); height: auto; max-width: 100%; white-space: normal; text-align: left; }
 .pf .pf-wish-star { flex: none; width: 12px; height: 12px; }
 .pf .pf-wish-note { color: var(--pf-mut); font: 400 var(--pf-text-14)/1.4 var(--pf-font-ui); }
 .pf .pf-wish-error { margin: 0; color: var(--pf-err); font: 400 var(--pf-text-14)/1.4 var(--pf-font-ui); }
-.pf .pf-shop-card .pf-shop-wish { padding: 0 var(--pf-space-2) var(--pf-space-2); }
+/* The star sits in the tile's corner, over the card link. An undo or an error needs words, so it takes the tile's whole top edge. */
+.pf .pf-shop-card .pf-shop-wish { position: absolute; top: var(--pf-space-2); right: var(--pf-space-2); }
+.pf .pf-shop-card .pf-wish-icon { width: var(--pf-control); padding: 0; }
+.pf .pf-shop-card .pf-wish[data-state="saved"] .pf-wish-icon { color: var(--pf-link); }
+.pf .pf-shop-card .pf-shop-wish:is([data-state="removed"], :has(.pf-wish-error)) { left: var(--pf-space-2); padding: 0 var(--pf-space-2); background: var(--pf-paper); }
+.pf .pf-shop-card .pf-shop-wish[data-state="removed"] .pf-wish-row { justify-content: space-between; }
+.pf .pf-shop-card .pf-shop-wish[data-state="removed"] .pf-wish-button { padding-inline: var(--pf-space-2); color: var(--pf-link); text-decoration: underline; }
+.pf :is(.pf-shop-card, .pf-shop-slot) .pf-wish-star { width: 24px; height: 24px; }
 .pf .pf-shop-buy .pf-shop-wish { width: 100%; }
 .pf .pf-shop-buy .pf-wish-button { width: 100%; justify-content: center; }
 
-/* ---- All items ---- */
-.pf .pf-shop-all-head { margin: 0; }
-.pf .pf-shop-all .pf-shop-count { margin: 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); font-variant-numeric: tabular-nums; }
-.pf .pf-shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
+/* ---- The grid ---- */
+.pf .pf-shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pf-space-5) var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
 .pf .pf-shop-grid > li { min-width: 0; }
 @media (min-width: 700px) {
-  .pf .pf-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pf-space-4); }
+  .pf .pf-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pf-space-6) var(--pf-space-5); }
 }
-@media (min-width: 1280px) {
-  .pf .pf-shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Three across at most, so each photo has room: about 340px a card on a wide screen. */
+@media (min-width: 1100px) {
+  html body .pf.pf .pf-shop-card h3.pf-shop-name { font-size: var(--pf-text-18); }
+  .pf .pf-shop-card .pf-shop-amount { font-size: var(--pf-text-22); }
+  .pf .pf-shop-hours { font-size: var(--pf-text-14); }
+  .pf .pf-shop-link { padding: var(--pf-space-3); }
 }
 .pf .pf-shop-more { display: flex; flex-direction: column; align-items: center; gap: var(--pf-space-3); margin: var(--pf-space-6) 0 0; color: var(--pf-mut); font: 400 var(--pf-text-14) var(--pf-font-mono); }
 
-/* Phone: two cards across, so the cover and text are tightened (about 140px a card at 320px). */
+html[data-reading-size="200"] .pf .pf-shop-grid,
+html[data-reading-size="150"] .pf .pf-shop-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+
+/* Below 700px: two cards across (about 140px each at 320px), so the price and the answer stack, and the filter controls take two lines. */
 @media (max-width: 699px) {
-  .pf .pf-shop-cover .pf-shop-photo { padding: var(--pf-space-2); }
-  .pf .pf-shop-cover .pf-shop-photo .pf-shop-sprite { width: 48px; height: 48px; }
-  .pf .pf-shop-body { padding: var(--pf-space-2) var(--pf-space-2) var(--pf-space-3); gap: var(--pf-space-1); }
-  .pf .pf-shop-card h3.pf-shop-name { font-size: var(--pf-text-16); }
-  .pf .pf-shop-goal .pf-shop-photo { flex-basis: 100%; }
-  .pf .pf-shop-card .pf-shop-amount { font-size: var(--pf-text-18); }
-  html[data-reading-size="200"] .pf .pf-shop-grid,
-  html[data-reading-size="150"] .pf .pf-shop-grid { grid-template-columns: minmax(0, 1fr); }
-  html[data-reading-size="200"] .pf .pf-shop-strip > li,
-  html[data-reading-size="150"] .pf .pf-shop-strip > li { flex-basis: 85%; }
-  html[data-reading-size="200"] .pf .pf-shop-find .ui-find-row > *,
-  html[data-reading-size="150"] .pf .pf-shop-find .ui-find-row > * { flex: 1 1 100%; }
+  .pf .pf-shop-cover .pf-shop-photo .pf-shop-sprite { width: 64px; height: 64px; }
+  html body .pf.pf .pf-shop-card h3.pf-shop-name { font-size: var(--pf-text-14); }
+  .pf .pf-shop-foot { flex-direction: column; align-items: flex-start; }
+  .pf .pf-shop-goal { grid-template-columns: 88px minmax(0, 1fr); grid-template-areas: "photo text" "photo left" "progress progress" "action action"; gap: var(--pf-space-2) var(--pf-space-3); padding: var(--pf-space-4); }
+  .pf .pf-shop-goal .pf-shop-cover { align-self: start; }
+  .pf .pf-shop-goal-name { min-height: 0; }
+  .pf .pf-shop-goal-left b { font-size: var(--pf-text-28); }
+  .pf .pf-shop-find .ui-find-row { flex-wrap: wrap; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-3); }
+  .pf .pf-shop-find .ui-find-field { flex-basis: 100%; }
+  .pf .pf-shop-meta { gap: 0 var(--pf-space-3); }
 }
 
+html[data-reading-size="200"] .pf .pf-shop-goal { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "left" "progress" "action"; }
+html[data-reading-size="200"] .pf .pf-shop-goal .pf-shop-cover { display: none; }
+
 /* ---- Item page ---- */
+.pf .pf-shop-frame { min-width: 0; padding: var(--pf-space-2); }
 .pf .pf-shop-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); align-items: start; }
 .pf .pf-shop-item-photo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); align-self: start; min-width: 0; }
-.pf .pf-shop-frame { min-width: 0; }
 .pf .pf-shop-credit { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; }
 .pf .pf-shop-item-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
 .pf .pf-shop-about h2 { margin: 0 0 var(--pf-space-3); }
 .pf .pf-shop-about .ui-data-list { margin: var(--pf-space-4) 0 0; }
 .pf .pf-shop-buy { display: grid; gap: var(--pf-space-3); margin: 0; min-width: 0; }
-.pf .pf-shop-buy h1.pf-z-title { margin: 0; }
-.pf .pf-shop-buy h2 { margin: var(--pf-space-3) 0 calc(var(--pf-space-1) * -1); }
-.pf .pf-shop-buy .pf-shop-chip-lg .pf-shop-amount { color: var(--pf-paper-title); font: 400 min(calc(52px * var(--reading-scale, 1)), max(52px, 15vw))/1 var(--pf-font-wordmark); }
+.pf .pf-shop-buy h2 { margin: 0 0 calc(var(--pf-space-2) * -1); }
+.pf .pf-shop-buy .pf-shop-chip-lg .pf-shop-amount { color: var(--pf-paper-title); font: 700 min(var(--pf-text-36), max(36px, 12vw))/1 var(--pf-font-mono); }
 .pf .pf-shop-buy .pf-shop-chip-lg { flex-wrap: wrap; }
 .pf .pf-shop-buy :is(.pf-hint, .pf-shop-closed, .ui-callout) { margin: 0; }
 .pf .pf-shop-states { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); }
@@ -207,7 +216,7 @@ html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1)
 .pf .pf-shop-lines .ui-data-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--pf-space-1) var(--pf-space-4); }
 .pf .pf-shop-lines .ui-data-value { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
 .pf .pf-shop-lines .pf-shop-total .ui-data-label { color: var(--pf-fg); font-weight: 600; }
-.pf .pf-shop-lines .pf-shop-total .ui-data-value { color: var(--pf-paper-title); font: 400 min(calc(30px * var(--reading-scale, 1)), max(36px, 11vw))/1 var(--pf-font-wordmark); }
+.pf .pf-shop-lines .pf-shop-total .ui-data-value { color: var(--pf-paper-title); font: 700 var(--pf-text-22)/1.2 var(--pf-font-mono); }
 .pf .pf-shop-closed { color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .pf-shop-choice { margin: 0; }
 .pf .pf-shop-choice .ui-choice { margin: 0; }
@@ -222,13 +231,20 @@ html[data-display-theme="light"] .pf .pf-shop-logo-light img { filter: invert(1)
   .pf .pf-shop-item { grid-template-columns: minmax(0, 1fr) 400px; column-gap: var(--pf-space-6); }
 }
 @media (min-width: 1024px) and (min-height: 760px) {
-  .pf .pf-shop-item-side { position: sticky; top: 88px; }
+  .pf .pf-shop-item-side { position: sticky; top: var(--pf-space-5); }
 }
 
 .pf :is(.pf-shop-buy, .pf-shop-about) { padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
-.pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row { border: 0; padding: var(--pf-space-2); }
-.pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
+@media (max-width: 560px) {
+  .pf :is(.pf-shop-buy, .pf-shop-about) { padding: var(--pf-space-4); }
+}
+.pf :is(.pf-shop-lines, .pf-shop-facts) .ui-data-row { padding: var(--pf-space-2) 0; }
+.pf .pf-shop-lines .pf-shop-total { padding-top: var(--pf-space-3); }
 
 @media (forced-colors: active) {
-  .pf .pf-shop-meter i[data-on="true"] { background: CanvasText; }
+  .pf .pf-shop-cover { border: var(--pf-bw-1) solid CanvasText; }
+  .pf .pf-shop-bar i { background: CanvasText; forced-color-adjust: none; }
+  .pf .pf-shop-bar i[data-waiting="true"] { background: repeating-linear-gradient(135deg, CanvasText 0 3px, Canvas 3px 6px); }
+  .pf .pf-shop-find .ui-find-submit::before { background: ButtonText; forced-color-adjust: none; }
+  .pf .pf-shop-can[aria-current="true"]::before { background: Highlight; forced-color-adjust: none; }
 }

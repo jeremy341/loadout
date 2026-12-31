@@ -28,6 +28,14 @@ describe("staff palette check", () => {
     expect(result.status).toBe(0);
   });
 
+  test("allows a chart series colour on a series token in tokens.css only", () => {
+    const tokens = "reviewer-dash/app/_ui/tokens.css";
+    expect(run({ [tokens]: ".admin-shell { }\n.a {\n  --series-blue: light-dark(#1f6fd0, #338ced);\n}\n" }).status).toBe(0);
+    expect(run({ [tokens]: ".a {\n  --accent: #1f6fd0;\n}\n" }).status).toBe(1);
+    expect(run({ [tokens]: ".a {\n  --series-blue: #ff00aa;\n}\n" }).status).toBe(1);
+    expect(run({ "reviewer-dash/app/b.css": ".a {\n  --series-blue: #1f6fd0;\n}\n" }).status).toBe(1);
+  });
+
   test("still fails a stray colour", () => {
     expect(run({ "reviewer-dash/app/_ui/tokens.css": ".a { --x: #ff00aa; }\n" }).status).toBe(1);
     expect(run({ "reviewer-dash/app/b.css": ".a { color: #1a1714; }\n" }).status).toBe(1);

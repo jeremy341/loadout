@@ -78,3 +78,17 @@
   .pf .pf-section-tabs .ui-tabs-list { flex-wrap: nowrap; }
   .pf .pf-section-tabs .ui-tab { flex: none; }
 }
+
+/* ---- The find bar (Explore, Ideas): the section tabs, then the find line beside them; the find line wraps under when it has no room ---- */
+.pf .pf-find-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pf-space-3) var(--pf-space-5); min-width: 0; }
+.pf .pf-find-bar > .ui-tabs.pf-section-tabs { flex: 0 1 auto; max-width: 100%; margin: 0; }
+.pf .pf-find-bar > :not(.pf-section-tabs) { flex: 1 1 600px; min-width: 0; margin: 0; }
+
+/* ---- Filter choices: ink on the chosen one, no rail under them ---- */
+.pf:is(.pf-workbench, .pf-focus) .pf-filter-tabs.ui-tabs[data-kind="tabs"] { flex: 0 1 auto; margin: 0; }
+.pf:is(.pf-workbench, .pf-focus) .pf-filter-tabs.ui-tabs[data-kind="tabs"]::before { content: none; }
+.pf:is(.pf-workbench, .pf-focus) .pf-filter-tabs.ui-tabs[data-kind="tabs"] .ui-tabs-list { gap: var(--pf-space-2); }
+
+/* ---- An empty list: the slot takes the list's whole width ---- */
+.pf .pf-empty-wide.pf-empty { max-width: none; margin: 0; padding: var(--pf-space-7) var(--pf-space-5); text-align: center; }
+.pf .pf-empty-wide.pf-empty > :is(p, .pf-z-icon) { margin-inline: auto; }

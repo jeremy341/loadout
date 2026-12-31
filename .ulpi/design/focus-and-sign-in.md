@@ -35,16 +35,17 @@ Every old address still resolves. The Ship tab on the project page is an entry t
 
 One flow for every builder. The wizard has five steps: Track, Idea, Name, Links (Build for Hardware) and Check (`lib/platform/wizard.ts`). Kind is not a step; it follows from the track picked on the first one. The compact first-run and repeat-run paths of the autumn briefs are gone (`NewProjectCompact` is not in the code).
 
-- **Room layout.** The wizard is a full-screen room. The focus card takes the viewport and the Display row is hidden for this route. The top row, in a 760px column, has a Close control and the mine rail (`WizardRail.tsx`): an ore cart rides one rail over the five step names, and the rail is gold as far as the builder has come. Each step's question is the page's `h1`, centred in the pixel face. A lede sits under it, then the answer in one 640px column. The footer has Back (ghost; absent on step 1) and Next (the one yellow primary). On the last step Next reads "Create project".
-- **Track.** Four paper cards in a 2 by 2 grid (one column under 700px). Each card has its track drawing, the track name and one line of build text. Only the chosen card carries the word "Selected".
-- **Idea.** One textarea of 10 to 500 characters (provisional). "Need a spark?" offers three suggestions as plain rows, and "More ideas" is a text link. Undo is available.
+- **Room layout.** Redrawn 28 Dec 2026 after the New project flow of Phantom, another Hack Club YSWS (layout and box treatment only; LOADOUT keeps its colours, faces, sprites, grid and grain). The wizard is a full-screen room. The focus card takes the viewport and the Display row is hidden for this route. The top row, in a 760px column, has a Close control and the progress: one short line per step with its number and name under it, filled as far as the builder has come. Each step's question is the page's `h1`, centred in the pixel face, then a lede and the answer in one centred 640px column that sits in the middle of the room. The footer has Back (ghost; absent on step 1) and Next (the one yellow primary). On the last step Next reads "Create project".
+- **Boxes.** LOADOUT's own, as the homepage uses them. What you read sits on a torn sheet (the track cards, the coding-hours and build-file boxes, the addresses, the notices). What you type in or press is square ink with a hard offset shadow. What is still empty is a dashed slot (the sparks, a Hackatime project not yet picked). No rounded corners and no woven fill.
+- **Track.** The homepage's four track sheets, four in a row from 1100px and 2 by 2 below: a little tilted, each with its numbered ink tab and its drawing breaking the top edge, the track name, a line on what the work is and the kinds of thing it takes as tags. A line under the grid says apps, games and websites count too. A sheet straightens and lifts when pointed at, the drawing hops and the name is underlined in the track colour. The chosen sheet lies straight on lighter paper with an accent tab and the word "Selected", and the other drawings step back. A pointer click on a sheet moves on to the idea after a 380ms beat.
+- **Idea.** One textarea of 10 to 500 characters (provisional). "Need a spark?" offers three suggestions as dashed rows that fill when pointed at, and "More ideas" is a text link. Undo is available.
 - **Name.** One large underlined field, 1 to 80 characters (provisional), and the live project card (`ProjectPreviewCard`) under it. There is no public-project notice.
-- **Links.** Two address fields side by side (one column on phones), then the coding-hours row, or the Hackatime list when it is connected (see [projects.md](projects.md)). For Hardware this step is Build: a build-file checklist.
-- **Check.** Centred: the headline, the project card, and the two addresses under it. No build check here; the build check runs at ship.
+- **Links.** Two address fields side by side (one column on phones), then the coding-hours box, or the Hackatime projects as tiles when it is connected (see [projects.md](projects.md)). For Hardware this step is Build: a build-file checklist.
+- **Check.** The question, the project card, and the two addresses side by side on one sheet as wide as the card. No build check here; the build check runs at ship.
 - **Remembered track.** A returning builder's last track is applied once after mount, labelled "Your last track", only when no draft is being restored. It is not a draft: it does not make Close ask, and it is replaced the moment the builder picks.
-- **Keyboard and screen readers.** Arrow keys move between the parts of a choice, Space selects, and Enter advances without submitting (Enter in the idea box is a new line). Focus moves to the step heading on each change, and to the first field or part on error. Escape on a changed form opens the leave sheet, where Stay is the filled button and Leave is text.
-- **States.** Empty, partial, field error, server error on Check (a Callout above the action), request failed ("Could not create the project", an alert Callout; the draft stays), saving ("Creating project", busy, with a polite status line), restored draft (a centred notice with its two actions), rate limited, not eligible.
-- **Motion.** None. The rail redraws on a step change; the old progress fill transition is gone.
+- **Keyboard and screen readers.** Arrow keys move between the parts of a choice, Space selects without leaving the step, and Enter advances without submitting (Enter in the idea box is a new line). Focus moves to the step heading on each change, and to the first field or part on error. Escape on a changed form opens the leave sheet, where Stay is the filled button and Leave is text.
+- **States.** Empty, partial, field error, server error on Check (a Callout above the action), request failed ("Could not create the project", an alert Callout; the draft stays), saving ("Creating project", busy, with a polite status line), restored draft (a notice above the column with its two actions), rate limited, not eligible.
+- **Motion.** A new step comes in from the side the builder moved towards, each part a beat after the one above it, and the progress line fills. Track sheets that are not picked lift in steps on hover, and their drawing hops. Nothing moves on load, and nothing moves with reduced motion or motion paused.
 - **Responsive.** 320 to 1440 with no sideways scroll. The question is 32px at 360px wide and below (40px with large reading text). Targets are 44px.
 
 ### Keyboard and focus (wizard)
@@ -58,17 +59,18 @@ One flow for every builder. The wizard has five steps: Track, Idea, Name, Links 
 
 The Ship tab on the project page is an entry: a stage strip, one status sentence, the count of checks left, and one primary link. The primary link is "Review and submit", or "View ship status" when nothing can be submitted. "View in Review Queue" shows while submitted. Hardware keeps its Lapse and funding sections ([projects.md](projects.md)).
 
-The focus page `projects/[id]/ship`:
+The focus page `projects/[id]/ship` (`ShipView.tsx` draws it, `ShipPanel.tsx` holds the flow, `lib/platform/ship-summary.ts` the hours, the Ore and the fix links). Redrawn 28 Dec 2026. The column is 1040px; boxes are plates ([platform-plates.md](platform-plates.md)).
 
-- A back control to the project's Ship tab. The heading is "Submit <project>".
-- Step 1, "Check": the checklist, the change note when one is required, a confirmation checkbox, and one primary "Review submission".
-- **Checklist rows.** A row shows its state in words: "Done" when it passes, "Blocked" when it fails, "Waiting" otherwise. The state word is plain text, not an outlined pill; Done uses the success ink, Blocked the warning ink with a heavier weight, and Waiting is muted with a dashed underline. The tick and the empty square carry the same meaning. No red cross is used for an unmet check: the reason is in muted text.
-- **Hard blockers** keep the primary button disabled, with the first blocker as its description.
+- **Top.** A back control to the project's Ship tab, then the cover, the heading "Submit for review" (or "Ship status"), the project name, its track and the new hours.
+- **Steps.** Check, Describe, Confirm. The current one is the first that is not finished; the review step is Confirm. In the check step each links to its plate.
+- **Two columns from 1024px.** Left: what is missing, then the fields. Right, held in view: the hours, the Ore if every hour is approved, what happens after the button, the confirmation and the one filled button. One column below that, in the same order. Large reading sizes do not hold the right column.
+- **Checks.** Only failing checks stand open, each with its reason and a link to where it is fixed. Passed checks, and those that wait and never block, fold into one line ("15 checks passed"). The confirmation and the change note are fields on this page, so they are not rows in the list. The new-hours check carries a bar.
+- **Hard blockers** keep "Review submission" disabled. It says how many checks are left, and its description names the first blocker.
+- **Fields.** The change note first when one is required, then the Capability Statement and AI use. The estimated percentage and the description of generated work show once a category other than "No AI" is ticked, or when either has an answer.
 - **Missing note or confirmation** shows an inline field error and takes focus.
-- **The requirements heading** carries "N ship checks left." from the same function as the Ship tab. It is absent when none are left.
-- **AI use choices** sit in two columns from 560px, and one column below. Each row keeps its 44px target and has no margin under it.
-- **Submitted, in review, approved, banned** states keep their content: the stamp for submitted, "Take it back", "Request an update", the reviewer note, and the changes-requested block.
-- **Changes requested.** The Ship panel leads with "Changes requested", then the reviewer's reason and note exactly as saved (a missing note says the reviewer left none), then three plain steps: read the note, update the project and journal, ship again with a change note. The submit button keeps its label. The "View in Review Queue" link keeps its own logic.
+- **Review.** "Review before you submit" is the one torn sheet: what will be sent. "Submit for review" and Back sit in the plate beside it.
+- **Submitted, in review, approved, banned** keep their content: the stamp for submitted, "Take it back" (outlined), "Request an update", the reviewer note.
+- **Changes requested** leads the left column: the reviewer's reason and note exactly as saved (a missing note says the reviewer left none), then one line on what to fix.
 
 ## Journal writer
 

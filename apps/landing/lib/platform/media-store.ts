@@ -1,17 +1,20 @@
 // The local media store for journal photos and covers. Server only. Bytes go under .uploads/ at the app root (git ignored; or
 // LOADOUT_UPLOAD_DIR). The record is a JournalMedia row. Every image is decoded and written out again with sharp, which drops all
-// metadata (EXIF, GPS, camera data) because nothing is copied across. An S3 compatible store replaces this file later; the
-// callers only use saveImage, readImage and removeImage.
+// metadata (EXIF, GPS, camera data) because nothing is copied across. A journal photo saved with `hosted` goes to the Hack Club
+// CDN instead when that is switched on (cdn.ts), and its stored path is then the CDN address; covers and reviewer screenshots
+// always stay local. Callers only use saveImage, readImage and removeImage, which take either kind of path.
 //
 //   processImage(bytes, kind) -> { bytes, type, width, height }   throws UploadError with a plain message
-//   saveImage(file)           -> { path, ... }                    path is relative to the store root
+//   saveImage(projectId, bytes, type, { hosted }) -> the stored path, relative to the store root, or a CDN address
 //   readImage(path)           -> Buffer | null
 //   removeImage(path)         -> deletes the file, ignores a missing one
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { cdnRead, cdnRemove, cdnUpload, cdnUploadsOn } from "./cdn";
+import { cdnFileId } from "./media-url";
 import { loadSharp } from "./sharp-loader";
-import { detectImageType, IMAGE_EXT, MAX_UPLOAD_BYTES, type ImageType, type MediaKind } from "./uploads";
+import { detectImageType, IMAGE_EXT, IMAGE_MIME, MAX_UPLOAD_BYTES, type ImageType, type MediaKind } from "./uploads";
 
 export class UploadError extends Error {}
 
@@ -69,7 +72,9 @@ export async function processImage(input: Uint8Array, kind: MediaKind): Promise<
   }
 }
 
-export async function saveImage(projectId: string, bytes: Buffer, type: ImageType): Promise<string> {
+export async function saveImage(projectId: string, bytes: Buffer, type: ImageType, options: { hosted?: boolean } = {}): Promise<string> {
+  // The CDN file name is random, so the public address says nothing about the builder or the project.
+  if (options.hosted && cdnUploadsOn()) return cdnUpload(bytes, `${randomBytes(6).toString("base64url")}.${IMAGE_EXT[type]}`, IMAGE_MIME[type]);
   const stored = `${projectId}/${randomBytes(12).toString("base64url")}.${IMAGE_EXT[type]}`;
   const full = resolveStored(stored);
   if (!full) throw new UploadError("That project can't hold files.");
@@ -79,6 +84,7 @@ export async function saveImage(projectId: string, bytes: Buffer, type: ImageTyp
 }
 
 export async function readImage(stored: string): Promise<Buffer | null> {
+  if (cdnFileId(stored)) return cdnRead(stored);
   const full = resolveStored(stored);
   if (!full) return null;
   try {
@@ -89,6 +95,7 @@ export async function readImage(stored: string): Promise<Buffer | null> {
 }
 
 export async function removeImage(stored: string): Promise<void> {
+  if (cdnFileId(stored)) return cdnRemove(stored);
   const full = resolveStored(stored);
   if (full) await rm(full, { force: true });
 }

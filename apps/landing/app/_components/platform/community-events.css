@@ -6,18 +6,21 @@
 .pf .cm-event-title a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
 .pf .cm-event-title a:hover { color: var(--pf-link); text-decoration: underline; }
 
-/* ---- Events: the two lists under Team events, and the heads of Team events ---- */
-.pf .cm-section > h2.pf-z-heading { margin: 0 0 var(--pf-space-2); font-size: var(--pf-text-22); }
+/* ---- Events: the two lists under Team events ---- */
 .pf .cm-section > h3.pf-z-heading { margin: var(--pf-space-5) 0 var(--pf-space-3); }
-.pf .cm-section > h3.pf-z-heading:first-of-type { margin-top: var(--pf-space-4); }
+.pf .cm-section > h3.pf-z-heading:first-of-type { margin-top: 0; }
 
 /* ---- Show & Tell: its own section under the team events, opened by a heading and one line ---- */
 .pf .cm-show-tell { margin: 0 0 var(--pf-space-6); scroll-margin-top: var(--pf-space-8); }
-.pf .cm-show-tell > h2.pf-z-heading { margin: 0 0 var(--pf-space-2); font-size: var(--pf-text-22); }
-.pf .cm-show-tell > .cm-note { margin-bottom: var(--pf-space-5); }
-.pf .cm-show-tell .cm-next > h3.pf-z-heading { margin: 0 0 var(--pf-space-2); }
-.pf .cm-show-tell .cm-plain > h3.pf-z-heading { margin: var(--pf-space-5) 0 var(--pf-space-3); }
-.pf .cm-show-tell .cm-next .cm-next-line { margin-bottom: var(--pf-space-4); }
+/* What is coming beside what was held, from 1100px. The rows then stack inside their narrower column. */
+.pf .cm-show-cols { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--pf-space-6) var(--pf-space-5); }
+.pf .cm-show-cols > section { min-width: 0; }
+.pf .cm-show-cols h3.pf-z-heading { margin: 0 0 var(--pf-space-3); }
+@media (min-width: 1100px) {
+  .pf .cm-show-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf .cm-show-cols .cm-session { grid-template-columns: minmax(0, 1fr) auto; gap: var(--pf-space-2) var(--pf-space-4); }
+  .pf .cm-show-cols .cm-session-main { grid-column: 1 / -1; grid-row: 2; }
+}
 
 .pf .cm-event-sheet, .pf .cm-event-rsvp { margin: 0 0 var(--pf-space-5); }
 .pf .cm-event-sheet > h2.pf-z-heading, .pf .cm-event-rsvp > h2.pf-z-heading { margin: 0 0 var(--pf-space-3); }
@@ -27,11 +30,11 @@
 .pf .cm-event-rsvp > .cm-closed { margin: 0; }
 
 @media (min-width: 900px) {
-  .pf .cm-detail:has(.cm-event-sheet) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); grid-template-rows: auto 1fr; grid-template-areas: "about facts" "about rsvp"; column-gap: var(--pf-space-7); max-width: var(--pf-wide); }
+  .pf .cm-detail:has(.cm-event-sheet) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); grid-template-rows: auto 1fr; grid-template-areas: "about facts" "about rsvp"; column-gap: var(--pf-space-6); }
   .pf .cm-detail > .cm-event-sheet { grid-area: about; margin: 0; }
-  .pf .cm-detail:has(.cm-event-sheet) > .cm-facts { grid-area: facts; flex-direction: column; border-inline-start: var(--pf-bw-2) dashed var(--pf-rule); padding-inline-start: var(--pf-space-5); }
+  .pf .cm-detail:has(.cm-event-sheet) > .cm-facts { grid-area: facts; flex-direction: column; border-inline-start: var(--pf-bw-1) solid var(--pf-rule); padding-inline-start: var(--pf-space-5); }
   .pf .cm-detail:has(.cm-event-sheet) > .cm-facts > .ui-data-row { flex: none; }
-  .pf .cm-detail > .cm-event-rsvp { grid-area: rsvp; margin: 0; padding-inline-start: var(--pf-space-5); border-inline-start: var(--pf-bw-2) dashed var(--pf-rule); }
+  .pf .cm-detail > .cm-event-rsvp { grid-area: rsvp; margin: 0; padding-inline-start: var(--pf-space-5); border-inline-start: var(--pf-bw-1) solid var(--pf-rule); }
   .pf .cm-detail:has(.cm-event-sheet) > .cm-facts { margin: 0; padding-bottom: var(--pf-space-5); }
 }
 html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-detail:has(.cm-event-sheet) { display: block; }

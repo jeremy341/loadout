@@ -16,8 +16,9 @@ import type { BudgetBuilder, BudgetData, BudgetOrder, BudgetReviewer, BudgetTrac
 import { creditedTrackMinutesForAll, type CreditedTrackMinutes } from "./credited-progress-data";
 import { db } from "./db";
 import { activeSalePercent } from "./shop-sale-data";
+import { addOre, oreOf } from "./staff-pay";
 import { budgetOreOf } from "./fulfilment-desk";
-import { balances } from "./ledger";
+import { balances, shownAmount } from "./ledger";
 import { TRACKS, type Track } from "./progress";
 import { bestDiscountPercent, requisitionsAvailable, requisitionsEarned, type RequisitionCounts } from "./requisitions";
 import type { TrackHours } from "./shop";
@@ -30,7 +31,7 @@ const noHours = (): TrackHours => ({ Tools: 0, Systems: 0, Compute: 0, Hardware:
 export async function liveBudgetData(client: Reader = db(), now: Date = new Date(), people?: readonly string[]): Promise<BudgetData> {
   const who = people ? { personId: { in: [...people] } } : {};
   const [ledger, allCredited, used, shopOrders, customOrders, payouts, salePercent] = await Promise.all([
-    client.ledgerEntry.groupBy({ by: ["personId", "status"], where: who, _sum: { amountOre: true } }),
+    client.ledgerEntry.groupBy({ by: ["personId", "status"], where: who, _sum: { amountOre: true, partTenths: true } }),
     creditedTrackMinutesForAll(client),
     client.requisitionUse.groupBy({ by: ["personId", "track"], where: { ...who, OR: [{ orderId: null }, { order: { status: { not: "cancelled" } } }] }, _count: { _all: true } }),
     client.shopOrder.findMany({
@@ -38,7 +39,7 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
       select: { status: true, createdAt: true, totalOre: true, lines: { select: { quantity: true, baseUnitOre: true, item: { select: { baseOre: true } } } } },
     }),
     client.customOrderAcceptance.findMany({ where: { ...who, order: { status: { not: "cancelled" } } }, select: { totalOre: true, acceptedAt: true, quote: { select: { baseOre: true } }, order: { select: { orderedAt: true } } } }),
-    client.reviewPayout.groupBy({ by: ["reviewerId", "status"], where: { ...(people ? { reviewerId: { in: [...people] } } : {}), status: { in: ["pending", "paid"] } }, _sum: { amountOre: true }, _count: { _all: true } }),
+    client.reviewPayout.groupBy({ by: ["reviewerId", "status"], where: { ...(people ? { reviewerId: { in: [...people] } } : {}), status: { in: ["pending", "paid"] } }, _sum: { amountTenths: true }, _count: { _all: true } }),
     activeSalePercent(client, now),
   ]);
   const credited = people ? allCredited.filter((row) => people.includes(row.personId)) : allCredited;
@@ -50,12 +51,12 @@ export async function liveBudgetData(client: Reader = db(), now: Date = new Date
     ...customOrders.map((order) => ({ open: !order.order.orderedAt, placedAt: order.acceptedAt, paidOre: order.totalOre, baseOre: Math.max(order.quote.baseOre, order.totalOre) })),
   ];
   const reviewers = await reviewerRows(client, payouts);
-  const payOf = (key: "pendingOre" | "paidOre") => reviewers.reduce((sum, row) => sum + row[key], 0);
+  const payOf = (key: "pendingOre" | "paidOre") => reviewers.reduce((sum, row) => addOre(sum, row[key]), 0);
   return { live: true, readAt: now, builders, orders, tracks: trackRows(credited), approvedHours: credited.reduce((sum, row) => sum + row.minutes, 0) / 60, reviewerPay: { pendingOre: payOf("pendingOre"), paidOre: payOf("paidOre") }, reviewers, salePercent };
 }
 
 // Each reviewer's payouts, most still owed first, with their display name.
-async function reviewerRows(client: Reader, payouts: readonly { reviewerId: string; status: string; _sum: { amountOre: number | null }; _count: { _all: number } }[]): Promise<BudgetReviewer[]> {
+async function reviewerRows(client: Reader, payouts: readonly { reviewerId: string; status: string; _sum: { amountTenths: number | null }; _count: { _all: number } }[]): Promise<BudgetReviewer[]> {
   if (!payouts.length) return [];
   const ids = [...new Set(payouts.map((row) => row.reviewerId))];
   const named = await client.person.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } });
@@ -64,8 +65,8 @@ async function reviewerRows(client: Reader, payouts: readonly { reviewerId: stri
     return {
       id,
       name: named.find((person) => person.id === id)?.displayName ?? "Unknown reviewer",
-      paidOre: of("paid")?._sum.amountOre ?? 0,
-      pendingOre: of("pending")?._sum.amountOre ?? 0,
+      paidOre: oreOf(of("paid")?._sum.amountTenths ?? 0),
+      pendingOre: oreOf(of("pending")?._sum.amountTenths ?? 0),
       paidCount: of("paid")?._count._all ?? 0,
       pendingCount: of("pending")?._count._all ?? 0,
     };
@@ -103,9 +104,9 @@ function requisitionsSpent(used: readonly { personId: string; track: string; _co
   return spent;
 }
 
-function ledgerByPerson(ledger: readonly { personId: string; status: string; _sum: { amountOre: number | null } }[]): Map<string, { status: string; amountOre: number }[]> {
+function ledgerByPerson(ledger: readonly { personId: string; status: string; _sum: { amountOre: number | null; partTenths?: number | null } }[]): Map<string, { status: string; amountOre: number }[]> {
   const groups = new Map<string, { status: string; amountOre: number }[]>();
-  for (const row of ledger) groups.set(row.personId, [...(groups.get(row.personId) ?? []), { status: row.status, amountOre: row._sum.amountOre ?? 0 }]);
+  for (const row of ledger) groups.set(row.personId, [...(groups.get(row.personId) ?? []), { status: row.status, amountOre: shownAmount(row._sum) }]);
   return groups;
 }
 

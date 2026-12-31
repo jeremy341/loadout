@@ -75,6 +75,7 @@ export type FeedCard = {
   kudos: number;
   kudosGiven: boolean;
   own: boolean;
+  flagship: boolean; // a reviewer marked it; the unfiltered feed leads with these
   entries: number;
   lastAt: string | null;
   cover: { id: string; width: number; height: number } | null; // the uploaded cover picture, null for the drawn one

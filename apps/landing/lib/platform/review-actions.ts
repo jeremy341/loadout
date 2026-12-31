@@ -247,7 +247,7 @@ async function releasePending(tx: Tx, ship: Pick<DeskShip, "id" | "title">, peop
 // (pay-settings.ts). Written in the verdict's own transaction, so a verdict that loses its race pays nothing.
 async function reviewerPay(tx: Tx, reviewerId: string, ship: Pick<DeskShip, "id" | "title">, kind: PayKind, stage: PayStage): Promise<void> {
   const amountOre = payFor(await loadPaySettings(tx), kind, stage, new Date());
-  await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind, amountOre, status: "pending" } });
+  await tx.reviewPayout.create({ data: { reviewerId, projectId: ship.id, kind, amountOre: Math.floor(amountOre), amountTenths: Math.round(amountOre * 10), status: "pending" } });
   if (kind !== "first-pass-approve") await settleShipPay(tx, ship.id, ship.title, new Date());
 }
 

@@ -7,12 +7,12 @@ import { missionSprite } from "./mission-art";
 import { missionStatusKey } from "./mission-status";
 import { StepMeter } from "./StepMeter";
 
-// One expedition on a trail: the track's picture, the name (the one link, which covers the card), one line, where the builder
+// One expedition in its track's row: the track's picture, the name (the one link, which covers the card), one line, where the builder
 // stands and how long it is. Level, draft reward and steps are on its own page.
 export function MissionCard({ mission, status, progress, equippedOn }: Readonly<{ mission: Mission; status: MissionStatus; progress: Progress; equippedOn?: string }>) {
   const next = nextAction(mission, progress);
   return (
-    <article className="ex-card pf-paper" data-track={trackSlug(mission.track)} data-state={status}>
+    <article className="ex-card pf-plate pf-plate-open" data-track={trackSlug(mission.track)} data-state={status}>
       <span className="ex-art">
         <CoverArt track={mission.track} title={mission.name} initial="" sprite={missionSprite(mission.id)} />
       </span>

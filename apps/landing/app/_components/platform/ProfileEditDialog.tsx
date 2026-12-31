@@ -8,21 +8,10 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogActions, DialogBody } from "@/components/ui/Dialog";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { InlineError } from "@/components/ui/InlineError";
+import { OPEN_PROFILE_EDIT_EVENT, PROFILE_HEADING_ID } from "./ProfileEditButton";
 import "./profile.css";
 
 const idle: FormState = { status: "idle" };
-
-// "Edit profile" and "Choose a handle" both open the one dialog through this event, as New project does.
-export const OPEN_PROFILE_EDIT_EVENT = "loadout:open-profile-edit";
-export const PROFILE_HEADING_ID = "profile-h1";
-
-export function OpenProfileEditButton({ children, primary = false }: Readonly<{ children: React.ReactNode; primary?: boolean }>) {
-  return (
-    <Button variant={primary ? "primary" : "secondary"} onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE_EDIT_EVENT))}>
-      {children}
-    </Button>
-  );
-}
 
 type Saved = { handle: string | null; bio: string | null };
 

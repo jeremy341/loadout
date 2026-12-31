@@ -46,6 +46,8 @@ All in `reviewer-dash/app/_ui/tokens.css`; the old names are kept and remapped, 
 
 Radius: panel 18, card 14, control 10, tile 8, badge 6, pill; times `--corner-scale` (1.25 with `corner-shape: superellipse(1.4)`, 1 elsewhere). Type roles (`--t-*`): title 1 24, title 2 20, title 3 17, headline 15, body 14, callout 13, caption 12, each scaled by the reading size. Space: the 4px grid. Shadows: `--shadow-raised` (ring + drop), `--shadow-lifted`, `--shadow-floating`, `--shadow-overlay`, `--shadow-chrome`, `--shadow-control`, `--shadow-thumb`.
 
+Charts with up to five series (Program stats, Budget, Ore log) use the `--series-*` tokens: blue, orange, green, gold and violet. LOADOUT's palette has no five hues that stay apart in a chart, so the check allows these values on `--series-*` tokens only.
+
 `bun run staff-palette` (replaces `staff-mono`) fails when a stylesheet writes a hued colour outside `tokens.css`, or when `tokens.css` writes one that is not in LOADOUT's palette (the two derived values above are listed in the script).
 
 ## Components

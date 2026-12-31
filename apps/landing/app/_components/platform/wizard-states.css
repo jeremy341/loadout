@@ -31,7 +31,7 @@
   padding-inline: var(--pf-space-3);
 }
 
-/* The restored draft says its two words and offers its two actions, on the room's middle line; one row where it fits. */
+/* The restored draft says its two words and offers its two actions, above the column; one row where it fits. */
 .pf .pf-wiz-callout.pf-wiz-restored {
   display: flex;
   flex-wrap: wrap;
@@ -73,6 +73,3 @@
   }
   .pf .pf-wiz-leave { padding: var(--pf-space-4); }
 }
-
-/* The track step's error sits under the whole grid, on the room's middle line like the hint it replaces. */
-.pf .pf-wiz-body[data-step="track"] .pf-wiz-field-error { justify-content: center; text-align: center; }

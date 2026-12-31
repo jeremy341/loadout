@@ -1,14 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   BODY_MAX,
-  checkMarkReadIds,
   checkNotification,
-  checkPrefKind,
+  checkKind,
   clipText,
-  isKindEnabled,
-  pageOf,
-  parseCursor,
-  prefsView,
   retentionCutoff,
   TITLE_MAX,
 } from "./notifications";
@@ -73,54 +68,10 @@ describe("clipText", () => {
   });
 });
 
-describe("preferences", () => {
-  test("a missing row means the kind is on", () => {
-    expect(isKindEnabled("kudos", [])).toBe(true);
-  });
-  test("a stored off row turns the kind off and leaves the others on", () => {
-    const prefs = [{ kind: "kudos", enabled: false }];
-    expect(isKindEnabled("kudos", prefs)).toBe(false);
-    expect(isKindEnabled("follow", prefs)).toBe(true);
-  });
-  test("prefsView lists every kind", () => {
-    const view = prefsView([{ kind: "follow", enabled: false }]);
-    expect(view.follow).toBe(false);
-    expect(view.kudos).toBe(true);
-    expect(Object.keys(view)).toEqual([
-      "kudos", "follow", "collab-invite", "collab-accepted", "idea-application",
-      "ship-approved", "ship-needs-changes", "order-update", "referral-qualified", "review-reshipped",
-      "review-assignment", "staff-pay", "project-update", "team-decision", "team-message", "moderation", "team-access",
-    ]);
-  });
-  test("checkPrefKind accepts only known kinds", () => {
-    expect(checkPrefKind("referral-qualified")).toBe("referral-qualified");
-    expect(checkPrefKind("ban")).toBe(null);
-  });
-});
-
-describe("paging", () => {
-  test("parseCursor accepts id-like strings only", () => {
-    expect(parseCursor("cm1abc_DEF-9")).toBe("cm1abc_DEF-9");
-    expect(parseCursor("")).toBe(null);
-    expect(parseCursor("a b")).toBe(null);
-    expect(parseCursor(12)).toBe(null);
-  });
-  test("pageOf keeps a page and reports a cursor only when a row was left over", () => {
-    const rows = [{ id: "a" }, { id: "b" }, { id: "c" }];
-    expect(pageOf(rows, 2)).toEqual({ items: [{ id: "a" }, { id: "b" }], nextCursor: "b" });
-    expect(pageOf(rows, 3)).toEqual({ items: rows, nextCursor: null });
-  });
-});
-
-describe("checkMarkReadIds", () => {
-  test("duplicates are dropped", () => {
-    expect(checkMarkReadIds(["a", "a", "b"])).toEqual({ ok: true, ids: ["a", "b"] });
-  });
-  test("empty, non-string and oversized lists are refused", () => {
-    expect(checkMarkReadIds([]).ok).toBe(false);
-    expect(checkMarkReadIds(["ok", 3]).ok).toBe(false);
-    expect(checkMarkReadIds(Array.from({ length: 101 }, (_, i) => `id${i}`)).ok).toBe(false);
-    expect(checkMarkReadIds("a").ok).toBe(false);
+describe("checkKind", () => {
+  test("accepts only known kinds", () => {
+    expect(checkKind("referral-qualified")).toBe("referral-qualified");
+    expect(checkKind("ban")).toBe(null);
   });
 });
 

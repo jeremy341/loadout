@@ -186,10 +186,10 @@ for (const width of [390, 1440]) {
     await expect(page.locator("html")).toHaveAttribute("data-reading-size", "200");
     if (width < 821) {
       // The public docs fold the guides into a "Guides" drawer; inside the platform the same list lives in the sidebar,
-      // which the top bar opens with "Menu".
+      // which the bottom bar opens with "More".
       const guides = page.getByRole("button", { name: "Guides", exact: true });
       if (await guides.count()) await guides.click();
-      else await page.getByRole("button", { name: "Menu", exact: true }).click();
+      else await page.getByRole("button", { name: "More", exact: true }).click();
     }
     const search = page.getByRole("searchbox", { name: "Search documentation" });
     await search.fill("track xp");

@@ -1,4 +1,4 @@
-/* Explore: the search, one row of track filters with Saved, and ONE grid of cards with infinite scroll. Tokens only (--pf-*, --tk-*),
+/* Explore: the find line, a line that names and counts the list, and ONE grid of cards with infinite scroll. Tokens only (--pf-*, --tk-*),
    inset covers on hand-cut sheets, with title colour and a direction arrow on hover. The header, the Builders and
    Ideas tabs, the buttons, the empty states and the Status tags come from components/ui. Nothing here animates. */
 
@@ -6,11 +6,11 @@
 .pf .pf-explore-tools { min-width: 0; margin: 0; }
 .pf .pf-explore-tools .ui-find { margin-bottom: var(--pf-space-2); }
 .pf .pf-explore-track-select { flex: 0 1 auto; }
-.pf .pf-explore-hint { max-width: 60ch; margin: 0 0 var(--pf-space-4); color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; overflow-wrap: anywhere; }
+.pf .pf-explore-hint { max-width: 60ch; margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.4; overflow-wrap: anywhere; }
 .pf .pf-explore-saved-status { margin: 0; }
-.pf .pf-explore-results { display: grid; gap: var(--pf-space-3); min-width: 0; }
-.pf .pf-explore-count { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-explore-reset { display: inline-flex; align-items: center; justify-self: start; min-height: var(--pf-control); color: var(--pf-link); font-size: var(--pf-text-14); }
+.pf .pf-explore-results { min-width: 0; }
+.pf .pf-explore-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-4); margin: calc(-1 * var(--pf-space-3)) 0 var(--pf-space-2); }
+.pf .pf-explore-reset { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); font-size: var(--pf-text-14); }
 .pf .pf-explore-private { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
 
 /* ---- The grid: as many columns as fit without squeezing a card's footer ---- */
@@ -42,8 +42,8 @@
 .pf .pf-explore-media { position: relative; }
 /* The box the notebook cover fills. */
 .pf .pf-explore-cover { position: relative; display: block; height: 132px; }
-/* On a phone a lower cover keeps the feed readable: the sticker and letter still fit (the letter only drops under 80px). */
-@media (max-width: 560px) { .pf .pf-explore-cover { height: 96px; } }
+/* On a phone a lower cover keeps the feed readable, with room between the kudos and Save targets at its right edge. */
+@media (max-width: 560px) { .pf .pf-explore-cover { height: 108px; } }
 /* top left: the track name (the cover's letter sits bottom left); top right: the kudos heart and count; bottom right: the Save star */
 .pf .pf-explore-kudos, .pf .pf-explore-star { position: absolute; z-index: var(--pf-z-base); display: inline-flex; background: color-mix(in srgb, var(--pf-bg) 82%, transparent); }
 .pf .pf-explore-kudos { right: var(--pf-space-1); top: var(--pf-space-1); }
@@ -56,6 +56,7 @@
 }
 .pf .pf-explore-track .pf-swatch { width: 12px; height: 12px; }
 .pf .pf-explore-card-body { display: flex; flex-direction: column; gap: var(--pf-space-2); flex: 1; min-width: 0; padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-3); }
+.pf .pf-explore-flagship { align-self: flex-start; margin: 0; padding: 2px 8px; border: 1px solid var(--pf-edge); font: 600 var(--pf-text-12) var(--pf-font-ui); }
 .pf .pf-explore-card-title.pf-z-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pf-space-2); margin: 0; min-width: 0; }
 /* the title link covers the whole card; the controls above it have z-index 1 */
 .pf .pf-explore-card-link { display: -webkit-box; flex: 1; min-width: 0; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--pf-paper-title); text-decoration: none; }

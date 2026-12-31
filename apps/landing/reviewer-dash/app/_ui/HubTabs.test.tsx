@@ -30,10 +30,10 @@ const render = (path: string, withNav = true) => {
 
 describe("the hub tab strip", () => {
   test("follows the page head on a hub page, with the page's tab marked", () => {
-    const html = render("/ideas");
+    const html = render("/bans");
     expect(html.indexOf("</header>")).toBeLessThan(html.indexOf('aria-label="Moderation"'));
-    expect(html).toContain('aria-current="page" href="/ideas"');
-    for (const label of ["Reports", "Violations", "Bans", "Ideas"]) expect(html).toContain(`>${label}</a>`);
+    expect(html).toContain('aria-current="page" href="/bans"');
+    for (const label of ["Reports", "Violations", "Bans"]) expect(html).toContain(`>${label}</a>`);
   });
 
   test("draws nothing outside a hub, on Review settings (its own strip), or without the layout's nav", () => {

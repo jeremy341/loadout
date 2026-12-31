@@ -1,5 +1,6 @@
 // Server-only account erasure. Each request is finalized in one database transaction per person; media paths are snapshotted under
 // the journal lock and physical files are removed after the database commit.
+import { clipOutbox, noticeKind } from "./bot/outbox";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import { purgeErasedAirtableRows } from "./airtable-submit";
@@ -31,7 +32,6 @@ type ErasureReferences = {
   apiKeyIds: string[];
   projectIds: string[];
   journalIds: string[];
-  ideaIds: string[];
   orderIds: string[];
   customOrderIds: string[];
   reportIds: string[];
@@ -108,9 +108,9 @@ async function releaseTeamCredit(tx: Tx, personId: string, now: Date): Promise<v
   }
 }
 
-// Notifications other people hold that start with this person's handle (follows, invites, applications, referrals) or link to
+// Notifications and Slack messages other people hold that start with this person's handle (follows, invites, referrals) or link to
 // their profile. An older handle, from before a rename, is not on record and cannot be found.
-const HANDLE_TITLE_KINDS = ["follow", "idea-application", "collab-invite", "collab-accepted", "referral-qualified"];
+const HANDLE_TITLE_KINDS = ["follow", "collab-invite", "collab-accepted", "referral-qualified"];
 
 async function scrubHandleFromNotifications(tx: Tx, handle: string): Promise<void> {
   const prefix = `${handle} `;
@@ -127,6 +127,23 @@ async function scrubHandleFromNotifications(tx: Tx, handle: string): Promise<voi
       where: { id: row.id },
       data: {
         title: named ? clipText(`A deleted builder ${row.title.slice(prefix.length)}`, TITLE_MAX) : row.title,
+        href: row.href === profile ? null : row.href,
+      },
+    });
+  }
+  // The same words wait in the bot's outbox until a week after they are sent.
+  const messages = await tx.botOutbox.findMany({
+    where: { OR: [{ href: profile }, { kind: { in: HANDLE_TITLE_KINDS.map(noticeKind) }, text: { startsWith: prefix } }] },
+    select: { id: true, kind: true, text: true, href: true },
+  });
+  const named = new Set(HANDLE_TITLE_KINDS.map(noticeKind));
+  for (const row of messages) {
+    const says = named.has(row.kind) && row.text.startsWith(prefix);
+    if (!says && row.href !== profile) continue;
+    await tx.botOutbox.update({
+      where: { id: row.id },
+      data: {
+        text: says ? clipOutbox(`A deleted builder ${row.text.slice(prefix.length)}`) : row.text,
         href: row.href === profile ? null : row.href,
       },
     });
@@ -194,9 +211,6 @@ async function deletePersonalRows(tx: Tx, personId: string): Promise<void> {
   await tx.notificationPref.deleteMany({ where: { personId } });
   await tx.staffSetting.deleteMany({ where: { personId } });
   await tx.follow.deleteMany({ where: { OR: [{ followerId: personId }, { followeeId: personId }] } });
-  await tx.ideaVote.deleteMany({ where: { personId } });
-  await tx.ideaCollabApplication.deleteMany({ where: { personId } });
-  await tx.idea.deleteMany({ where: { authorId: personId } });
   await tx.projectCollaborator.deleteMany({ where: { personId } });
   await tx.referral.deleteMany({ where: { OR: [{ referrerId: personId }, { referredId: personId }] } });
   await tx.eventRsvp.deleteMany({ where: { personId } });
@@ -213,15 +227,13 @@ async function loadErasureReferences(tx: Tx, personId: string, slackId: string |
   const apiKeys = await tx.apiKey.findMany({ where: { personId }, select: { id: true } });
   const projects = await tx.project.findMany({ where: { ownerId: personId }, select: { id: true } });
   const journals = await tx.journalEntry.findMany({ where: { authorId: personId }, select: { id: true } });
-  const ideas = await tx.idea.findMany({ where: { authorId: personId }, select: { id: true } });
   const ownedOrders = await tx.shopOrder.findMany({ where: { personId }, select: { id: true } });
   const shippedOrders = await tx.shopOrder.findMany({ where: { shippedById: personId }, select: { id: true } });
   const customOrders = await tx.customOrder.findMany({ where: { personId }, select: { id: true } });
   const projectIds = projects.map(({ id }) => id);
   const journalIds = journals.map(({ id }) => id);
-  const ideaIds = ideas.map(({ id }) => id);
   const orderIds = [...new Set([...ownedOrders, ...shippedOrders].map(({ id }) => id))];
-  const reportTargets = [personId, ...projectIds, ...journalIds, ...ideaIds];
+  const reportTargets = [personId, ...projectIds, ...journalIds];
   const reports = await tx.report.findMany({
     where: { OR: [{ reporterId: personId }, { targetId: { in: reportTargets } }, { resolvedById: personId }] },
     select: { id: true },
@@ -234,7 +246,6 @@ async function loadErasureReferences(tx: Tx, personId: string, slackId: string |
     apiKeyIds: apiKeys.map(({ id }) => id),
     projectIds,
     journalIds,
-    ideaIds,
     orderIds,
     customOrderIds: customOrders.map(({ id }) => id),
     reportIds: reports.map(({ id }) => id),
@@ -271,7 +282,7 @@ async function redactReports(tx: Tx, personId: string, references: ErasureRefere
     select: { id: true, reporterId: true, targetType: true, targetId: true, resolvedById: true },
   });
   for (const row of rows) {
-    const targetErased = [personId, ...references.projectIds, ...references.journalIds, ...references.ideaIds].includes(row.targetId);
+    const targetErased = [personId, ...references.projectIds, ...references.journalIds].includes(row.targetId);
     await tx.report.update({
       where: { id: row.id },
       data: {
@@ -314,6 +325,7 @@ async function redactRetainedRows(
   await tx.customOrderEvent.updateMany({ where: { actorId: personId }, data: { actorId: "system", note: "Account erased" } });
   await tx.customOrderQuote.updateMany({ where: { createdById: personId }, data: { createdById: "system" } });
   await tx.ledgerEntry.updateMany({ where: { personId }, data: { reason: "Account erased", projectId: null } });
+  await tx.staffPay.updateMany({ where: { personId }, data: { reason: "Account erased" } });
   await tx.shopOrder.updateMany({
     where: { personId },
     data: { region: null, shipTo: null, trackingNumber: null, carrier: null, supplier: null, shippedById: null, note: null, cancelReason: null, deliveryCode: null },
@@ -331,7 +343,7 @@ async function redactRetainedRows(
     where: { OR: [
       { actorId: personId },
       ...(references.slackId ? [{ actorId: `slack:${references.slackId}` }, { targetId: references.slackId }] : []),
-      { targetId: { in: [personId, ...references.apiKeyIds, ...references.projectIds, ...references.journalIds, ...references.ideaIds, ...references.orderIds, ...references.customOrderIds, ...references.reportIds] } },
+      { targetId: { in: [personId, ...references.apiKeyIds, ...references.projectIds, ...references.journalIds, ...references.orderIds, ...references.customOrderIds, ...references.reportIds] } },
       { targetId: { in: references.ticketIds } },
     ] },
     data: { actorId: "system", targetType: "erasure", targetId: "account", reason: "Account data erased", before: Prisma.DbNull, after: Prisma.DbNull },

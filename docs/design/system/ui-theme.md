@@ -11,11 +11,11 @@
 | `styles/platform/base.css` | The page layer, focus ring, pixel face roles |
 | `styles/platform/zine.css` | Type and ornament classes (`pf-z-*`) |
 | `app/_components/platform/platform.css` | The base `--pf-*` colours |
-| `components/ui/`, `components/shell/` | Page header, panel, empty state, tabs, sidebar |
-| `app/_components/platform/shell.css` | Sidebar, top bar, where the page starts |
+| `components/ui/`, `components/shell/` | Page header, panel, empty state, tabs, the rail and phone bars |
+| `app/_components/platform/shell.css` | Rail, phone top and bottom bars, More sheet, where the page starts |
 | `app/_components/platform/CoverArt.tsx`, `cover-art.css`, `TrackIcon.tsx` | Project placeholder cover and the track drawings |
 
-**Where it applies:** the shell (`.pf-workbench`), the focus frame (`.pf-focus`) and sign-in (`.pf-signin`). Docs opened inside the shell use the same page layer, with the Docs' own sidebar sheet (the dashboard's wavy edge; `app/docs/docs-embedded.css`) and one paper sheet per article section. The Docs text is IBM Plex Mono, with the pixel face for headings, as on the rest of the platform.
+**Where it applies:** the shell (`.pf-workbench`), the focus frame (`.pf-focus`) and sign-in (`.pf-signin`). Docs opened inside the shell use the same page layer, with the same rail holding the guide list (`app/docs/docs-embedded.css`) and one paper sheet per article section. The Docs text is IBM Plex Mono, with the pixel face for headings, as on the rest of the platform.
 
 ## Principles
 
@@ -23,7 +23,7 @@
 2. **One headline voice.** Pixel type for titles and sheet headings. IBM Plex Mono for everything people read.
 3. **Blunt figures.** A number that matters is big, in Jersey 10, with a short label under it.
 4. **Rust points, ink says.** Rust marks headings, accents and key figures. Body text is ink.
-5. **A tool first.** The zine is a poster. This is used every day, so ornament is rare and nothing decorative moves.
+5. **A tool first.** The zine is a poster. This is used every day, so ornament is rare and nothing decorative moves, with one owner exception: the dark theme's pointer lamp (30 Dec 2026, see [Page background](#page-background)).
 
 ## Colour
 
@@ -33,7 +33,7 @@ Light is the zine. Dark is the same layout in graphite. Pages read tokens only; 
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--pf-page-top`, `-mid`, `-end` | `#E9DFC9`, `#DDD3BF`, `#CFC4AC` | `#262A2B`, `#222627`, `#1C2021` | Page shade, top to bottom (165 degrees, middle at 55%) |
+| `--pf-page-top`, `-mid`, `-end` | `#E9DFC9`, `#DDD3BF`, `#CFC4AC` | `#212526`, `#1C2021`, `#15191A` | Page shade, top to bottom (165 degrees, middle at 55%) |
 | `--pf-page-glow` | gold `#E3C26B` at 38% | the same gold at 7% | One soft glow near the middle |
 | `--pf-page-line` | ink at 5.5% | text at 4.5% | The 24px grid |
 | `--pf-bg` | `#E9DFC9` | `#222627` | Flat ground under the page layer |
@@ -118,9 +118,16 @@ Keep fills on sheets. The track name is always written out; colour is never the 
 - Widths: `--pf-wide` 1080px for the page, `--pf-narrow` 760px for reading and forms.
 - Targets: 44px, or 52px with Larger controls.
 
+## Boxes
+
+- A plate (`pf-plate`, and every `Panel`) is the default box: flat fill, 1px edge, square. A box that opens something adds `pf-plate-open` for the hard shadow.
+- An empty place is a slot (`pf-slot`, and every `EmptyState`): dashed until something fills it.
+- Ink fill marks what is selected: the current page, tab, filter or step.
+- One filled button per screen.
+
 ## Paper sheets
 
-- Use `Panel`, or add `pf-paper` to the card or section that already exists. Add `pf-z-sheet` for the standard inner space and the 24px gap below.
+- The torn sheet (`pf-paper`) is for project cards and for the one thing a screen is about, not for every box. Add `pf-z-sheet` for the standard inner space and the 24px gap below.
 - The sheet draws its own fill, edge and one soft shadow. Remove old borders, fills and clipping from the same element.
 - A sheet inside a sheet becomes a flat tint with no edge or shadow. Do not go three deep.
 - Controls, tabs, sticky bars and fixed overlays are not sheets. A dialog is one: the platform modal has the sheet's wavy edges and shadow, a pixel rust title and no rules inside (owner, 3 December 2026).
@@ -131,16 +138,17 @@ Keep fills on sheets. The track name is always written out; colour is never the 
 
 Start every page with the title block, then pick what the content needs. Keep one filled button per screen.
 
-**Where the page starts.** No empty band above the page (owner, 3 December 2026). The page starts on the same line as the account chips (Ore, bell, account) wherever there is room for both.
+**The rail** (from 900px, `--pf-side-w` 232px): flat `--pf-paper`, one 1px right edge, no torn sheet, filter or shadow. Three labelled groups, a 16px sprite per link, and an ink fill (`--pf-fg` with `--pf-paper` text) on the current one. Below 900px the same ink fill marks the current place in the bottom bar.
+
+**Where the page starts.** No empty band above the page (owner, 3 December 2026). Nothing floats over the page, so titles reserve no room.
 
 | Width | Start of the page |
 | --- | --- |
-| From 1100px | Beside the chips, 12px from the top. `.pf-main` spans both grid rows; the top bar takes no clicks except on the chips; the title row (`.ui-page-header-row`) keeps 340px free on the right |
-| 900 to 1099px | 8px under the chips: the column is too narrow to share |
-| Below 900px | 16px under the top bar |
+| From 900px | 32px from the top, beside the rail |
+| Below 900px | 16px under the top bar; the bottom bar's height (`--pf-tabbar-h`) stays free at the end |
 
-- **Do not open a page with a full-width block.** A title or a back link comes first. Only the title row reserves room for the chips, so a stat row, sheet, banner or tab strip in first place would run underneath them.
-- A page that builds its own header uses `PageHeader`'s classes, or keeps the same clearance.
+- **Do not open a page with a full-width block.** A title or a back link comes first.
+- A bar that sticks to the bottom of a shell page on a phone sits at `bottom: var(--pf-tabbar-h)`, above the bottom bar.
 
 **Projects.** No search, filters or tabs (owner decision, 3 December 2026): the page is the title, the stat row and the grid of projects. No "Now" status line (owner decision, 3 December 2026).
 
@@ -153,7 +161,7 @@ Start every page with the title block, then pick what the content needs. Keep on
 **Tabs.** Two kinds, both from `Tabs` and `SegmentedControl` in `components/ui/Tabs.tsx`:
 
 - **Sections** (`Tabs`, `data-kind="tabs"`) are paper index tabs on a 2px baseline rail across the content width. The open tab is a cream tab (`--pf-paper`) with a 3px rust top edge (`--pf-paper-title`). It sits on the rail and covers it, so it reads as part of the sheet below. The other tabs are plain words in `--pf-mut` with a light hover fill. Labels use the pixel face at 16px.
-- **Filters and sort** (`SegmentedControl`, `data-kind="segmented"`) are quiet 16px pixel labels, with no frame or rail around each option. The chosen label is bold on paper with a 3px rust inset lower edge; hover underlines the words. Choices wrap, including on phones. Form choices (`ui-choice`) are separate and keep their outlined targets, selected accent plate and lower edge.
+- **Filters and sort** (`SegmentedControl`, `data-kind="segmented"`) are quiet 16px pixel labels, with no frame or rail around each option. The chosen label is bold on paper with a 3px rust inset lower edge; hover underlines the words. Choices wrap, including on phones. Form choices (`ui-choice`) are separate and keep their outlined targets, and fill the chosen one with ink.
 - **Phones.** A section row stays on one line and scrolls sideways inside its strip, never the page, with no wrapping. The bar itself is hidden (a visible bar would push the rail below the open tab); swipe, the wheel and focus still scroll it, and a cut-off last tab shows there is more. The open tab is brought into view on load, and a tab that takes focus is brought fully into the strip. The strip keeps 8px around it so the focus ring is never clipped.
 - **Counts.** A count goes after the label as a small mono figure in muted ink (`count` on the item, rendered as `.ui-tab-count`). No pipe or divider. There is a real space before it, so the text and the accessible name read "Saved 3", never "Saved3".
 - **Limits.** 44px targets (52px with Larger controls). Forced colours: the open section tab gets a Highlight top edge, the rail becomes CanvasText; selected filter choices get a Highlight underline without replacing the shared focus ring. Section tabs have a 120ms colour fade, removed by reduced motion; filter choices switch immediately.
@@ -165,11 +173,11 @@ Start every page with the title block, then pick what the content needs. Keep on
 
 **Docs article.** One paper sheet per H2 section (`.doc-sheet` in `app/docs.css`). Code blocks stay dark in both themes, for contrast on paper (`.doc-content pre`). The Docs search is a quiet boxed field with the word Search inside it (owner decision, 5 December 2026).
 
-**Find line.** `FindLine` is the one search row (Explore, Shop, Ideas, Expeditions; owner, 5 December 2026): a labelled 16px box, a quiet paper Search button (never the filled one), then any extra controls on the same line, an underlined "Saved N" link with a pixel star, and the result count below. It is a GET form with `role="search"`, so Enter works without script. It wraps on phones and never scrolls sideways.
+**Find line.** `FindLine` is the one search row (Explore, Shop, Expeditions; owner, 5 December 2026): a labelled 16px box, a quiet paper Search button (never the filled one), then any extra controls on the same line, an underlined "Saved N" link with a pixel star, and the result count below. It is a GET form with `role="search"`, so Enter works without script. It wraps on phones and never scrolls sideways.
 
 **Sort.** `PaperSelect`: the native select in a square paper box, with a Pixelify label beside it, a cut-paper arrow and the shared focus ring. No custom listbox.
 
-**Buttons.** Five kinds. Primary, secondary and danger are square boxes with one hard offset shadow (4px for primary, 2px for the others). `text` is an underlined action with no box, in link ink. `ghost` is plain words that underline on hover, for toolbars and arrows. `ToggleButton` is a bare glyph that stays on or off: `aria-pressed`, a second glyph and a rust bar under it. With a mouse, a boxed button lifts 1px on hover and its shadow grows by 1px. Hover also underlines the label; secondary, ghost and the toggle gain a field fill, and danger gains its error fill. Pressing sinks: a boxed button loses its shadow and moves into the offset, a quiet one moves down 1px (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls are opaque with a dashed outline; busy controls use a double outline and their loading label. Contrast modes remove the shadow. The shared focus ring stays outside the control.
+**Buttons.** Six kinds. `tag` is a small torn slip with an arrow, for a link that goes on to more ("All news"): faint at rest, stuck on whole under the pointer or focus, never filled at rest. Primary, secondary and danger are square boxes with one hard offset shadow (4px for primary, 2px for the others). `text` is an underlined action with no box, in link ink. `ghost` is plain words that underline on hover, for toolbars and arrows. `ToggleButton` is a bare glyph that stays on or off: `aria-pressed`, a second glyph and a rust bar under it. With a mouse, a boxed button lifts 1px on hover and its shadow grows by 1px. Hover also underlines the label; secondary, ghost and the toggle gain a field fill, and danger gains its error fill. Pressing sinks: a boxed button loses its shadow and moves into the offset, a quiet one moves down 1px (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls are opaque with a dashed outline; busy controls use a double outline and their loading label. Contrast modes remove the shadow. The shared focus ring stays outside the control.
 
 **Stat row.** Two to four real figures, one sheet each. No figure, no row.
 
@@ -239,6 +247,11 @@ The owner's four zine drawings are `public/loadout/sprites/track-{tools,systems,
 
 One fixed layer behind the shell: the shade, the glow and the 24px grid, with the shared film grain above everything. This is the one allowed gradient and glow on the platform; sheets, buttons and text stay flat. Do not add a second background to a page.
 
+Two owner-approved additions (30 Dec 2026), both in `styles/platform/lamp.css` and both behind or above the whole frame, never on one page only:
+
+- A fixed shade that darkens the edges (`--pf-rim-mid`, `--pf-rim-edge`). It sits behind the sheets; the light theme gets a faint one.
+- In the dark theme, a warm light of 300px radius that follows a fine pointer, brightens the grid near it and replaces the fixed glow while it shows. It uses color-dodge so text contrast does not drop. It is off for touch, reduced motion, either contrast setting, forced colours, print and the light theme.
+
 ## Motion
 
 - Sheets do not lift or animate in. The **boil** shifts only the original fine 4px edge masks on hover: the registered non-inherited length `--pf-edge-run` steps through 0px, 61px, 134px, 27px and back to 0px at 0%, 25%, 50%, 75% and 100%, using `.56s steps(1, end) 1`. Each of the four edge positions adds this to `--pf-paper-phase`; the centre mask, original clip and soft shadow stay unchanged. Neither the sheet nor its text transforms. It runs only on hover-capable devices with no reduced motion, no increased contrast and no forced colours, and stops with `data-motion-paused`, `data-strong-contrast` or `data-system-contrast` set to `"true"`. Nested sheets never boil (`styles/platform/paper.css`). Owner, 3 December 2026.
@@ -293,7 +306,7 @@ Existing names are a contract between pages: refine values, never rename or remo
 | `PageHeader` | `title`, `accent`, `lead`, `stats`, `action` |
 | `Panel` | `title`, `action`, `tone`, `as` |
 | `EmptyState` | `title`, `icon`, `action` |
-| `Button`, `ToggleButton` | `variant` (`primary`, `secondary`, `text`, `ghost`, `danger`); the toggle takes `label`, `pressed`, `icon`, `pressedIcon`. See Buttons above |
+| `Button`, `ToggleButton` | `variant` (`primary`, `secondary`, `text`, `ghost`, `danger`, `tag`); the toggle takes `label`, `pressed`, `icon`, `pressedIcon`. See Buttons above |
 | `FindLine` | `label`, `action`, `value` with `onValueChange` or `defaultValue`, `count`, `saved`, `children`. See Find line above |
 | `PaperSelect` | `label`, `hideLabel`, then the native select's own props |
 | `Tabs`, `SegmentedControl` | Sections (`Tabs`) are paper index tabs on a rail; filters and sort (`SegmentedControl`) are unframed, wrapping paper labels with a rust selection edge. Items take `key`, `label`, `href` (links) and an optional `count`. See Tabs above |

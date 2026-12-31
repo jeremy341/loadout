@@ -40,7 +40,7 @@ function parseOre(text: string): number {
   return Number(text.replace(/[^\d]/g, ""));
 }
 
-test("the hub starts with one toolbar, inline discounts and category tabs, then strips and a paged list", async ({ page }) => {
+test("the hub starts with the balance and one filter row, then the goal and a paged list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { available: ore } = await oreBalances(page);
   await page.goto(SHOP);
@@ -49,16 +49,21 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   const sort = page.getByRole("combobox", { name: "Sort", exact: true });
   await expect(sort).toHaveValue("featured");
   await expect(sort.locator("option")).toHaveText(["Featured", "Price low", "Price high"]);
-  // The find line is one row: the search box, Search, Sort, Affordable only and the Saved link.
-  const toolbarRows = await page.locator(".pf-shop-find input, .pf-shop-find select, .pf-shop-find button, .pf-shop-find .pf-filter-toggle, .pf-shop-find .ui-find-saved").evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
+  // The search box, Search, Sort and Can get now share one row.
+  const toolbarRows = await page.locator(".pf-shop-find input, .pf-shop-find select, .pf-shop-find button, .pf-shop-find .pf-shop-can").evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
   expect(toolbarRows).toBe(1);
   const firstCard = await page.locator(".pf-shop-card").first().boundingBox();
   expect(firstCard).not.toBeNull();
-  // The Provisional notice sits above the toolbar, so the first card starts a little lower than it would without it.
   expect(firstCard!.y).toBeLessThan(560);
   await expect(page.getByLabel("Your Ore")).toHaveCount(0);
 
+  // The spendable balance sits beside the title.
+  await expect(page.locator(".pf-shop-balance-now b")).toHaveText(ore.toLocaleString("en-GB"));
+
+  // Level discounts are folded away until asked for.
   const discounts = page.getByRole("list", { name: "Your level discount by track" });
+  await expect(discounts).toBeHidden();
+  await page.getByText("Level discounts", { exact: true }).click();
   await expect(discounts.getByRole("link")).toHaveCount(4);
   await expect(discounts.getByRole("link", { name: /Tools.*\d(\.\d)?% off/ })).toHaveAttribute("href", "/dashboard/tracks/tools");
   await expect(page.getByText("Ordering opens in a later release.")).toHaveCount(0);
@@ -69,18 +74,8 @@ test("the hub starts with one toolbar, inline discounts and category tabs, then 
   await expect(chips).toHaveText(["All items", "Tools", "Systems", "Compute", "Hardware", "General"]);
   await expect(chips.first()).toHaveAttribute("aria-current", "page");
 
-  // Within reach uses only confirmed, spendable Ore.
-  const withinReach = page.getByRole("region", { name: "Within reach" });
-  if (ore > 0) {
-    await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(1);
-    const count = await withinReach.locator(".pf-shop-card").count();
-    expect(count).toBeLessThanOrEqual(8);
-    const amounts = await withinReach.locator(".pf-shop-amount").evaluateAll((nodes) => nodes.map((node) => Number((node.textContent ?? "").replace(/[^\d]/g, ""))));
-    expect(amounts.every((amount) => amount <= ore)).toBe(true);
-  } else {
-    await expect(page.getByRole("heading", { level: 2, name: "Within reach" })).toHaveCount(0);
-    await expect(withinReach).toHaveCount(0);
-  }
+  // One goal: a strip for the first saved item, or a slot that says how to pin one.
+  await expect(page.locator(".pf-shop-goal, .pf-shop-slot")).toHaveCount(1);
 
   // The long list is 24 at a time, and Show more keeps what is shown.
   const all = page.getByRole("region", { name: "All items" });
@@ -199,9 +194,9 @@ test("native GET search preserves the category, sort and affordable filter", asy
   expect(url.searchParams.get("sort")).toBe("high");
   await expect(page.locator(".pf-shop-grid .pf-shop-card")).toHaveCount(2);
   await expect(page.locator(".pf-shop-grid .pf-shop-card").first()).toContainText("Raspberry Pi Pico W");
-  await page.getByRole("link", { name: "Affordable only", exact: true }).click();
+  await page.getByRole("link", { name: "Can get now", exact: true }).click();
   await expect(page).toHaveURL(/afford=1/);
-  await expect(page.getByRole("link", { name: "Affordable only", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("link", { name: "Can get now", exact: true })).toHaveAttribute("aria-current", "true");
   const affordableNavigation = page.waitForRequest((next) => next.isNavigationRequest() && new URL(next.url()).pathname === SHOP);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const affordableRequest = await affordableNavigation;
@@ -304,11 +299,11 @@ async function cardsInFirstRow(page: Page) {
   return tops.filter((top) => Math.abs(top - tops[0]) <= 2).length;
 }
 
-test("the grid shows four cards in a row at 1440, three at 900, two on a phone, all the same height", async ({ page }) => {
+test("the grid shows three cards in a row from 700 up, two on a phone, all the same height", async ({ page }) => {
   test.setTimeout(180000);
   for (const [width, columns] of [
-    [1440, 4],
-    [1280, 4],
+    [1440, 3],
+    [1280, 3],
     [1100, 3],
     [900, 3],
     [700, 3],
@@ -333,7 +328,7 @@ test("the grid shows four cards in a row at 1440, three at 900, two on a phone, 
   }
 });
 
-test("enlarged phone text keeps names, track labels and prices readable", async ({ page }) => {
+test("enlarged phone text keeps names, kinds and prices readable", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   // The saved setting, as a person would have it. Setting the attribute after load races the preferences effect, which resets it.
   await page.addInitScript(() => localStorage.setItem("loadout-reading-size", "200"));
@@ -343,7 +338,7 @@ test("enlarged phone text keeps names, track labels and prices readable", async 
   expect(await cardsInFirstRow(page)).toBe(1);
   await noSideScroll(page, "200% Shop text at 320");
   const card = page.locator(".pf-shop-grid .pf-shop-card").first();
-  await expect(card.locator(".pf-shop-tags .pf-shop-tag")).toHaveText(["Tools", "Systems", "Compute"]);
+  await expect(card.locator(".pf-shop-kind")).toHaveText("Laptops");
   const nameFits = await card.locator("h3").evaluate((node) => node.scrollHeight <= node.clientHeight + 1);
   expect(nameFits).toBe(true);
   await expect(card.locator(".pf-shop-currency")).toBeVisible();
@@ -359,27 +354,22 @@ test("nothing scrolls sideways from 320 to 1440 on the hub, a category, an empty
       await noSideScroll(page, `${path} at ${width}`);
     }
   }
-  // The rail has no arrows on a phone: it scrolls by touch.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(SHOP);
-  await expect(page.getByRole("button", { name: "Scroll Within reach right" })).toBeHidden();
 });
 
-test("a card shows the photo, kind, name, tags, price, discount, hours and lock", async ({ page }) => {
+test("a card shows the photo, name, kind, price, hours and lock", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${SHOP}?q=oscilloscope`);
   const card = page.locator(".pf-shop-grid .pf-shop-card").first();
   await expect(card).toContainText("Needs Hardware LV.8", { timeout: 30000 });
   await expect(card.locator(".pf-shop-kind")).toBeVisible();
   await expect(card.locator("h3")).toBeVisible();
-  await expect(card.locator(".pf-shop-tags")).toBeVisible();
   await expect(card.locator(".pf-shop-currency")).toBeVisible();
   await expect(card.locator(".pf-shop-currency")).toHaveText("Ore");
-  await expect(card.locator(".pf-shop-hours")).toContainText(/H to go|Enough Ore/);
+  await expect(card.locator(".pf-shop-hours")).toContainText(/h to go|Enough Ore/);
   await page.goto(`${SHOP}?q=framework 12`);
   const frameworkCard = page.locator(".pf-shop-grid .pf-shop-card").first();
   await expect(frameworkCard.locator(".pf-shop-amount")).toHaveText(/^[\d,]+$/, { timeout: 30000 });
-  expect(await frameworkCard.locator(".pf-shop-off").count()).toBeLessThanOrEqual(1);
+  expect(await frameworkCard.locator(".pf-shop-was").count()).toBeLessThanOrEqual(1);
 });
 
 test("the item page reflects actual Requisition eligibility and the wishlist keeps the same earned price", async ({ page }) => {
@@ -519,29 +509,6 @@ for (const [width, height] of [
   }
 }
 
-test("the strip arrows scroll a rail and are disabled at its ends", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(SHOP);
-  const left = page.getByRole("button", { name: "Scroll Within reach left" });
-  const right = page.getByRole("button", { name: "Scroll Within reach right" });
-  const stripId = await right.getAttribute("aria-controls");
-  expect(stripId).toBeTruthy();
-  const strip = page.locator(`[id="${stripId}"]`);
-  await expect(left).toBeDisabled({ timeout: 30000 });
-  await expect(right).toBeEnabled();
-  await right.click();
-  await expect(left).toBeEnabled();
-  // One press moves less than a full view, and the rail holds up to eight items, so allow plenty of presses.
-  for (let step = 0; step < 30; step += 1) {
-    if (await right.isDisabled()) break;
-    const before = await strip.evaluate((element) => element.scrollLeft);
-    await right.click();
-    await expect.poll(() => strip.evaluate((element) => element.scrollLeft), { timeout: 5000 }).toBeGreaterThan(before);
-  }
-  await expect(right).toBeDisabled({ timeout: 10000 });
-});
-
 for (const [width, height] of [
   [390, 844],
   [1440, 900],
@@ -569,7 +536,7 @@ test("a tag with no matches keeps the category heading and clears back to the fu
   await expect(list).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("status")).toHaveText("0 items match.");
   await expect(page.getByText("No items match.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Within reach" })).toHaveCount(0);
+  await expect(page.locator(".pf-shop-goal, .pf-shop-slot")).toHaveCount(0);
   const chips = page.getByRole("navigation", { name: "Filter by tag" }).getByRole("link");
   await expect(chips.nth(4)).toHaveAttribute("aria-current", "page");
 
@@ -654,8 +621,9 @@ for (const width of [320, 390]) {
     await noSideScroll(page, `hub at ${width}`);
     const amount = await page.locator(".pf-shop-grid .pf-shop-amount").first().evaluate((node) => getComputedStyle(node).fontFamily);
     expect(amount.toLowerCase()).toMatch(/mono|courier|monospace/);
-    const flat = await page.locator(".pf-shop-card").first().evaluate((node) => getComputedStyle(node).boxShadow);
-    expect(flat).toBe("none");
+    // A card opens something, so it is a plate with the hard, unblurred shadow.
+    const shadow = await page.locator(".pf-shop-card").first().evaluate((node) => getComputedStyle(node).boxShadow);
+    expect(shadow).toContain("4px 4px 0px 0px");
     for (const id of ["pcb-grant", "apple-developer", "thinkpad-refurb", "mac-grant", "oscilloscope", "laptop-grant"]) {
       await page.goto(`${SHOP}/${id}`);
       await expect(page.getByRole("region", { name: "Your price" })).toBeVisible({ timeout: 30000 });

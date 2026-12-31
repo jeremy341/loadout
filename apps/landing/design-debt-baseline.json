@@ -3,10 +3,10 @@
   "counts": {
     "raw-colour": 61,
     "font-family": 0,
-    "shadow-radius": 12,
-    "breakpoint": 18,
+    "shadow-radius": 10,
+    "breakpoint": 9,
     "z-index": 5,
-    "ambient-motion": 4,
+    "ambient-motion": 3,
     "status-colour": 1,
     "brand-import": 0,
     "signage": 0

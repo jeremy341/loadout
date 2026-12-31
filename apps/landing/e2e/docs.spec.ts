@@ -330,7 +330,7 @@ async function openSignedIn(page: Page, path: string, width: number, height: num
 }
 
 test.describe("signed in", () => {
-  test("a signed-in visit swaps the sidebar for the docs sections, with one top bar, Back to projects and one main landmark", async ({ page }) => {
+  test("a signed-in visit swaps the sidebar for the docs sections, with Ore and Account in the rail, Back to projects and one main landmark", async ({ page }) => {
     await openSignedIn(page, "/docs/start", 1440, 900);
     const side = page.getByRole("complementary", { name: "Site" });
     await expect(side).toBeVisible();
@@ -339,14 +339,14 @@ test.describe("signed in", () => {
     await expect(side.getByRole("navigation", { name: "Documentation sections" })).toBeVisible();
     await expect(side.getByRole("link", { name: "Back to projects" })).toHaveAttribute("href", "/dashboard/projects");
     await expect(side.getByRole("searchbox", { name: "Search documentation" })).toBeVisible();
-    // The top bar keeps only Display, the Ore chip, the bell and the account menu. The public docs top bar and footer are not there.
-    await expect(page.locator("a.pf-ore")).toBeVisible();
+    // The rail keeps its foot: the account menu, the bell, Ore and the theme. The public docs top bar and footer are not there.
+    await expect(page.locator("a.pf-ore:visible")).toBeVisible();
     await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
     await expect(page.locator(".docs-nav, .docs-brand, .docs-back-button, .docs-guides-toggle")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Back to LOADOUT" })).toHaveCount(0);
     await expect(page.getByRole("main")).toHaveCount(1);
     await expect(page.getByRole("region", { name: "Documentation content" })).toBeVisible();
-    // The platform has no fixed accessibility tab; the top bar has the Display button instead.
+    // The platform has no fixed accessibility tab and no Display button in the shell.
     await expect(page.locator(".a11y-shortcut")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1, name: "What is LOADOUT?" })).toBeVisible();
@@ -437,11 +437,11 @@ test.describe("signed in", () => {
     }
   });
 
-  test("on a phone the docs sections are inside the platform drawer, and choosing a guide closes it", async ({ page }) => {
+  test("on a phone the docs sections are inside the More sheet, and choosing a guide closes it", async ({ page }) => {
     await openSignedIn(page, "/docs/start", 390, 844);
     const side = page.getByRole("complementary", { name: "Site" });
     await expect(side).toBeHidden();
-    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await expect(side).toBeVisible();
     await expect(side.getByRole("navigation", { name: "Documentation sections" })).toBeVisible();
     await expect(side.getByRole("link", { name: "Back to projects" })).toBeVisible();

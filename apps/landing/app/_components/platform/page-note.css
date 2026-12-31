@@ -1,3 +1,4 @@
 /* The one-line page note (PageNote.tsx). Tokens only. */
 .pf .pf-note { margin: 0; padding-block: var(--pf-space-3); border-bottom: var(--pf-bw-1) solid var(--pf-rule); color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.55; }
+.pf .pf-head + .pf-note { padding-top: 0; }
 .pf .pf-note strong { color: var(--pf-fg); font-weight: 600; }

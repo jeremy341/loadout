@@ -1,6 +1,6 @@
 "use server";
 
-// Server actions for the Settings page: API keys and privacy. Each one re-checks the signed-in viewer (requireViewer) and
+// Server actions for the Settings page: notification switches, API keys and privacy. Each one re-checks the signed-in viewer (requireViewer) and
 // never takes a person id from the client. The rules live in lib/platform/api-keys.ts and privacy.ts. API keys and account
 // deletion are the builder's own: a staff member impersonating them may not make or revoke a key or schedule a deletion, even with
 // impersonation writes switched on, since the audit row would name the builder.

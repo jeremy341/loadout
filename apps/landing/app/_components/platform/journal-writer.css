@@ -1,74 +1,93 @@
-/* The journal writer, a focus page. Tokens only: titled Panels for guidance, the compose form and locked state, with the text toolbar and
-   one primary Save with its status beside it. Spacing and flat tints separate parts; there are no rules between them. */
-.pf .pf-jw { display: flex; flex-direction: column; gap: var(--pf-space-5); min-width: 0; }
-.pf .pf-jw > .pf-back { align-self: flex-start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.pf .pf-jw .pf-head { margin: 0; }
-.pf .pf-jw > .ui-panel { margin: 0; }
-.pf .pf-jw-form { display: grid; gap: var(--pf-space-5); min-width: 0; }
-.pf .pf-jw-guide { display: grid; gap: var(--pf-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--pf-text-14); }
-.pf .pf-jw-guide-panel .ui-panel-head { flex-wrap: nowrap; }
-.pf .pf-jw-guide-panel .ui-panel-action { flex: none; }
-.pf .pf-jw-section { display: grid; gap: var(--pf-space-4); min-width: 0; }
-.pf .pf-jw-section + .pf-jw-section { margin-top: var(--pf-space-4); }
-.pf .pf-jw-section .ui-field, .pf .pf-jw-section .pf-field { margin: 0; }
+/* The journal writer, a focus page laid out like Stasis's session form: one column with the guidelines, the fields and editor on one
+   plate, and one full width Save. Tokens only. The editor is @uiw/react-md-editor with this site's ink, field and type. */
+.pf-focus-card:has(> [data-focus-width="writer"]) { max-width: 768px; }
+.pf-focus-main:has([data-focus-width="writer"]) .pf-focus-tools { max-width: 768px; }
+/* The Display button shares the line of the way back where there is room for both. Not below an impersonation bar, which comes first. */
+@media (min-width: 700px) {
+  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf-focus-main:has(.pf-focus-card > [data-focus-width="writer"]:first-child) .pf-focus-tools { position: relative; z-index: 1; margin-bottom: -44px; pointer-events: none; }
+  .pf-focus-main:has([data-focus-width="writer"]) .pf-focus-tools > * { pointer-events: auto; }
+  .pf .pf-jw > .pf-crumbs { max-width: calc(100% - 200px); }
+}
+
+.pf .pf-jw { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+.pf .pf-jw > .pf-crumbs { justify-self: start; margin: 0 0 calc(-1 * var(--pf-space-3)); }
+.pf .pf-jw > .pf-crumbs > .pf-back { white-space: normal; overflow-wrap: anywhere; }
+.pf .pf-jw > .pf-head { margin: 0; overflow-wrap: anywhere; }
+.pf .pf-jw-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); min-width: 0; }
+
+.pf .pf-jw-plate { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--pf-space-5); min-width: 0; padding: var(--pf-space-5); }
+@media (max-width: 560px) { .pf .pf-jw-plate { padding: var(--pf-space-4); } }
+.pf .pf-jw .pf-jw-plate > h2 { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .pf-jw .pf-jw-guide { gap: var(--pf-space-2); }
+.pf .pf-jw-guide ul { display: grid; gap: var(--pf-space-1); margin: 0; padding-left: 1.2em; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.5; list-style: disc; }
+
+.pf .pf-jw-plate .ui-field { margin: 0; }
 .pf .pf-jw-label { margin: 0; font: 600 var(--pf-text-16) var(--pf-font-ui); }
-.pf .pf-jw-time-field { display: grid; gap: var(--pf-space-2); min-width: 0; }
 .pf .pf-jw-cap { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .pf-jw-time { display: flex; flex-wrap: wrap; gap: var(--pf-space-3); }
-.pf .pf-jw-unit { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--pf-space-2); font-size: var(--pf-text-14); }
-.pf .pf-jw-unit .ui-input { width: 120px; max-width: 100%; }
-.pf .pf-jw-unit .ui-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
-.pf .pf-jw-unit .ui-input[type="number"]::-webkit-inner-spin-button,
-.pf .pf-jw-unit .ui-input[type="number"]::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+.pf .pf-jw-time-field, .pf .pf-jw-writing, .pf .pf-jw-lapse { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-2); min-width: 0; }
+
+/* The time, Stasis's one box: H : MM. */
+.pf .pf-jw-time { display: inline-flex; align-items: baseline; gap: var(--pf-space-2); justify-self: start; max-width: 100%; min-height: var(--pf-control); padding: var(--pf-space-2) var(--pf-space-4); border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-field); color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .pf-jw-time[data-invalid] { border-color: var(--pf-warn); }
+.pf .pf-jw-time:focus-within { outline: var(--pf-bw-2) solid var(--pf-ac); outline-offset: 2px; }
+.pf .pf-jw-time input { width: 3ch; min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--pf-fg); font: 700 var(--pf-text-22) var(--pf-font-mono); text-align: center; font-variant-numeric: tabular-nums; }
+.pf .pf-jw-time input:focus-visible { outline: none; text-decoration: underline; text-underline-offset: 6px; }
 .pf .pf-jw-note { margin: 0; font-size: var(--pf-text-14); }
 .pf .pf-jw-ore { display: flex; align-items: flex-start; gap: var(--pf-space-2); }
 .pf .pf-jw-ore .pf-ore-icon { width: 16px; height: 16px; margin-top: calc((1lh - 16px) / 2); }
 .pf .pf-jw-note-hot { padding-left: var(--pf-space-3); border-left: var(--pf-bw-2) solid var(--pf-warn); }
 
-/* The editor: one ruled box, the toolbar as words on top. */
-.pf .pf-jw-editor { display: grid; min-width: 0; border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-field); }
-.pf .pf-jw-toolbar { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-2); padding: 0 var(--pf-space-2); border-bottom: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .pf-jw-toolbar .ui-btn { min-height: var(--pf-control); padding: 0 var(--pf-space-2); font-size: var(--pf-text-14); font-weight: 500; color: var(--pf-mut); }
-.pf .pf-jw-toolbar .ui-btn:hover { color: var(--pf-fg); }
-.pf .pf-jw-toolbar .pf-jw-toggle { margin-left: auto; }
-.pf .pf-jw-toolbar .pf-jw-toggle[aria-pressed="true"] { color: var(--pf-fg); text-decoration: underline; text-underline-offset: 6px; }
-.pf .pf-jw-editor .pf-jw-body { min-height: 360px; border: 0; background: transparent; resize: vertical; }
-/* The ruled column: one faint rule under each line of text, in the grid-line ink, scrolling with the text. Off with the grid, in the
-   contrast modes and in forced colours. */
-.pf .pf-jw-editor .pf-jw-body {
-  line-height: 1.5;
-  background-image: linear-gradient(to bottom, transparent calc(1.5em - 1px), var(--pf-ln) calc(1.5em - 1px));
-  background-size: 100% 1.5em;
-  background-position: 0 var(--pf-space-2);
-  background-attachment: local;
+/* The editor in this site's colours. The package styles read these names; both themes follow from the --pf tokens. */
+.pf .pf-jw-md { min-width: 0; }
+.pf .pf-jw-md .w-md-editor {
+  --md-editor-font-family: var(--pf-font-mono);
+  --md-editor-background-color: var(--pf-field);
+  --md-editor-box-shadow-color: var(--pf-field-bd);
+  --color-canvas-default: var(--pf-field);
+  --color-fg-default: var(--pf-fg);
+  --color-accent-fg: var(--pf-link);
+  --color-danger-fg: var(--pf-link);
+  --color-neutral-muted: var(--pf-rule);
+  --color-border-default: var(--pf-field-bd);
+  --color-prettylights-syntax-comment: var(--pf-mut);
+  --color-prettylights-syntax-constant: var(--pf-link);
+  --color-prettylights-syntax-entity: var(--pf-link);
+  --color-prettylights-syntax-markup-bold: var(--pf-fg);
+  --color-prettylights-syntax-markup-deleted-text: var(--pf-mut);
+  border-radius: var(--pf-radius-0);
+  color: var(--pf-fg);
+  font-family: var(--pf-font-ui);
 }
-html:is([data-hide-grid="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf .pf-jw-editor .pf-jw-body { background-image: none; }
-@media (forced-colors: active) {
-  .pf .pf-jw-editor .pf-jw-body { background-image: none; }
-}
-.pf .pf-jw-body[hidden] { display: none; }
-.pf .pf-jw-preview { display: grid; gap: var(--pf-space-2); min-width: 0; padding: var(--pf-space-3); }
-.pf .pf-jw-preview .pf-hint { margin: 0; }
+.pf .pf-jw-md .w-md-editor:focus-within { outline: var(--pf-bw-2) solid var(--pf-ac); outline-offset: 2px; }
+.pf .pf-jw-md .w-md-editor-toolbar { border-radius: var(--pf-radius-0); }
+.pf .pf-jw-md .w-md-editor-toolbar li > button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; }
+.pf .pf-jw-md .w-md-editor-toolbar li > button:focus-visible { outline: var(--pf-bw-2) solid var(--pf-ac); }
+.pf .pf-jw-md .w-md-editor-toolbar ul ul button { justify-content: flex-start; width: 100%; }
+/* The text is drawn twice, the colours under the typed one, so both layers keep exactly the same type. */
+.pf .pf-jw-md .w-md-editor-text { padding: var(--pf-space-3); font-size: var(--pf-text-14) !important; line-height: 1.6 !important; }
+.pf .pf-jw-md .w-md-editor-text-pre > code { font-size: var(--pf-text-14) !important; line-height: 1.6 !important; }
+.pf .pf-jw-md .w-md-editor-text-pre > code { border: 0; background: transparent; }
+.pf .pf-jw-md .w-md-editor-text-input { caret-color: var(--pf-fg); }
+.pf .pf-jw-md .w-md-editor-text-input::placeholder { color: var(--pf-mut); -webkit-text-fill-color: var(--pf-mut); }
+.pf .pf-jw-md-preview { min-width: 0; margin: 0; padding: var(--pf-space-2) 0; overflow-wrap: anywhere; }
+.pf .pf-jw-md-preview img { display: block; max-width: 100%; max-height: 16rem; margin-block: var(--pf-space-2); border: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-jw-loading { display: grid; place-items: center; min-height: 400px; margin: 0; border: var(--pf-bw-1) solid var(--pf-field-bd); background: var(--pf-field); color: var(--pf-mut); font-size: var(--pf-text-14); }
+
 .pf .pf-jw-count { margin: 0; font-size: var(--pf-text-14); color: var(--pf-mut); }
 .pf .pf-jw-count[data-met="false"] { color: var(--pf-link); }
 .pf .pf-jw-count-max { color: var(--pf-mut); }
-@media (max-width: 560px) {
-  .pf .pf-jw-toolbar .pf-jw-toggle { flex: 1 0 100%; margin-left: 0; border-top: var(--pf-bw-1) solid var(--pf-rule); }
-}
 
-.pf .pf-jw-photos { justify-items: start; gap: var(--pf-space-3); }
-.pf .pf-jw-photos .pf-hint { margin: 0; max-width: 62ch; }
-.pf .pf-jw-photolist { display: grid; gap: var(--pf-space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
-.pf .pf-jw-photolist li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--pf-space-3); align-items: start; padding: var(--pf-space-3); background: var(--pf-paper-sunk); }
-.pf .pf-jw-photolist img { width: 96px; height: 72px; object-fit: cover; border: var(--pf-bw-1) solid var(--pf-rule); }
-@media (max-width: 560px) {
-  .pf .pf-jw-photolist li { grid-template-columns: 72px minmax(0, 1fr); }
-  .pf .pf-jw-photolist img { width: 72px; height: 54px; }
-  .pf .pf-jw-photolist .ui-btn { grid-column: 1 / -1; }
-}
+/* Uploads that the text no longer shows. */
+.pf .pf-jw-outside { display: grid; gap: var(--pf-space-2); min-width: 0; padding-top: var(--pf-space-3); border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .pf-jw-outside ul { display: grid; gap: var(--pf-space-3); margin: 0; padding: 0; list-style: none; }
+.pf .pf-jw-outside li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); }
+.pf .pf-jw-outside img { width: 96px; height: 72px; object-fit: cover; border: var(--pf-bw-1) solid var(--pf-rule); }
+
+.pf .pf-jw-send { display: grid; gap: var(--pf-space-2); min-width: 0; }
+.pf .pf-jw-send > .ui-btn { width: 100%; }
+.pf .pf-jw-delete { display: grid; justify-items: start; gap: var(--pf-space-2); padding-top: var(--pf-space-4); border-top: var(--pf-bw-1) solid var(--pf-rule); }
 
 .pf .pf-jw-callout { margin: 0; }
-.pf .pf-jw-actions { justify-content: space-between; padding: var(--pf-space-3) 0 0; border-top: 0; }
 .pf .pf-jw-saved { margin: 0; font: 500 var(--pf-text-14) var(--pf-font-ui); color: var(--pf-mut); }
 /* The locked note keeps its words; the hatched marker the project page draws is not used here. */
 html .pf .pf-jw .pf-journal-locked { padding: 0 0 0 var(--pf-space-3); border-left: var(--pf-bw-2) solid var(--pf-mut); }

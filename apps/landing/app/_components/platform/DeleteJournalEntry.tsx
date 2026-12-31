@@ -11,7 +11,7 @@ import { deleteJournalEntry } from "@/lib/platform/journal-actions";
 const idle: FormState = { status: "idle" };
 
 // Delete one entry after a confirm in the one dialog. The server checks the owner and that the journal is still open.
-export function DeleteJournalEntry({ id, title, after }: Readonly<{ id: string; title: string; after?: string }>) {
+export function DeleteJournalEntry({ id, title, after, label }: Readonly<{ id: string; title: string; after?: string; label?: string }>) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -34,8 +34,8 @@ export function DeleteJournalEntry({ id, title, after }: Readonly<{ id: string; 
 
   return (
     <>
-      <Button variant="ghost" className="pf-op-delete" onClick={() => setOpen(true)} disabled={pending} aria-label={`Delete entry ${title}`}>
-        {pending ? "Deleting" : "Delete"}
+      <Button variant="ghost" className="pf-op-delete" onClick={() => setOpen(true)} disabled={pending} aria-label={label ? undefined : `Delete entry ${title}`}>
+        {pending ? "Deleting" : (label ?? "Delete")}
       </Button>
       <InlineError>{message}</InlineError>
       <Dialog open={open} onClose={() => setOpen(false)} title="Delete entry" size="confirm" variant="danger" initialFocus="button[data-cancel]" describedBy={bodyId} busy={pending}>

@@ -1,49 +1,59 @@
-/* Settings: four text tabs, each using the page width. Account is a sheet of facts beside its notes, Display one sheet with a pixel
-   icon, Privacy and data two sheets with deletion below, API the keys beside the form. Tokens only; the only filled button on a block
-   is its one primary. */
-/* The title block, then the rows (tabs, panel) on the shared 24px rhythm (filter-rows.css). */
-.pf .sa-page { min-width: 0; }
-.pf .sa-panel { min-width: 0; }
-.pf .sa-panel h2.pf-z-heading { margin: 0 0 var(--pf-space-4); }
-.pf .sa-split, .pf .sa-api { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); align-items: start; }
-.pf .sa-api > h2.pf-z-heading { margin: 0; }
-.pf .sa-api > .sa-sheet, .pf .sa-api > .sa-form { min-width: 0; margin: 0; }
-.pf .sa-aside { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--pf-space-3); }
-.pf .sa-aside > .sa-hint, .pf .sa-aside > .ui-callout { margin: 0; }
-.pf .sa-display { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; column-gap: var(--pf-space-5); }
-.pf .sa-display > .sa-hint { margin-bottom: var(--pf-space-4); }
-@media (min-width: 640px) {
-  .pf .sa-display { grid-template-columns: auto minmax(0, 1fr); }
-  .pf .sa-display > .pf-z-icon { grid-row: span 3; }
-}
-@media (min-width: 1100px) {
-  .pf .sa-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .pf .sa-api { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pf .sa-api > h2.pf-z-heading { grid-column: 1 / -1; }
-}
+/* Settings: four tabs, each across the page. Account, Display and Privacy and data are rows of settings in one plate, name on the left
+   and value or control on the right; API is the keys beside the form that makes one. Tokens only. */
+.pf .sa-page, .pf .sa-panel { min-width: 0; }
 
-.pf .sa-lead { margin: 0 0 var(--pf-space-2); }
-.pf .sa-limits, .pf .sa-hint, .pf .sa-empty { margin: 0 0 var(--pf-space-4); max-width: 65ch; color: var(--pf-mut); line-height: 1.6; }
+/* ---- Rows of settings ---- */
+.pf .sa-sets { margin: 0; padding: 0; list-style: none; }
+.pf .sa-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-3) var(--pf-space-6); min-width: 0; padding: var(--pf-space-5); }
+.pf .sa-set + .sa-set { border-top: var(--pf-bw-1) solid var(--pf-rule); }
+.pf .sa-set-name { min-width: 0; }
+.pf .sa-set-name h3 { margin: 0; color: var(--pf-fg); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); overflow-wrap: anywhere; }
+.pf .sa-set[data-tone="danger"] .sa-set-name h3 { color: var(--pf-err); }
+.pf .sa-set-body { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: var(--pf-space-3); min-width: 0; overflow-wrap: anywhere; }
+/* Not the confirm dialog, which sits here too and centres itself. */
+.pf .sa-set-body > :not(dialog) { max-width: 100%; margin: 0; }
+.pf .sa-set-body > p:not(.sa-status) { max-width: 65ch; line-height: 1.6; }
+.pf .sa-set-body .ui-choice { margin: 0; max-width: 65ch; }
+.pf .sa-set-body > .ui-callout { width: 100%; box-sizing: border-box; background: var(--pf-paper-sunk); }
+.pf .sa-set-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .sa-set-body > .sa-set-line.sa-set-line { width: 100%; max-width: none; }
+@media (min-width: 700px) {
+  .pf .sa-set { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+/* Enlarged text keeps the whole width for each part until the page is wide. */
+@media (max-width: 1100px) {
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .sa-set { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) { .pf .sa-set { padding: var(--pf-space-4); } }
+
+.pf .sa-hint { margin: 0; max-width: 65ch; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .sa-set-name .sa-hint { margin-top: var(--pf-space-1); max-width: 40ch; }
 .pf .sa-hint a, .pf .sa-limits a { color: var(--pf-link); }
 .pf .sa-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-2) var(--pf-space-4); }
 .pf .sa-status { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .sa-sub { margin: 0 0 var(--pf-space-2); font: 600 var(--pf-text-16) var(--pf-font-ui); }
-.pf .sa-block + .sa-block { margin-top: var(--pf-space-6); }
-.pf .sa-block .ui-callout { margin-bottom: var(--pf-space-3); }
-.pf .sa-block .ui-callout p { margin: 0; }
-.pf .sa-block .ui-callout p + p { margin-top: var(--pf-space-1); }
-.pf .sa-privacy-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4); }
-@media (min-width: 900px) {
-  .pf .sa-privacy-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pf .sa-privacy-panels > .sa-privacy-danger { grid-column: 1 / -1; }
-}
-.pf .sa-privacy-panels > .sa-privacy-panel { margin: 0; }
-.pf .sa-privacy-panel .ui-panel-title { font-family: var(--pf-font-display); font-size: var(--pf-text-16); }
+.pf .sa-set-body > .sa-status:empty { position: absolute; }
 
-/* ---- Keys ---- */
+/* The name: the field and its button on one line. The label is read out but not drawn, so it takes no space. */
+.pf .sa-name { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pf-space-2) var(--pf-space-3); }
+.pf .sa-set-body > .sa-name { width: 100%; }
+.pf .sa-name .ui-field { position: relative; flex: 1 1 240px; min-width: 0; margin: 0; }
+.pf .sa-name .ui-field-label { position: absolute; }
+.pf .sa-name .sa-status { flex: 0 0 100%; }
+
+/* A long switch label moves under its switch when the two cannot share the line. */
+.pf .sa-set .ui-choice-row { flex-wrap: wrap; }
+.pf .sa-set .ui-choice-label { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- API: the keys beside the form ---- */
+.pf .sa-api { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-6); align-items: start; }
+.pf .sa-api > section { min-width: 0; }
+.pf .sa-api .pf-empty { max-width: none; margin: 0; }
+@media (min-width: 1100px) { .pf .sa-api { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.pf .sa-limits { margin: var(--pf-space-4) 0 0; color: var(--pf-mut); font-size: var(--pf-text-14); line-height: 1.6; }
+.pf .sa-limits p { max-width: 65ch; margin: 0; }
 .pf .sa-keys { list-style: none; margin: 0; padding: 0; }
-.pf .sa-key { padding: var(--pf-space-3); }
-.pf .sa-key:nth-child(odd) { background: var(--pf-paper-sunk); }
+.pf .sa-key { padding: var(--pf-space-4); }
+.pf .sa-key + .sa-key { border-top: var(--pf-bw-1) solid var(--pf-rule); }
 .pf .sa-key-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-1) var(--pf-space-4); }
 .pf .sa-key-head > * { min-width: 0; max-width: 100%; }
 .pf .sa-key-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -51,7 +61,7 @@
 .pf .sa-key-tag { color: var(--pf-mut); font: 500 var(--pf-text-14) var(--pf-font-ui); }
 .pf .sa-key-head .ui-btn { margin-left: auto; }
 .pf .sa-key-scopes { margin: var(--pf-space-1) 0 var(--pf-space-2); color: var(--pf-mut); }
-.pf .sa-key-dates { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-5); margin: 0; }
+.pf .sa-key-dates { display: flex; flex-wrap: wrap; gap: var(--pf-space-1) var(--pf-space-5); margin: 0; font-size: var(--pf-text-14); }
 .pf .sa-key-dates div { display: flex; gap: var(--pf-space-2); }
 .pf .sa-key-dates dt { color: var(--pf-mut); }
 .pf .sa-key-dates dd { margin: 0; font-family: var(--pf-font-mono); font-size: var(--pf-text-14); font-variant-numeric: tabular-nums; }
@@ -62,36 +72,22 @@
 .pf .sa-reveal-note { margin: 0; font-weight: 600; }
 
 /* ---- Create a key ---- */
+.pf .sa-form { min-width: 0; padding: var(--pf-space-5); }
 .pf .sa-fieldset { margin: 0 0 var(--pf-space-4); padding: 0; border: 0; min-width: 0; }
 .pf .sa-fieldset legend { padding: 0; margin-bottom: var(--pf-space-1); font-weight: 600; }
 /* Each scope is its name on the checkbox's line and what it reads as a hint under the name, so a narrow screen wraps the hint
-   instead of the whole row. */
-.pf .sa-fieldset .ui-choice { gap: 0; margin: 0 0 var(--pf-space-2); }
+   instead of the whole row. Two across where the form has the room. */
+.pf .sa-scopes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(200px * var(--reading-scale, 1))), 1fr)); gap: var(--pf-space-2) var(--pf-space-4); }
+.pf .sa-fieldset .ui-choice { align-content: start; gap: 0; min-width: 0; margin: 0; }
 .pf .sa-fieldset .ui-choice-hint { margin: 0; }
 .pf .sa-expiry { margin: 0 0 var(--pf-space-4); }
 .pf .sa-expiry .ui-field-label { margin: 0 0 var(--pf-space-1); }
 .pf .sa-form .sa-row { margin-top: var(--pf-space-3); }
 
-.pf .sa-sheet, .pf .sa-form.pf-paper { min-width: 0; padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-5); }
-.pf .sa-form .sa-sub { color: var(--pf-paper-title); font: 700 var(--pf-text-18)/1.3 var(--pf-font-display); margin-bottom: var(--pf-space-3); }
-.pf .sa-account .ui-data-row { border: 0; padding-inline: var(--pf-space-3); }
-.pf .sa-account .ui-data-row:nth-child(odd) { background: var(--pf-paper-sunk); }
-.pf .sa-account { margin: 0; container-type: inline-size; }
-/* Label, value and action share a line only while the sheet is wide enough in text widths, so at the larger reading sizes they
-   stack instead of breaking an email mid-word. The label column grows with the reading size. */
-.pf .sa-account .ui-data-row, .pf .sa-account .ui-data-row:not(:has(.ui-data-action)) { grid-template-columns: minmax(0, 1fr); }
-@container (min-width: 28em) {
-  .pf .sa-account .ui-data-row, .pf .sa-account .ui-data-row:not(:has(.ui-data-action)) { grid-template-columns: calc(8rem * var(--reading-scale, 1)) minmax(0, 1fr) auto; }
-}
-/* The row's one link keeps its line but takes a full-height target. */
-.pf .sa-account .ui-data-action a { display: inline-block; margin-block: calc(-1 * var(--pf-space-3)); padding-block: var(--pf-space-3); }
-/* A long switch label moves under its switch when the two cannot share the line. */
-.pf .sa-privacy-panel .ui-choice-row { flex-wrap: wrap; }
-.pf .sa-privacy-panel .ui-choice-label { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+/* Phones: the plates give the text more of the width, and at the larger reading sizes a hint runs the full width under its name instead of
+   a column beside the control. */
 @media (max-width: 560px) {
-  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .sa-privacy-panel .ui-choice:has(.ui-switch) .ui-choice-hint { padding-left: 0; overflow-wrap: anywhere; }
-  /* Phones: the API sheets give the text more of the width, and at the larger reading sizes a scope's hint runs the full width
-     under its name instead of a column beside the checkbox. */
-  .pf .sa-sheet, .pf .sa-form.pf-paper { padding-inline: var(--pf-space-4); }
+  .pf .sa-form { padding: var(--pf-space-4); }
+  html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .sa-set .ui-choice:has(.ui-switch) .ui-choice-hint { padding-left: 0; overflow-wrap: anywhere; }
   html:is([data-reading-size="150"], [data-reading-size="200"]) .pf .sa-fieldset .ui-choice-hint { padding-left: 0; }
 }

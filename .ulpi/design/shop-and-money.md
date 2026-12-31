@@ -1,6 +1,7 @@
 # Shop and money
 
 **Status:** Area brief, 15 Dec 2026. Written from the code on this base. Where a dated brief disagreed with the code, the code won. Replaces nine dated briefs (removed; see git history). The [design system](../../docs/design/system/design-system.md) section "Shop, Expeditions and Orders" and the [Field Zine theme](../../docs/design/system/ui-theme.md) remain the visual authority.
+**28 Dec 2026:** the look of the item page, Expeditions, Orders, Custom Orders and the Ledger follows [orders-money-plates.md](orders-money-plates.md).
 **Binds to:** [DESIGN.md](DESIGN.md), [prize-record.md](prize-record.md) (working prices), [community.md](community.md) (Events and Show & Tell), and the [Custom Orders docs](../../content/docs/custom-orders.md).
 **Code:** pages under `apps/landing/app/(platform)/dashboard/(shell)/`, shared parts in `apps/landing/app/_components/platform/`, rules in `apps/landing/lib/platform/`.
 
@@ -47,7 +48,7 @@ Top to bottom (`shop/(list)/page.tsx`, `ShopSearch.tsx`):
 5. **"Recently added"** and **"Within reach"** rails (the second shows what the balance covers), then **"All items"** with its count on the heading line.
 6. Items come a page at a time, with "Show more" (a link, not infinite scroll).
 
-Grid columns (`shopGridColumns`): four at 1280px and up, three from 700 to 1279px, two below 700px.
+Grid columns (`shopGridColumns`): three from 700px up, two below (three at most, so photos have room; owner, 28 December 2026).
 
 **Card anatomy (one height).** Photo at 4:3, flat and contained. Kind, then the name (two lines reserved), then tags on one line, then the price row, then hours of work. Availability is a `Status`: "Limited" when the item is flagged limited, and a level lock in plain text under the name when a track level is needed. The data has no stock figure, so none is shown.
 

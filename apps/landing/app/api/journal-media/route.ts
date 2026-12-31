@@ -7,7 +7,7 @@ import { journalOpen } from "@/lib/platform/journal";
 import { MAX_PHOTOS_PER_ENTRY } from "@/lib/platform/journal-writer";
 import { MAX_MEDIA_PER_PROJECT, MAX_STAGED_PHOTOS_PER_PROJECT, parseMultipart, readCappedBody, UPLOAD_RATE } from "@/lib/platform/media-limits";
 import { processImage, UploadError } from "@/lib/platform/media-store";
-import { mediaUrl } from "@/lib/platform/media-url";
+import { photoSrc } from "@/lib/platform/media-url";
 import { checkLimit, rateLimitHeaders } from "@/lib/platform/rate-limit-db";
 import { sameOrigin } from "@/lib/platform/same-origin";
 import { canWriteAsViewer, readViewer } from "@/lib/platform/session";
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const image = await processImage(bytes, kind);
     const row = await storeJournalMedia(image, { projectId: project.id, entryId, kind }, mediaWriteDeps());
-    return NextResponse.json({ id: row.id, url: mediaUrl(row.id), width: row.width, height: row.height });
+    return NextResponse.json({ id: row.id, url: photoSrc(row), width: row.width, height: row.height });
   } catch (error) {
     if (error instanceof MediaConflict) return fail(error.message, error.status);
     if (error instanceof UploadError) return fail(error.message, 415);

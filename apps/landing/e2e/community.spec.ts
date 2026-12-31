@@ -144,12 +144,14 @@ test("This Era has the three tabs, the Era, the next event, the shared goals and
   await expect(bar).toHaveAttribute("aria-valuemax", "2000");
   await expect(bar).toHaveAttribute("aria-valuenow", "1240");
   await expect(bar).toHaveAttribute("aria-valuetext", "1,240 of 2,000 Era Points, 62%");
-  // The page order: the Era, the viewer's part, the sealed line, Next event, Shared goals, the latest points, News.
-  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("href", "/dashboard/projects/new");
-  // One filled button on the screen: RSVP in Next event, so starting a project is the quieter one.
-  await expect(page.getByRole("link", { name: "Start a project" })).toHaveAttribute("data-variant", "secondary");
-  await expect(page.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
-  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Your part", "When the goal is hit", "Next event", "Shared goals", "Latest power added", "News"]);
+  // The page order: the Era with the key to the viewer's cells, Next event, the latest points, Shared goals, News.
+  await expect(era.locator(".cm-mine-key")).toContainText("from your approved hours");
+  // One filled button on the screen: RSVP in Next event. Starting a project is left to the Projects pages.
+  await expect(page.locator("#platform-main").getByRole("link", { name: "Start a project" })).toHaveCount(0);
+  await expect(era.locator(".cm-sealed")).toContainText("What comes next is a surprise.");
+  // Latest power added is left out when no project has added points.
+  const latest = (await page.locator(".cm-latest").count()) > 0 ? ["Latest power added"] : [];
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["This Era", "Next event", ...latest, "Shared goals", "News"]);
   await expect(page.getByText("More in Community")).toHaveCount(0);
   await expect(page.locator(".cm-mini")).toHaveCount(0);
   // No peer scores.
@@ -171,11 +173,11 @@ test("This Era has the three tabs, the Era, the next event, the shared goals and
     await expect(next).toContainText("No team event is planned yet.");
   }
 
-  // Shared goals sit under Next event, with their own anchor so the old goals address lands on them.
+  // Shared goals have their own anchor so the old goals address lands on them.
   await expect(page.locator("#goals").getByRole("heading", { level: 2, name: "Shared goals" })).toBeVisible();
 
   // The latest two notes, and a link to all of them.
-  await expect(page.locator(".cm-era-news .cm-news > li")).toHaveCount(Math.min(2, seeded.newsCount));
+  await expect(page.locator(".cm-era-news .cm-era-lines > li")).toHaveCount(Math.min(2, seeded.newsCount));
   await expect(page.getByRole("link", { name: "All news" })).toHaveAttribute("href", "/dashboard/community/news");
 });
 
@@ -495,13 +497,19 @@ for (const width of [320, 375, 390]) {
   });
 }
 
-test("only the Era is a sheet on This Era; the other areas are plates, with goals and notes as ruled rows", async ({ page }) => {
+test("This Era is torn paper apart from the goal rows, with no flat boxes; a goal row opens to its text", async ({ page }) => {
   await page.goto("/dashboard/community");
   await expect(page.locator(".cm-hero.pf-paper")).toBeVisible({ timeout: 30000 });
-  await expect(page.locator("#platform-main .pf-paper")).toHaveCount(1);
-  for (const area of [".cm-era-pair", ".cm-era-next", ".cm-era-goals", ".cm-latest", ".cm-era-news"]) await expect(page.locator(area), area).toHaveClass(/\bpf-plate\b/);
-  // No box inside a box.
-  await expect(page.locator("#platform-main .pf-plate .pf-plate")).toHaveCount(0);
+  // The Era, Next event and News, plus Latest power added when there is any. No paper inside paper.
+  await expect(page.locator("#platform-main .pf-paper")).toHaveCount(3 + (await page.locator(".cm-latest").count()));
+  await expect(page.locator("#platform-main .pf-paper .pf-paper")).toHaveCount(0);
+  await expect(page.locator("#platform-main .pf-plate")).toHaveCount(0);
+  await expect(page.locator("#goals .pf-paper")).toHaveCount(0);
+  const goal = page.locator("#goals ol.cm-goals > li").first();
+  if ((await goal.count()) === 0) return;
+  await expect(goal.locator(".cm-goal-body")).toBeHidden();
+  await goal.locator("summary").click();
+  await expect(goal.locator(".cm-goal-body")).toBeVisible();
 });
 
 for (const route of ROUTES.filter((route) => /^(Event|Past event|Show & Tell session|Next Show & Tell session)$/.test(route.name))) {

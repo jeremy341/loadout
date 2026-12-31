@@ -3,12 +3,13 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "reac
 import { cx } from "./cx";
 import "./button.css";
 
-export type ButtonVariant = "primary" | "secondary" | "text" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "text" | "ghost" | "danger" | "tag";
 export type ButtonSize = "md" | "lg";
 
 type Common = {
   // primary: the one main action of a group. secondary (default), text for an underlined action with no box, ghost for quiet
-  // actions that underline on hover only (toolbars, arrows), danger for destructive ones.
+  // actions that underline on hover only (toolbars, arrows), danger for destructive ones, tag for a small "see more" link that goes
+  // somewhere else ("All news"): a torn slip with an arrow, quieter than the boxed buttons.
   variant?: ButtonVariant;
   size?: ButtonSize;
   // True while the action runs: the button says `loadingLabel` (when given), is announced as busy and cannot be pressed twice.

@@ -1,7 +1,7 @@
 /* Button, IconButton and ToggleButton. Tokens only: --pf-* colours and the scales in styles/platform/tokens.css. The focus ring is
    the global rule in styles/platform/base.css and is not restyled here. The selector starts with .pf so it beats the platform link style.
    Boxed buttons (primary, secondary, danger) lift 1px on hover and sink into their shadow when pressed; the quiet ones (text, ghost,
-   toggle) have no shadow and sink 1px. */
+   toggle) have no shadow and sink 1px. A tag is the sidebar's torn slip: faint at rest, stuck on whole under the pointer or focus. */
 .pf .ui-btn {
   display: inline-flex;
   align-items: center;
@@ -28,7 +28,7 @@
 .pf .ui-btn[data-size="lg"] { min-height: var(--pf-control-lg); padding: var(--pf-space-3) var(--pf-space-6); }
 .pf .ui-btn[data-variant="primary"] { --pf-btn-offset: var(--pf-space-1); background: var(--pf-btn-bg); color: var(--pf-btn-fg); border-color: var(--pf-btn-bd); }
 .pf .ui-btn:is([data-variant="secondary"], [data-variant="danger"]) { --pf-btn-offset: var(--pf-bw-2); background: var(--pf-paper); }
-.pf .ui-btn:not([data-variant="ghost"], [data-variant="text"], [data-variant="toggle"]) { box-shadow: calc(var(--pf-btn-offset) + var(--pf-btn-lift, 0px)) calc(var(--pf-btn-offset) + var(--pf-btn-lift, 0px)) 0 var(--pf-edge); }
+.pf .ui-btn:not([data-variant="ghost"], [data-variant="text"], [data-variant="toggle"], [data-variant="tag"]) { box-shadow: calc(var(--pf-btn-offset) + var(--pf-btn-lift, 0px)) calc(var(--pf-btn-offset) + var(--pf-btn-lift, 0px)) 0 var(--pf-edge); }
 .pf .ui-btn[data-variant="ghost"] { --pf-btn-offset: 0px; border-color: transparent; }
 .pf .ui-btn[data-variant="danger"] { border-color: var(--pf-err); color: var(--pf-err); }
 /* text: an underlined action with no box. The 44px target stays. */
@@ -41,6 +41,48 @@
 .pf .ui-btn[data-variant="text"]:not(:disabled, [aria-disabled="true"]):hover { text-decoration-thickness: var(--pf-bw-2); }
 .pf .ui-btn[data-variant="text"]:is(:disabled, [aria-disabled="true"]) { border-color: transparent; background: transparent; text-decoration-style: dashed; }
 .pf .ui-btn[data-variant="text"][data-loading] { text-decoration-style: double; }
+
+/* tag: the slip is drawn behind the words, a little shorter than the 44px target. */
+.pf .ui-btn[data-variant="tag"] { --pf-btn-offset: 0px; --ui-tag: var(--pf-sticker-edge); --ui-tag-ink: var(--pf-edge); position: relative; isolation: isolate; gap: var(--pf-space-3); padding: var(--pf-space-2) var(--pf-space-4); border-color: transparent; color: var(--pf-fg); font-size: var(--pf-text-14); }
+html[data-display-theme="light"] .pf .ui-btn[data-variant="tag"] { --ui-tag: var(--pf-fg); --ui-tag-ink: var(--pf-paper); }
+.pf .ui-btn[data-variant="tag"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  rotate: -1deg;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--ui-tag) 16%, var(--pf-paper)) 62%, transparent 94%),
+    radial-gradient(circle at center, color-mix(in srgb, var(--ui-tag) 45%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+    color-mix(in srgb, var(--ui-tag) 16%, var(--pf-paper));
+  mask:
+    var(--pf-paper-top) top / 216px 4px repeat-x,
+    var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+    var(--pf-paper-left) left / 4px 216px repeat-y,
+    var(--pf-paper-right) right / 4px 216px repeat-y,
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  clip-path: polygon(6px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 6px);
+}
+.pf .ui-btn[data-variant="tag"]::after { content: "\2192" / ""; }
+.pf .ui-btn[data-variant="tag"]:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible) { color: var(--ui-tag-ink); text-decoration: none; filter: drop-shadow(3px 4px 0 var(--pf-edge)); }
+.pf .ui-btn[data-variant="tag"]:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible)::before {
+  background:
+    linear-gradient(90deg, var(--ui-tag) 62%, transparent 94%),
+    radial-gradient(circle at center, color-mix(in srgb, var(--ui-tag-ink) 45%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+    var(--ui-tag);
+}
+.pf .ui-btn[data-variant="tag"]:is(:disabled, [aria-disabled="true"])::before { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .ui-btn[data-variant="tag"]::after { transition: translate var(--pf-dur-fast) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .ui-btn[data-variant="tag"]:not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible)::after { translate: 3px 0; }
+}
+/* Contrast modes: a plain outlined control, no slip. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pf .ui-btn.ui-btn[data-variant="tag"] { border-color: currentColor; color: var(--pf-fg); filter: none; }
+  .pf .ui-btn.ui-btn[data-variant="tag"]::before { content: none; }
+}
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .ui-btn.ui-btn[data-variant="tag"] { border-color: currentColor; color: var(--pf-fg); filter: none; }
+html:is([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .ui-btn.ui-btn[data-variant="tag"]::before { content: none; }
 
 /* IconButton: a square, the glyph centred. */
 .pf .ui-btn-icon { width: var(--pf-control); padding: 0; }
@@ -59,7 +101,7 @@
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion-paused="true"]) .pf .ui-btn { transition: transform var(--pf-dur-fast) var(--pf-ease); }
   html:not([data-motion-paused="true"]) .pf .ui-btn:not(:disabled, [aria-disabled="true"]):active { transform: translate(var(--pf-btn-offset), var(--pf-btn-offset)); transition-duration: 80ms; }
-  html:not([data-motion-paused="true"]) .pf .ui-btn:is([data-variant="ghost"], [data-variant="text"], [data-variant="toggle"]):not(:disabled, [aria-disabled="true"]):active { transform: translateY(1px); }
+  html:not([data-motion-paused="true"]) .pf .ui-btn:is([data-variant="ghost"], [data-variant="text"], [data-variant="toggle"], [data-variant="tag"]):not(:disabled, [aria-disabled="true"]):active { transform: translateY(1px); }
 }
 /* The lift: the button rises 1px and its shadow grows by 1px, so the shadow's far edge stays where it was. Mouse only, never while
    pressed, and off with reduced motion, paused motion and the contrast modes. */

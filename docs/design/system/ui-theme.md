@@ -177,7 +177,7 @@ Start every page with the title block, then pick what the content needs. Keep on
 
 **Sort.** `PaperSelect`: the native select in a square paper box, with a Pixelify label beside it, a cut-paper arrow and the shared focus ring. No custom listbox.
 
-**Buttons.** Five kinds. Primary, secondary and danger are square boxes with one hard offset shadow (4px for primary, 2px for the others). `text` is an underlined action with no box, in link ink. `ghost` is plain words that underline on hover, for toolbars and arrows. `ToggleButton` is a bare glyph that stays on or off: `aria-pressed`, a second glyph and a rust bar under it. With a mouse, a boxed button lifts 1px on hover and its shadow grows by 1px. Hover also underlines the label; secondary, ghost and the toggle gain a field fill, and danger gains its error fill. Pressing sinks: a boxed button loses its shadow and moves into the offset, a quiet one moves down 1px (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls are opaque with a dashed outline; busy controls use a double outline and their loading label. Contrast modes remove the shadow. The shared focus ring stays outside the control.
+**Buttons.** Six kinds. `tag` is a small torn slip with an arrow, for a link that goes on to more ("All news"): faint at rest, stuck on whole under the pointer or focus, never filled at rest. Primary, secondary and danger are square boxes with one hard offset shadow (4px for primary, 2px for the others). `text` is an underlined action with no box, in link ink. `ghost` is plain words that underline on hover, for toolbars and arrows. `ToggleButton` is a bare glyph that stays on or off: `aria-pressed`, a second glyph and a rust bar under it. With a mouse, a boxed button lifts 1px on hover and its shadow grows by 1px. Hover also underlines the label; secondary, ghost and the toggle gain a field fill, and danger gains its error fill. Pressing sinks: a boxed button loses its shadow and moves into the offset, a quiet one moves down 1px (80ms press, 120ms release). Reduced or paused motion removes movement. Disabled controls are opaque with a dashed outline; busy controls use a double outline and their loading label. Contrast modes remove the shadow. The shared focus ring stays outside the control.
 
 **Stat row.** Two to four real figures, one sheet each. No figure, no row.
 
@@ -306,7 +306,7 @@ Existing names are a contract between pages: refine values, never rename or remo
 | `PageHeader` | `title`, `accent`, `lead`, `stats`, `action` |
 | `Panel` | `title`, `action`, `tone`, `as` |
 | `EmptyState` | `title`, `icon`, `action` |
-| `Button`, `ToggleButton` | `variant` (`primary`, `secondary`, `text`, `ghost`, `danger`); the toggle takes `label`, `pressed`, `icon`, `pressedIcon`. See Buttons above |
+| `Button`, `ToggleButton` | `variant` (`primary`, `secondary`, `text`, `ghost`, `danger`, `tag`); the toggle takes `label`, `pressed`, `icon`, `pressedIcon`. See Buttons above |
 | `FindLine` | `label`, `action`, `value` with `onValueChange` or `defaultValue`, `count`, `saved`, `children`. See Find line above |
 | `PaperSelect` | `label`, `hideLabel`, then the native select's own props |
 | `Tabs`, `SegmentedControl` | Sections (`Tabs`) are paper index tabs on a rail; filters and sort (`SegmentedControl`) are unframed, wrapping paper labels with a rust selection edge. Items take `key`, `label`, `href` (links) and an optional `count`. See Tabs above |

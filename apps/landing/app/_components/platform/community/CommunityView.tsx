@@ -1,12 +1,11 @@
-import Link from "next/link";
-import { Callout } from "@/components/ui/Callout";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { COMMUNITY_HOME, type EraSummary } from "@/lib/platform/community";
 import type { EraContribution, EventRow, GoalRow, NewsRow } from "@/lib/platform/community-data";
 import { CommunityHead } from "./CommunityHead";
 import { EraHero } from "./EraHero";
-import { EraLatest, EraSide } from "./EraSide";
-import { NewsList } from "./NewsList";
+import { EraLatest } from "./EraSide";
+import { NewsLines } from "./NewsList";
 import { NextUp } from "./NextUp";
 import { SharedGoals } from "./SharedGoals";
 import "../community-era.css";
@@ -23,8 +22,8 @@ type Props = {
   news: readonly NewsRow[];
 };
 
-// This Era, the front of Community, as plain props. The Era is the one torn sheet, with the viewer's part and the sealed line on a plate
-// under it. Under them the next team event and the shared goals, with the latest Era Points and the two latest notes at the side.
+// This Era, the front of Community, as plain props. The Era's sheet first, then the next team event beside the latest Era Points, then
+// the shared goals, one row each, beside the two latest notes.
 export function CommunityView({ era, sample, yours, latest, next, goals, news }: Readonly<Props>) {
   return (
     <>
@@ -35,41 +34,37 @@ export function CommunityView({ era, sample, yours, latest, next, goals, news }:
       {era ? (
         <>
           {sample ? (
-            <Callout tone="info" title="Sample preview">
-              <p>These Era points, thresholds, and contribution records are examples, not live community data.</p>
-            </Callout>
+            <p className="cm-sample">
+              <strong>Sample preview</strong> These Era points, thresholds, and contribution records are examples, not live community data.
+            </p>
           ) : null}
-          <div className="cm-era-block">
-            <EraHero state={era} />
-            <EraSide yours={yours} state={era} />
-          </div>
+          <EraHero state={era} yours={yours} />
         </>
       ) : (
         <EmptyState className="pf-empty-wide">Coming soon. There is no live Era yet.</EmptyState>
       )}
 
-      <div className="cm-era-sections">
-        <div className="cm-era-main">
-          <NextUp event={next} />
-          <SharedGoals goals={goals} />
-        </div>
+      <div className="cm-era-pair">
+        <NextUp event={next} />
+        {era && latest.length > 0 ? <EraLatest latest={latest} /> : null}
+      </div>
 
-        <div className="cm-era-aside">
-          {era ? <EraLatest latest={latest} /> : null}
-          <section className="cm-era-news cm-plate pf-plate" aria-labelledby="cm-era-news-title">
-            <h2 id="cm-era-news-title" className="pf-z-heading">
-              News
-            </h2>
-            {news.length === 0 ? (
-              <p className="cm-empty">No news yet. The team writes a note here whenever there is something to tell builders.</p>
-            ) : (
-              <NewsList items={news} headingLevel={3} />
-            )}
-            <p className="cm-closed">
-              <Link href={COMMUNITY_HOME + "/news"}>All news</Link>
-            </p>
-          </section>
-        </div>
+      <div className="cm-era-sections">
+        <SharedGoals goals={goals} />
+
+        <section className="cm-era-news pf-paper pf-z-sheet" aria-labelledby="cm-era-news-title">
+          <h2 id="cm-era-news-title" className="pf-z-heading">
+            News
+          </h2>
+          {news.length === 0 ? (
+            <p className="cm-empty">No news yet. The team writes a note here whenever there is something to tell builders.</p>
+          ) : (
+            <NewsLines items={news} />
+          )}
+          <p className="cm-closed">
+            <Button variant="tag" href={COMMUNITY_HOME + "/news"}>All news</Button>
+          </p>
+        </section>
       </div>
     </>
   );

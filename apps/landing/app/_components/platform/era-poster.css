@@ -1,9 +1,14 @@
-/* This Era: the Era panel (name, total, meter) on the sheet, a plate with "Your part" and the sealed line under it, and the latest
-   Era Points as ruled rows. The meter colour is --pf-era-meter (styles/platform/tokens.css). Briefs: community.md, plates-discover.md. */
-.pf .cm-era-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-5); margin: 0 0 var(--pf-space-5); }
+/* This Era: the Era sheet (name, total, meter, the key to the viewer's cells, the sealed line) and the latest Era Points. The meter colour is --pf-era-meter
+   (styles/platform/tokens.css); the viewer's own cells are --cm-mine with a dot screen, so they differ by more than colour.
+   Brief: community.md. */
+.pf { --cm-mine: var(--pf-link); }
+/* On the light sheet the link and the meter share one colour, so there the viewer's cells are ink. */
+html[data-display-theme="light"] .pf { --cm-mine: var(--pf-fg); }
+.pf .cm-sample { margin: 0 0 var(--pf-space-4); max-width: 90ch; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-sample strong { margin-inline-end: var(--pf-space-2); color: var(--pf-link); }
+.pf .cm-hero { min-width: 0; margin: 0; }
 /* The sheet runs the whole width, so on a wide screen its meter is taller. */
 @media (min-width: 1100px) { .pf .cm-hero .cm-cells { height: 48px; } }
-.pf .cm-era-block > *, .pf .cm-era-pair > * { min-width: 0; margin: 0; }
 
 /* ---- The Era panel ---- */
 .pf .cm-hero-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--pf-space-2) var(--pf-space-5); }
@@ -11,7 +16,7 @@
 .pf .cm-hero-name.pf-z-title { margin: var(--pf-space-1) 0 0; overflow-wrap: anywhere; }
 /* On a phone the longest Era name ("Electrification") stays one word instead of dropping its last letter. */
 @media (max-width: 560px) { .pf .cm-hero-name.pf-z-title { font-size: min(calc(34px * var(--reading-scale, 1)), 8vw); } }
-.pf .cm-hero-status { margin: 0; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-hero-status { margin: 0; background: var(--pf-paper); color: var(--pf-mut); font-size: var(--pf-text-14); }
 .pf .cm-hero-status[data-ready="true"] { color: var(--pf-ok); font-weight: 600; }
 .pf .cm-hero-points { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-3); margin: var(--pf-space-4) 0 var(--pf-space-3); }
 .pf .cm-hero-big.pf-z-figure { color: var(--pf-era-meter); font-size: min(calc(60px * var(--reading-scale, 1)), 18vw); line-height: .85; }
@@ -25,44 +30,77 @@
   .pf .cm-cells { gap: 2px; }
 }
 
-/* ---- Your part and the sealed line ---- */
-.pf .cm-era-pair { display: grid; grid-template-columns: minmax(0, 1fr); }
-.pf .cm-era-pair > * { padding: var(--pf-space-4) var(--pf-space-5); }
-.pf .cm-era-pair > * + * { border-top: var(--pf-bw-1) solid var(--pf-rule); }
-/* Side by side where there is room for two columns. */
-@media (min-width: 700px) {
-  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-era-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html:not([data-reading-size="150"], [data-reading-size="200"]) .pf .cm-era-pair > * + * { border-top: 0; border-inline-start: var(--pf-bw-1) solid var(--pf-rule); }
-}
-.pf :is(.cm-yours, .cm-sealed) { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pf-space-3); }
-.pf :is(.cm-yours, .cm-sealed, .cm-latest) > .pf-z-heading { margin: 0; }
-.pf .cm-yours > p { margin: 0; line-height: 1.55; }
-.pf .cm-yours-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pf-space-1) var(--pf-space-3); }
-.pf .cm-sealed-line { display: flex; align-items: center; gap: var(--pf-space-3); margin: 0; line-height: 1.55; }
-.pf .cm-sealed-mark { display: grid; flex: none; place-items: center; width: var(--pf-control); height: var(--pf-control); color: var(--pf-paper-title); font: 700 var(--pf-text-22)/1 var(--pf-font-display); }
-.pf .cm-sealed-links { display: flex; flex-wrap: wrap; gap: 0 var(--pf-space-5); margin: auto 0 0; }
-.pf .cm-sealed-links a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-link); }
+/* The viewer's share of a cell. */
+.pf .cm-cell .cm-mine { position: absolute; top: 0; bottom: 0; background: radial-gradient(circle at center, var(--pf-paper-sunk) 0 1px, transparent 1.5px) 0 0 / 4px 4px, var(--cm-mine); }
 
-/* ---- Latest Era Points: ruled rows, newest first ---- */
-.pf .cm-latest { display: flex; flex-direction: column; gap: var(--pf-space-3); }
-.pf .cm-latest-empty { margin: 0; color: var(--pf-mut); line-height: 1.55; }
+/* ---- The end of the meter: a sealed sticker, and the line that says only that ---- */
+.pf .cm-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--pf-space-3); align-items: center; }
+.pf .cm-sealed-mark { position: relative; isolation: isolate; display: grid; place-items: center; width: var(--pf-control); height: var(--pf-control); border: var(--pf-bw-1) dashed var(--pf-rule); color: var(--pf-paper-title); font: 700 var(--pf-text-22)/1 var(--pf-font-display); }
+@media (max-width: 560px) { .pf .cm-sealed-mark { width: 32px; height: 32px; font-size: var(--pf-text-18); } }
+/* Under the meter: the key to the viewer's cells on the left, the sealed line on the right. */
+.pf .cm-hero-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--pf-space-2) var(--pf-space-5); margin-top: var(--pf-space-3); }
+.pf .cm-hero-mine { min-width: 0; }
+.pf .cm-hero-mine p { margin: 0; line-height: 1.55; }
+.pf .cm-mine-key { display: flex; align-items: center; gap: var(--pf-space-2); }
+.pf .cm-mine-key strong { color: var(--cm-mine); font: 400 var(--pf-text-22)/1 var(--pf-font-wordmark); }
+.pf .cm-mine-swatch { flex: none; width: 12px; height: 12px; background: radial-gradient(circle at center, var(--pf-paper-sunk) 0 1px, transparent 1.5px) 0 0 / 4px 4px, var(--cm-mine); }
+.pf .cm-mine-bonus { color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-sealed { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 var(--pf-space-4); margin: 0 0 calc(-1 * var(--pf-space-3)) auto; color: var(--pf-mut); font-size: var(--pf-text-14); }
+.pf .cm-sealed > * { background: var(--pf-paper); }
+/* The sidebar's torn tag, stuck on crooked; it sits a little straighter while the pointer is on the sheet. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .cm-sealed-mark { border-color: transparent; color: var(--cm-tag-ink); rotate: 6deg; filter: drop-shadow(3px 4px 0 var(--cm-tag-shadow)); }
+  html:not([data-strong-contrast="true"], [data-system-contrast="true"]) .pf .cm-sealed-mark::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(circle at center, var(--cm-tag) 34%, transparent 70%),
+      radial-gradient(circle at center, color-mix(in srgb, var(--cm-tag-ink) 45%, transparent) 0 1.2px, transparent 1.7px) 0 0 / 5px 5px,
+      var(--cm-tag);
+    mask:
+      var(--pf-paper-top) top / 216px 4px repeat-x,
+      var(--pf-paper-bottom) bottom / 216px 4px repeat-x,
+      var(--pf-paper-left) left / 4px 216px repeat-y,
+      var(--pf-paper-right) right / 4px 216px repeat-y,
+      linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+    clip-path: polygon(8px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 8px);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-paused="true"]) .pf .cm-sealed-mark { transition: rotate var(--pf-dur) var(--pf-ease); }
+  html:not([data-motion-paused="true"]) .pf .cm-hero:hover .cm-sealed-mark { rotate: -3deg; }
+}
+
+/* ---- The sidebar's dot screen on the sheet's free side (components/brand/SideDots.tsx), inside the torn edge ---- */
+.pf .cm-hero-dots { position: absolute; inset: 6px; z-index: -1; width: calc(100% - 12px); height: calc(100% - 12px); pointer-events: none; color: color-mix(in srgb, var(--pf-mut) 55%, transparent); }
+html:is([data-hide-markings="true"], [data-strong-contrast="true"], [data-system-contrast="true"]) .pf .cm-hero-dots { display: none; }
+@media (forced-colors: active), (prefers-contrast: more) { .pf .cm-hero-dots { display: none; } }
+/* On a phone the words take the whole width and there is no pointer to move the dots. */
+@media (max-width: 560px) { .pf .cm-hero-dots { display: none; } }
+
+/* ---- Latest Era Points: newest first, each led by what it added ---- */
+.pf .cm-latest.pf-z-sheet { padding: var(--pf-space-4) var(--pf-space-3); }
+.pf .cm-latest > .pf-z-heading { margin: 0 0 var(--pf-space-2); padding-inline: var(--pf-space-3); }
 .pf .cm-latest-list { margin: 0; padding: 0; list-style: none; }
-.pf .cm-latest-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--pf-space-3); min-width: 0; padding-block: var(--pf-space-1); border-top: var(--pf-bw-1) solid var(--pf-rule); }
-.pf .cm-latest-list li:last-child { margin-bottom: calc(-1 * var(--pf-space-2)); }
+.pf .cm-latest-list li { position: relative; isolation: isolate; display: grid; grid-template-columns: 3.5ch minmax(0, 1fr); align-items: center; gap: var(--pf-space-3); min-width: 0; padding-inline: var(--pf-space-3); }
 .pf .cm-latest-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--pf-space-2); min-width: 0; overflow-wrap: anywhere; }
 .pf .cm-latest-name a { display: inline-flex; align-items: center; min-height: var(--pf-control); color: var(--pf-fg); text-underline-offset: 4px; }
 .pf .cm-latest-name a:hover { color: var(--pf-link); }
+.pf .cm-latest-name a::before { content: ""; position: absolute; inset: 0; }
 .pf .cm-latest-by { color: var(--pf-mut); font-size: var(--pf-text-14); }
-.pf .cm-latest-points { flex: none; color: var(--pf-paper-title); font: 400 var(--pf-text-22)/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
+.pf .cm-latest-points { color: var(--pf-era-meter); font: 400 min(calc(32px * var(--reading-scale, 1)), 9vw)/1 var(--pf-font-wordmark); font-variant-numeric: tabular-nums; }
 
 /* Power on: once per page load, the filled cells light one after another. The unanimated styles are the finished meter. */
 @keyframes cm-power-on { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion-paused="true"]) .pf .cm-cell::before { animation: cm-power-on 120ms steps(2, end) calc(150ms + var(--cm-step, 0) * 45ms) backwards; }
+  html:not([data-motion-paused="true"]) .pf :is(.cm-cell::before, .cm-mine) { animation: cm-power-on 120ms steps(2, end) calc(150ms + var(--cm-step, 0) * 45ms) backwards; }
 }
 
 @media (forced-colors: active) {
   .pf .cm-cell { forced-color-adjust: none; border-color: CanvasText; background: Canvas; }
   .pf .cm-cell::before { background: Highlight; }
+  .pf .cm-cell .cm-mine { background: CanvasText; }
   .pf .cm-hero-status[data-ready="true"] { border: 2px solid Highlight; color: CanvasText; }
 }

@@ -6,13 +6,17 @@ import { useMotionPreference } from "@/app/_components/motion-preference";
 // The dot screen on the sidebar, fading out toward its left and right edges. The dots near the pointer lean away from it, grow and brighten, then settle back. Frames are drawn
 // only while something is still moving, and with motion turned off the dots are drawn once and stay put. Decoration only: it takes no
 // input, and shell.css clips it to the paper edge and drops it for strong contrast, forced colours and Hide extra markings.
+// A wide sheet passes its own class and fade="end": the dots then keep to its free right side. Its styles carry the same opt-outs.
 const GAP = 16;
 const REACH = 96;
 const PUSH = 9;
 // The dots fade out over this share of the width at the left and at the right.
 const FADE = 0.42;
+// With fade="end": where the dots start, as a share of the width, and how far they take to reach full strength.
+const END_FROM = 0.45;
+const END_RUN = 0.4;
 
-export function SideDots() {
+export function SideDots({ className = "pf-side-dots", fade = "edges" }: Readonly<{ className?: string; fade?: "edges" | "end" }>) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { paused } = useMotionPreference();
 
@@ -42,7 +46,8 @@ export function SideDots() {
           const distance = Math.hypot(dx, dy);
           const near = Math.max(0, 1 - distance / REACH) ** 2 * strength;
           const shift = distance > 0 ? (near * PUSH) / distance : 0;
-          const side = Math.min(1, Math.max(0, Math.min(x, width - x) / (width * FADE)));
+          const share = fade === "end" ? (x - width * END_FROM) / (width * END_RUN) : Math.min(x, width - x) / (width * FADE);
+          const side = Math.min(1, Math.max(0, share));
           // Eased at both ends, so the fade has no visible start or stop.
           draw.globalAlpha = (0.65 + near * 0.35) * side * side * (3 - 2 * side);
           draw.beginPath();
@@ -117,7 +122,7 @@ export function SideDots() {
       host.removeEventListener("pointermove", move);
       host.removeEventListener("pointerleave", leave);
     };
-  }, [paused]);
+  }, [paused, fade]);
 
-  return <canvas ref={ref} className="pf-side-dots" aria-hidden="true" />;
+  return <canvas ref={ref} className={className} aria-hidden="true" />;
 }

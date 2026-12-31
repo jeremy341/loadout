@@ -9,4 +9,6 @@
 export const BRAND_IMPORT_ALLOWLIST = [
   // The first empty Projects state: one static ASCII lantern.
   "app/_components/platform/ProjectsEmpty.tsx",
+  // The This Era sheet: the sidebar's pointer-reactive dot screen on its free side (owner asked for it, 31 December 2026).
+  "app/_components/platform/community/EraHero.tsx",
 ];

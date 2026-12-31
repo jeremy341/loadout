@@ -21,7 +21,7 @@ export default async function NewsPage() {
       {items.length === 0 ? (
         <EmptyState className="pf-empty-wide">No news yet. The team writes a note here whenever there is something to tell builders.</EmptyState>
       ) : (
-        <NewsList items={items} headingLevel={2} />
+        <NewsList items={items} />
       )}
     </>
   );

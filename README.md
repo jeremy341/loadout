@@ -4,7 +4,17 @@ LOADOUT is a draft Hack Club YSWS (You Ship, We Ship) program for people who bui
 
 [Project website](https://loadout.dino.icu/) · [Draft program Docs](https://loadout.dino.icu/docs/start)
 
-The interest form is an RSVP, not registration. The project isn't announcing eligibility, dates, rewards, or stock. There is no live account, submission, review, ordering, fulfillment, or event service.
+![LOADOUT homepage: Build your own loadout, ship projects, earn the gear](docs/images/home.png)
+
+The interest form is an RSVP, not registration. Eligibility, prices and levels shown on the site and in the Docs are drafts, and no dates or stock are announced. There is no live account, submission, review, ordering, fulfillment, or event service.
+
+## The idea
+
+Build something technical, journal it, and ship a version other people can try. Approved hours earn Ore for gear and XP in the project's track.
+
+![The four tracks: Tools, Systems, Compute and Hardware](docs/images/tracks.png)
+
+![Draft prizes and their working Ore prices](docs/images/prizes.png)
 
 ## Run the website locally
 
@@ -14,6 +24,7 @@ Use Bun 1.3.14 (pinned in `package.json`). The repository does not pin a Node ve
 git clone https://github.com/jeremy341/loadout.git
 cd loadout
 bun install --frozen-lockfile
+bun run --cwd apps/landing db:generate
 bun run dev
 ```
 
